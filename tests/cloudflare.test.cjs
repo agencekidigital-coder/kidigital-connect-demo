@@ -33,7 +33,16 @@ test('the Cloudflare build publishes only selected pages and resources, never re
   assert(!html.includes('{{') && !html.includes('data-preview-testimonials'));
   assert(html.includes('name="robots" content="noindex, nofollow"'));
   assert(fs.readFileSync(path.join(OUTPUT, 'pro.html'), 'utf8').includes('/assets/beta-preview.js'));
+  assert(fs.readFileSync(path.join(OUTPUT, 'pro.html'), 'utf8').includes('/assets/pro-notifications.js'));
+  assert(!html.includes('/assets/pro-notifications.js'));
   assert(!fs.readFileSync(path.join(OUTPUT, 'connexion.html'), 'utf8').includes('/assets/beta-preview.js'));
+});
+
+test('payment notifications stay behind their server feature gate and are never public assets', async () => {
+  const response = await request('/api/payment-notifications');
+  assert.equal(response.status, 423);
+  assert.match(response.headers.get('Cache-Control'), /no-store/);
+  assert(!manifest.files.includes('server/payment-notifications.mjs'));
 });
 
 test('landing and app routes remain distinct and every preview is excluded from search indexing', async () => {

@@ -5,6 +5,7 @@ import { createPublicCatalogHandler } from '../server/public-catalog.mjs';
 import {createBookingHandler} from '../server/bookings.mjs';
 import {createWorkshopPaymentHandler,checkoutEnabled} from '../server/workshop-checkout.mjs';
 import {createAppointmentPaymentHandler,appointmentWebhook} from '../server/appointment-checkout.mjs';
+import {createPaymentNotificationsHandler} from '../server/payment-notifications.mjs';
 import {createPublicAppointmentHandler} from '../server/public-appointments.mjs';
 import {createManualBookingHandler} from '../server/manual-bookings.mjs';
 import {createWaitlistHandler} from '../server/waitlist.mjs';
@@ -32,6 +33,7 @@ const publicCatalogHandler = createPublicCatalogHandler();
 const bookingHandler = createBookingHandler();
 const workshopPaymentHandler=createWorkshopPaymentHandler({appointmentWebhook});
 const appointmentPaymentHandler=createAppointmentPaymentHandler();
+const paymentNotificationsHandler=createPaymentNotificationsHandler();
 const publicAppointmentHandler = createPublicAppointmentHandler();
 const manualBookingHandler = createManualBookingHandler();
 const waitlistHandler = createWaitlistHandler();
@@ -192,6 +194,7 @@ async function route(request, env, ctx, pathname) {
     await handler({method:'POST',headers:{origin:url.origin,host:url.host,authorization:request.headers.get('Authorization')||''},body},{setHeader(k,v){headers.set(k,String(v));},status(s){status=s;return this;},json(v){content=v;return this;}});
     return json(content||{error:'Service indisponible.'},status,Object.fromEntries(headers));
   }
+  if (pathname === '/api/payment-notifications') return paymentNotificationsHandler(request, env);
   if (pathname === '/api/manual-bookings') return manualBookingHandler(request, env);
   if (pathname === '/api/waitlist') return waitlistHandler(request, env);
   if (pathname === '/api/cancellations') return cancellationHandler(request, env);
