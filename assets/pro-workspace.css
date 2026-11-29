@@ -22,9 +22,12 @@
 .naitea-segmented button.btn{background:none;border:0;color:#76525C;border-radius:7px;padding:9px 13px;min-height:38px;font-size:14px;box-shadow:none}
 .naitea-segmented button[aria-pressed=true]{background:#FFFDF9!important;color:#590425!important;box-shadow:0 1px 4px #59042518}
 .naitea-agenda-filter-panel>summary{display:none}
-.naitea-agenda-filters{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:16px;background:#FEF8ED;border:1px solid #E9D9CA;border-radius:12px}
+.naitea-agenda-filters{display:flex;align-items:flex-end;gap:16px;flex-wrap:wrap;padding:16px;background:#FEF8ED;border:1px solid #E9D9CA;border-radius:12px}
 .naitea-agenda-filters>select{width:auto;max-width:100%;min-height:42px;font-size:14px}
-.naitea-agenda-filters .field{display:flex;gap:8px;align-items:center;margin:0;min-width:0;font-size:14px}
+.naitea-agenda-filters .field{display:grid;gap:8px;align-items:start;margin:0;min-width:0;font-size:14px}
+.naitea-agenda-filters .field>span{text-align:left;margin:0}
+.naitea-agenda-filters>select,.naitea-agenda-filters input[type=date],.naitea-agenda-filters>.btn{height:46px;min-height:46px;box-sizing:border-box}
+.naitea-agenda-filters>.naitea-inline-check{min-height:46px;align-self:flex-end;margin:0}
 .naitea-agenda-filters input[type=date]{width:155px;min-height:42px;font-size:14px;padding:8px}
 .naitea-inline-check{display:flex;gap:8px;align-items:center;font-size:14px;color:#76525C;cursor:pointer}
 .naitea-inline-check input{width:17px;height:17px;accent-color:#590425}
