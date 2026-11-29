@@ -25,6 +25,8 @@ Pour les rendez-vous, le prix enregistré sur la réservation est conservé. Pou
 
 Les remboursements, frais Stripe, transferts bancaires de Stripe et factures fiscales restent hors de cette étape. Ils ne sont pas remplacés par des zéros supposés. Les factures portent un cadenas « Bientôt disponible ». Les virements déclarés par la professionnelle sont des déclarations de test, sans rapprochement bancaire.
 
+Étape suivante du 29 novembre : le cadenas de l'émission fiscale reste applicable, mais l'aperçu dispose maintenant de [documents connectés de test](test-invoices-beta.md), d'informations légales privées et de PDF préparés à partir des règlements vérifiés. La préparation de ces documents ne modifie pas les totaux financiers. L'email est un aperçu sans envoi.
+
 ## Accès et complétude
 
 `GET /api/financial-summary?month=AAAA-MM` exige les fonctionnalités de l'aperçu de paiement de test, l'origine configurée et un jeton utilisateur vérifié auprès de Supabase. Aucun identifiant de professionnelle ni filtre de base de données fourni par l'appelant n'est accepté.

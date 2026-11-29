@@ -22,7 +22,7 @@ function create(deps){
   summary.append(node('p','Prestation le '+new Intl.DateTimeFormat('fr-FR',{day:'numeric',month:'long',year:'numeric',hour:'2-digit',minute:'2-digit',timeZone:'Europe/Paris'}).format(new Date(row.startsAt))));
   summary.append(node('p',correct?'Déclaration d’origine : '+money(row.amountCents):'Solde à recevoir : '+money(row.balanceDueCents)));
   const form=node('form');form.id='naiteaManualReceiptForm';
-  const field=(label,id,input)=>{const wrap=node('label',undefined,'field');wrap.htmlFor=id;input.id=id;wrap.append(node('span',label),input);form.append(wrap);return input;};
+  const field=(label,id,input)=>{const wrap=node('label',undefined,'field');wrap.htmlFor=id;input.id=id;input.setAttribute('aria-label',label);wrap.append(node('span',label),input);form.append(wrap);return input;};
   const select=(values,placeholder)=>{const e=node('select');const first=node('option',placeholder);first.value='';e.append(first);for(const [value,label] of Object.entries(values)){const option=node('option',label);option.value=value;e.append(option);}e.required=true;return e;};
   let amount,date,method,reason;
   if(correct){reason=field('Motif de correction','naiteaManualReason',select(REASONS,'Choisir un motif'));form.append(node('p','Cette action annule une déclaration erronée dans le suivi de test. Elle ne rembourse aucun argent et conserve l’opération d’origine.','fine'));}

@@ -10,6 +10,8 @@ La professionnelle saisit le montant, la date et le mode : espèces, virement, c
 
 L'onglet d'historique permet de **corriger cette déclaration** en indiquant un motif. La correction annule l'effet de l'écriture erronée et conserve les deux opérations. Pour modifier une date, un montant ou un mode, corriger puis enregistrer une nouvelle déclaration. Cette action ne rembourse aucun argent.
 
+Après ajout des [documents de facturation de test](test-invoices-beta.md), une déclaration déjà documentée produit également un avoir de test lors de sa correction. Le document initial reste conservé. Une déclaration sans document ne génère pas d'avoir.
+
 Exemple : pour une séance de 50 € avec un acompte Stripe de 15 €, déclarer 35 € sur place ramène le solde à zéro. Les 15 € Stripe restent un acompte et ne sont jamais réécrits ou comptés une deuxième fois. L'agenda, les inscriptions et le solde des notifications affichent le montant actualisé. Une réservation avec un règlement déclaré ne propose plus l'annulation ordinaire tant que ce règlement reste actif.
 
 ## Données et droits
@@ -53,3 +55,5 @@ Pour reproduire le test SQL hors des dépendances de l'application : installer `
 5. Vérifier l'historique et le solde dans l'agenda. La correction peut ensuite être testée si souhaité.
 
 La validation de ce nouveau parcours par la fondatrice reste à recueillir. Aucun nouvel achat Stripe n'est nécessaire.
+
+La fondatrice a ensuite confirmé ce parcours et demandé l'étape suivante. Une déclaration de règlement est présente dans la base ; les essais techniques ultérieurs n'en ont ajouté aucune de façon persistante.

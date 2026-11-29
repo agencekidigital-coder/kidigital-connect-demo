@@ -41,11 +41,13 @@ function create(deps){
  const browser=deps.browser||root,doc=deps.document||root.document,fetchImpl=deps.fetchImpl||((...args)=>browser.fetch(...args));
  let client=null,subscription=null,active=false,checked=false,enabled=false,started=false,destroyed=false,owner=null,loading=false,payload=null,notice='',generation=0,controller=null,poll=null,clientTimer=null,retryTimer=null,attempts=0;
  let month=monthNow(),tab='payments',kind='all',updatedAt=null;
+ let invoicesConfigured=false,invoicesAvailable=false;
  const page=()=>!destroyed&&deps.isPage(),current=version=>page()&&active&&generation===version;
  const node=(tag,cls,value)=>{const e=doc.createElement(tag);if(cls)e.className=cls;if(value!==undefined)e.textContent=value;return e;};
  const button=(label,action)=>{const b=node('button','btn secondary',label);b.type='button';b.addEventListener('click',action);return b;};
  const manualEditor=root.NaiteaManualReceipts?.create({getClient:()=>client||deps.getClient(),getOwner:()=>owner,isCurrent:uid=>page()&&active&&owner===uid,onSaved:(message,receivedMonth)=>{month=receivedMonth;tab='manualEntries';load(message).then(()=>doc.getElementById('naiteaFinanceReload')?.focus());},onRefresh:message=>load(message)});
- function clear(){generation++;controller?.abort();controller=null;manualEditor?.reset();loading=false;payload=null;owner=null;updatedAt=null;notice='';browser.clearTimeout(retryTimer);retryTimer=null;}
+ const invoiceEditor=root.NaiteaProInvoices?.create({getClient:()=>client||deps.getClient(),getOwner:()=>owner,isCurrent:uid=>page()&&active&&owner===uid,isWritable:()=>invoicesConfigured});
+ function clear(){generation++;controller?.abort();controller=null;manualEditor?.reset();invoiceEditor?.reset();loading=false;payload=null;owner=null;updatedAt=null;notice='';browser.clearTimeout(retryTimer);retryTimer=null;}
  function connect(){
   const next=deps.getClient();if(!next)return false;
   if(client!==next){subscription?.unsubscribe();client=next;subscription=null;}
@@ -136,6 +138,7 @@ function create(deps){
     const actions=node('div','naitea-finance-row-actions');
     if(manualEnabled&&manualEditor&&tab==='balances')actions.append(button('Enregistrer un règlement',()=>manualEditor.record(row)));
     if(manualEnabled&&manualEditor&&tab==='manualEntries'&&row.type==='receipt'&&row.reversedAt===null)actions.append(button('Corriger cette déclaration',()=>manualEditor.correct(row)));
+    if(invoicesConfigured&&invoiceEditor&&(tab==='payments'||tab==='manualEntries'&&row.type==='receipt'&&row.reversedAt===null))actions.append(button('Préparer une facture de test',()=>invoiceEditor.prepare(row,tab==='manualEntries')));
     actions.append(visit);item.append(copy,amounts,actions);list.append(item);
    }
    if(!rows.length)list.append(node('p','naitea-finance-empty',tab==='payments'?'Aucun paiement confirmé dans cette liste.':tab==='manualEntries'?'Aucun règlement déclaré dans cette liste.':'Aucun solde à recevoir dans cette liste.'));
@@ -147,19 +150,20 @@ function create(deps){
    if(manualAvailable&&!manualEnabled)panel.append(node('p','fine','Les nouvelles déclarations de test sont temporairement désactivées. Leur historique reste consultable.'));
    if(updatedAt)panel.append(node('p','fine','Actualisé à '+new Intl.DateTimeFormat('fr-FR',{hour:'2-digit',minute:'2-digit',timeZone:ZONE}).format(updatedAt)+' (heure de Paris).'));
   }else if(!loading){const login=node('a','btn secondary','Me connecter');login.href='/connexion.html?mode=login';panel.append(login);}
-  const invoices=node('section','naitea-finance-invoices');invoices.append(node('h2',null,'Factures'),node('span','naitea-finance-soon','🔒 Bientôt disponible'),node('p',null,'L’émission et l’envoi des factures seront ouverts après validation du parcours de facturation.'));panel.append(invoices);
-  app.replaceChildren(panel);if(focused)doc.getElementById(focused)?.focus({preventScroll:true});
+  const invoices=node('section','naitea-finance-invoices naitea-invoice-section');invoices.id='naiteaTestInvoices';
+  if(!(payload&&invoicesAvailable&&invoiceEditor))invoices.append(node('h2',null,'Factures'),node('span','naitea-finance-soon','🔒 Bientôt disponible'),node('p',null,'L’émission et l’envoi des factures seront ouverts après validation du parcours de facturation.'));panel.append(invoices);
+  app.replaceChildren(panel);if(payload&&invoicesAvailable&&invoiceEditor)invoiceEditor.mount(invoices);if(focused)doc.getElementById(focused)?.focus({preventScroll:true});
  }
  function decorate(){
   if(!page()){if(active){active=false;clear();}doc.body.classList.remove('naitea-finance-workspace');return;}
   doc.body.classList.add('naitea-finance-workspace');
   if(!active){active=true;paint();if(enabled)load();}else paint();
  }
- const refresh=()=>{if(page()&&active&&!manualEditor?.isOpen()&&doc.visibilityState!=='hidden'&&(!updatedAt||Date.now()-updatedAt.getTime()>30000))load();};
+ const refresh=()=>{if(page()&&active&&!manualEditor?.isOpen()&&!invoiceEditor?.isOpen()&&doc.visibilityState!=='hidden'&&(!updatedAt||Date.now()-updatedAt.getTime()>30000))load();};
  const suspend=()=>{clear();if(active&&page())paint();};
  async function start(){
   if(started)return;started=true;
-  try{const r=await fetchImpl('/api/deployment',{cache:'no-store',credentials:'omit'});const flags=r.ok?await r.json():{};enabled=flags.workshopCheckoutConfigured===true&&flags.realBookings===true;}catch{}finally{checked=true;if(page()){active=true;paint();if(enabled)load();}}
+  try{const r=await fetchImpl('/api/deployment',{cache:'no-store',credentials:'omit'});const flags=r.ok?await r.json():{};enabled=flags.workshopCheckoutConfigured===true&&flags.realBookings===true;invoicesConfigured=flags.testInvoicesConfigured===true;invoicesAvailable=flags.testInvoicesAvailable===true||invoicesConfigured;}catch{}finally{checked=true;if(page()){active=true;paint();if(enabled)load();}}
   let tries=0;clientTimer=browser.setInterval(()=>{if(destroyed||connect()||++tries>100)browser.clearInterval(clientTimer);},100);
   poll=browser.setInterval(refresh,60000);browser.addEventListener('focus',refresh);doc.addEventListener('visibilitychange',refresh);browser.addEventListener('pagehide',suspend);
  }

@@ -8,6 +8,7 @@ import {createAppointmentPaymentHandler,appointmentWebhook} from '../server/appo
 import {createPaymentNotificationsHandler} from '../server/payment-notifications.mjs';
 import {createFinancialSummaryHandler} from '../server/financial-summary.mjs';
 import {createManualReceiptsHandler,manualReceiptsEnabled} from '../server/manual-receipts.mjs';
+import {createTestInvoicesHandler,testInvoicesEnabled} from '../server/test-invoices.mjs';
 import {createPublicAppointmentHandler} from '../server/public-appointments.mjs';
 import {createManualBookingHandler} from '../server/manual-bookings.mjs';
 import {createWaitlistHandler} from '../server/waitlist.mjs';
@@ -38,6 +39,7 @@ const appointmentPaymentHandler=createAppointmentPaymentHandler();
 const paymentNotificationsHandler=createPaymentNotificationsHandler();
 const financialSummaryHandler=createFinancialSummaryHandler();
 const manualReceiptsHandler=createManualReceiptsHandler();
+const testInvoicesHandler=createTestInvoicesHandler();
 const publicAppointmentHandler = createPublicAppointmentHandler();
 const manualBookingHandler = createManualBookingHandler();
 const waitlistHandler = createWaitlistHandler();
@@ -201,6 +203,7 @@ async function route(request, env, ctx, pathname) {
   if (pathname === '/api/payment-notifications') return paymentNotificationsHandler(request, env);
   if (pathname === '/api/financial-summary') return financialSummaryHandler(request, env);
   if (pathname === '/api/manual-receipts'||pathname==='/api/manual-receipts/correct') return manualReceiptsHandler(request,env);
+  if (pathname === '/api/billing-profile'||pathname==='/api/test-invoices'||/^\/api\/test-invoices\/[a-f0-9-]{36}(?:\/pdf)?$/i.test(pathname)) return testInvoicesHandler(request,env);
   if (pathname === '/api/manual-bookings') return manualBookingHandler(request, env);
   if (pathname === '/api/waitlist') return waitlistHandler(request, env);
   if (pathname === '/api/cancellations') return cancellationHandler(request, env);
@@ -216,7 +219,7 @@ async function route(request, env, ctx, pathname) {
   const catalogMatch=/^\/ateliers\/([a-z0-9-]{1,180})$/.exec(pathname);
   if(catalogMatch)return publicCatalogHandler(request,env,catalogMatch[1]);
   if (!['GET', 'HEAD'].includes(request.method)) return json({ error: 'Méthode non autorisée.' }, 405, { Allow: 'GET, HEAD' });
-  if (pathname === '/api/deployment') return json({ ...capabilities, manualReceiptsConfigured:manualReceiptsEnabled(env)&&url.origin===bookingConfig(env)?.origin, workshopCheckoutConfigured:checkoutEnabled(env)&&new URL(request.url).origin===bookingConfig(env)?.origin, realBookings: !!bookingConfig(env) && new URL(request.url).origin===bookingConfig(env).origin, workshopPublication: env.NAITEA_PUBLICATION_ENABLED === 'true' && env.NAITEA_WORKSHOPS_ENABLED === 'true' && env.NAITEA_AUTH_ENABLED === 'true' && !!publicConfig.readPublicConfig(env), workshopPersistence: env.NAITEA_AUTH_ENABLED === 'true' && env.NAITEA_WORKSHOPS_ENABLED === 'true' && !!publicConfig.readPublicConfig(env), accountProfile: env.NAITEA_AUTH_ENABLED === 'true' && env.NAITEA_PROFILE_ENABLED === 'true' && !!publicConfig.readPublicConfig(env) });
+  if (pathname === '/api/deployment') return json({ ...capabilities, testInvoicesAvailable:checkoutEnabled(env)&&url.origin===bookingConfig(env)?.origin, testInvoicesConfigured:testInvoicesEnabled(env)&&url.origin===bookingConfig(env)?.origin, manualReceiptsConfigured:manualReceiptsEnabled(env)&&url.origin===bookingConfig(env)?.origin, workshopCheckoutConfigured:checkoutEnabled(env)&&new URL(request.url).origin===bookingConfig(env)?.origin, realBookings: !!bookingConfig(env) && new URL(request.url).origin===bookingConfig(env).origin, workshopPublication: env.NAITEA_PUBLICATION_ENABLED === 'true' && env.NAITEA_WORKSHOPS_ENABLED === 'true' && env.NAITEA_AUTH_ENABLED === 'true' && !!publicConfig.readPublicConfig(env), workshopPersistence: env.NAITEA_AUTH_ENABLED === 'true' && env.NAITEA_WORKSHOPS_ENABLED === 'true' && !!publicConfig.readPublicConfig(env), accountProfile: env.NAITEA_AUTH_ENABLED === 'true' && env.NAITEA_PROFILE_ENABLED === 'true' && !!publicConfig.readPublicConfig(env) });
   if (pathname === '/api/public-config') {
     const config = env.NAITEA_AUTH_ENABLED === 'true' ? publicConfig.readPublicConfig(env) : null;
     return config ? json(config) : json({ error: 'La connexion sera ouverte après validation de sa configuration.' }, 503);

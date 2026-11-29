@@ -47,6 +47,7 @@
     return { mode, rate: s.vatRate, taxableCents, netCents, vatCents, previouslyTaxedCents, mention: mode === 'single' ? 'Bon à usage unique : TVA déterminée à l’émission. La remise de la prestation couverte ne donne pas lieu à une seconde taxation.' : previouslyTaxedCents ? 'Part déjà couverte par un bon à usage unique : TVA traitée lors de son émission. Seul le complément est taxé ici.' : 'Prestations de services.' , ready: true };
   }
   function documentTitle(doc) {
+    if(doc.connectedTest===true)return ({invoice:'Facture de test',deposit:'Facture d’acompte de test',complement:'Facture du complément de test',credit:'Avoir de test'})[doc.invoiceLabel]||'Document de test';
     if (doc.type === 'credit') return 'Avoir';
     if (doc.legal?.tax?.previouslyTaxedCents) return doc.legal.tax.taxableCents ? 'Facture du complément' : 'Attestation d’utilisation du bon';
     if (doc.type === 'gift' && doc.legal?.tax?.mode !== 'single') return 'Reçu d’achat de bon cadeau';
@@ -91,7 +92,8 @@
     const leftBottom = y; y = top; text('FACTURÉ À', 318, y, 9, true); y -= 19;
     paragraph(b.name, 10, true, 318, 229); paragraph(b.addressOpposed ? 'Adresse non communiquée à la demande de l’acheteur.' : address(b) || 'Adresse de facturation à compléter', 10, false, 318, 229); paragraph(b.email, 10, false, 318, 229); if (b.orderNumber) paragraph('Bon de commande : ' + b.orderNumber, 9, false, 318, 229);
     y = Math.min(y, leftBottom) - 12; rule(y + 6); y -= 12;
-    paragraph((d.kind === 'gift' ? 'Date d’achat du bon' : 'Date de la prestation') + ' : ' + l.serviceDate + ' · Échéance : paiement comptant', 10); paragraph('Référence : ' + l.reference, 9);
+    paragraph((d.kind === 'gift' ? 'Date d’achat du bon' : d.connectedTest?'Date prévue de la prestation':'Date de la prestation') + ' : ' + l.serviceDate + ' · Échéance : paiement comptant', 10); paragraph('Référence : ' + l.reference, 9);
+    if(d.connectedTest){paragraph('Date du règlement de test : '+l.paidAt,9);paragraph('Montant de la prestation : '+euro(d.serviceTotalCents)+' ; règlements antérieurs pris en compte : '+euro(d.previousPaidCents)+'. Ce document porte uniquement sur '+euro(d.totalCents)+'.',9);}
     if (y < 280) next();
     rect(48, y - 24, 499, 26, '.35 .016 .145'); text('Désignation', 58, y - 15, 9, true, '1 1 1'); text('Qté', 317, y - 15, 9, true, '1 1 1'); text(t.netCents === null ? 'Valeur' : 'P.U. HT', 350, y - 15, 9, true, '1 1 1'); text('TVA', 425, y - 15, 9, true, '1 1 1'); text('Total', 490, y - 15, 9, true, '1 1 1'); y -= 43;
     const rowY = y; paragraph((t.previouslyTaxedCents ? 'Complément : ' : '') + d.title, 11, true, 58, 247); if (d.kind === 'gift') { paragraph(l.coveredService, 10, false, 58, 247); if (l.recipient) paragraph('Pour ' + l.recipient, 9, false, 58, 247); }

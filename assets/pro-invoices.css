@@ -1,0 +1,13 @@
+.naitea-invoice-dialog{width:min(720px,calc(100vw - 32px))}
+.naitea-invoice-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+.naitea-invoice-fields>.field{min-width:0}
+.naitea-invoice-wide,.naitea-invoice-check{grid-column:1/-1}
+.naitea-invoice-fields[hidden],.naitea-invoice-fields>[hidden]{display:none}
+.naitea-invoice-check{display:flex;align-items:flex-start;gap:12px;line-height:1.5}
+.naitea-invoice-check input[type=checkbox]{width:20px;height:20px;min-height:20px;flex:0 0 20px;margin:2px 0 0;padding:0;accent-color:#590425}
+.naitea-invoice-row{margin-top:24px;padding:24px;border:1px solid #E9D9CA;border-radius:14px;background:#FFFDF9;overflow-wrap:anywhere}
+.naitea-invoice-row>.naitea-manual-actions{justify-content:flex-start;margin-top:20px}
+.naitea-invoice-row>p{line-height:1.6}
+.naitea-invoice-email{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;font-size:15px;line-height:1.7;background:#FEF8ED;border:1px solid #E9D9CA;border-radius:12px;padding:20px}
+.naitea-invoice-section>.naitea-manual-actions{justify-content:flex-start;margin:24px 0}
+@media(max-width:700px){.naitea-invoice-fields{grid-template-columns:minmax(0,1fr)}.naitea-invoice-row{padding:18px}.naitea-invoice-section>.naitea-manual-actions>.btn{width:100%;white-space:normal}}

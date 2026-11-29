@@ -36,6 +36,7 @@ test('the Cloudflare build publishes only selected pages and resources, never re
   assert(fs.readFileSync(path.join(OUTPUT, 'pro.html'), 'utf8').includes('/assets/pro-notifications.js'));
   assert(fs.readFileSync(path.join(OUTPUT, 'pro.html'), 'utf8').includes('/assets/pro-finance.js'));
   assert(fs.readFileSync(path.join(OUTPUT, 'pro.html'), 'utf8').includes('/assets/pro-manual-receipts.js'));
+  assert(fs.readFileSync(path.join(OUTPUT, 'pro.html'), 'utf8').includes('/assets/pro-invoices.js'));
   assert(!html.includes('/assets/pro-notifications.js'));
   assert(!html.includes('/assets/pro-finance.js'));
   assert(!fs.readFileSync(path.join(OUTPUT, 'connexion.html'), 'utf8').includes('/assets/beta-preview.js'));
@@ -56,6 +57,10 @@ test('the financial API stays behind its server gate and its implementation is n
 test('manual declarations are disabled at the server unless explicitly configured',async()=>{
   for(const path of ['/api/manual-receipts','/api/manual-receipts/correct'])assert.equal((await request(path,{},'POST')).status,423);
   assert(!manifest.files.includes('server/manual-receipts.mjs'));
+});
+test('test invoices and legal identity stay disabled without their explicit preview gate',async()=>{
+  for(const path of ['/api/billing-profile','/api/test-invoices','/api/test-invoices/aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa/pdf'])assert.equal((await request(path)).status,423);
+  assert(!manifest.files.includes('server/test-invoices.mjs'));assert(!manifest.files.includes('docs/sql/test_invoices.sql'));
 });
 
 test('landing and app routes remain distinct and every preview is excluded from search indexing', async () => {
