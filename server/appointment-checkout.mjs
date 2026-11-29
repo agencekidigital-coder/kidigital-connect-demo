@@ -9,7 +9,7 @@ const hash=async t=>hex(new Uint8Array(await crypto.subtle.digest('SHA-256',new 
 const json=(status,data)=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','Referrer-Policy':'no-referrer'}});
 const page=(status,title,message,body='')=>html(status,title,'<section class="card naitea-booking-panel"><h1>'+esc(title)+'</h1><p>'+esc(message)+'</p>'+body+'</section>');
 const get=async(c,fetchImpl,path,query,headers={apikey:c.service,Accept:'application/json'})=>{const u=new URL(path,c.url);for(const [k,v] of Object.entries(query))u.searchParams.set(k,v);return readJSON(await fetchImpl(u.href,{method:'GET',headers,redirect:'manual',signal:AbortSignal.timeout(10000)}));};
-const lookup=async(c,fetchImpl,query)=>{const r=await get(c,fetchImpl,'/rest/v1/naitea_appointment_test_payments',{...query,select:'appointment_id,stripe_account_id,session_id,amount_cents,currency,state',limit:'2'});if(!Array.isArray(r)||r.length>1)throw Error('lookup');return r[0]||null;};
+const lookup=async(c,fetchImpl,query)=>{const r=await get(c,fetchImpl,'/rest/v1/naitea_appointment_test_payments',{...query,select:'appointment_id,stripe_account_id,session_id,amount_cents,currency,state,created_at',limit:'2'});if(!Array.isArray(r)||r.length>1)throw Error('lookup');return r[0]||null;};
 export function appointmentCheckoutParams(held,origin,t,email){
  const p=checkoutParams(held,origin,t,email),back=origin+RETURN+'?t='+t;
  p.set('success_url',back);p.set('cancel_url',back+'&cancel=1');p.delete('metadata[naitea_booking_id]');p.set('metadata[naitea_appointment_id]',held.booking_id);p.set('metadata[naitea_kind]',KIND);p.set('integration_identifier','naitea-appointment-vmptksrz');return p;
@@ -40,11 +40,36 @@ async function settle(c,fetchImpl,h,s,outcome){
  }
  return r?.code;
 }
+async function findExistingSession(c,env,fetchImpl,h){
+ const created=Date.parse(h.created_at);
+ if(!Number.isFinite(created))return {reason:'session_missing'};
+ // Recover the existing session only. Never repeat Checkout creation with a
+ // new return token or infer nonpayment from an unbound database record.
+ const query=new URLSearchParams({limit:'20','created[gte]':String(Math.max(0,Math.floor(created/1000)-120))});
+ const list=await stripe(env,fetchImpl,'/v1/checkout/sessions?'+query,{account:h.stripe_account_id});
+ if(!list||!Array.isArray(list.data)||list.data.length>20||typeof list.has_more!=='boolean')throw Error('Invalid session list');
+ if(list.has_more)return {reason:'session_lookup_incomplete'};
+ const matches=list.data.filter(s=>s?.client_reference_id===h.appointment_id||s?.metadata?.naitea_appointment_id===h.appointment_id);
+ if(!matches.length)return {reason:'session_missing'};
+ if(matches.length!==1||!validAppointmentSession(matches[0],h))return {reason:'session_mismatch'};
+ const session=matches[0];
+ if(await rpc(c,fetchImpl)('naitea_bind_appointment_checkout',{p_appointment_id:h.appointment_id,p_account:h.stripe_account_id,p_session:session.id})!==true){
+  const latest=await lookup(c,fetchImpl,{appointment_id:'eq.'+h.appointment_id,stripe_account_id:'eq.'+h.stripe_account_id});
+  if(latest&&['paid','expired','failed'].includes(latest.state))return {state:latest.state};
+  return {reason:'session_binding_unavailable'};
+ }
+ return {session};
+}
 async function recover(c,env,fetchImpl,h,expire=false){
  if(!h)return {state:'unknown'};
  if(['paid','expired','failed'].includes(h.state))return {state:h.state};
  if(h.state!=='pending'||!UUID.test(h.appointment_id)||!ACCOUNT.test(h.stripe_account_id)||h.currency!=='eur'||!Number.isInteger(h.amount_cents)||h.amount_cents<50)throw Error('Invalid record');
- if(!h.session_id)return {state:'pending',reason:'session_missing'};
+ if(!h.session_id){
+  const recovered=await findExistingSession(c,env,fetchImpl,h);
+  if(recovered.state)return {state:recovered.state};
+  if(!recovered.session)return {state:'pending',reason:recovered.reason,can_expire:false};
+  h={...h,session_id:recovered.session.id};
+ }
  if(!SESSION.test(h.session_id))throw Error('Invalid session');
  let s=await stripe(env,fetchImpl,'/v1/checkout/sessions/'+h.session_id,{account:h.stripe_account_id});
  if(s.id!==h.session_id||!validAppointmentSession(s,h))throw Error('Mismatch');

@@ -9,6 +9,17 @@ const hour=v=>new Intl.DateTimeFormat('fr-FR',{timeZone:ZONE,hour:'2-digit',minu
 const labelDay=d=>new Intl.DateTimeFormat('fr-FR',{weekday:'long',day:'numeric',month:'short',timeZone:'UTC'}).format(new Date(d+'T12:00:00Z'));
 const money=v=>new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}).format(v/100);
 const optionLabel=s=>[MODES[s.modality],s.location_label,s.location_details].filter(Boolean).join(' · ');
+function paymentSyncMessage(result){
+ const reasons={
+  checkout_open:'Stripe confirme que ce paiement n’a pas été finalisé. Tu peux abandonner cette tentative de test.',
+  session_missing:'Aucun paiement retrouvé chez Stripe pour cette tentative. Le créneau reste bloqué jusqu’à vérification.',
+  session_lookup_incomplete:'La vérification du paiement est incomplète. Le créneau reste bloqué.',
+  session_mismatch:'Le paiement retrouvé ne correspond pas au rendez-vous. Aucun abandon effectué.',
+  session_binding_unavailable:'Le paiement a été retrouvé, mais sa mise à jour n’est pas confirmée. Relance la vérification sans refaire de paiement.',
+  stripe_pending:'Stripe traite encore le règlement. Son abandon n’est pas disponible pour le moment. Ne paye pas une seconde fois.'
+ };
+ return reasons[result?.reason]||'Paiement non vérifié. Aucun abandon effectué. Ne paye pas une seconde fois.';
+}
 function periodFor(day,view='week'){
  if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||!Number.isFinite(Date.parse(day+'T12:00:00Z'))||new Date(day+'T12:00:00Z').toISOString().slice(0,10)!==day||!['day','week','month'].includes(view))throw Error('Date invalide');
  const date=new Date(day+'T12:00:00Z');
@@ -55,7 +66,7 @@ function mount(d){
  const summary=text('p','');summary.className='naitea-agenda-summary';const filtersPanel=node('details','naitea-agenda-filter-panel');filtersPanel.open=!root.matchMedia?.('(max-width:700px)').matches;filtersPanel.append(text('summary','Filtres et date'),filterbar);head.append(filtersPanel,summary);
  const agendaStatus=status(),layout=node('div','naitea-agenda-layout'),calendar=node('div','naitea-agenda-calendar'),weekGrid=node('div','naitea-agenda-grid'),detail=node('aside','naitea-agenda-detail');
  detail.hidden=true;detail.setAttribute('aria-label','Détails de l’événement');detail.tabIndex=-1;calendar.append(weekGrid);layout.append(calendar,detail);section.append(head,agendaStatus,layout);
- const cache=new Map();
+ const cache=new Map(),paymentChecks=new Map();
  function step(amount){selectedDay=movePeriod(selectedDay,agendaView,amount);selectedEvent=null;loadAgenda();}
  const form=node('form','naitea-service-form naitea-appointment-form');form.id='naiteaManualAppointmentForm';form.hidden=true;form.tabIndex=-1;form.append(text('h2','Ajouter un rendez-vous'),text('p','Sélectionne une famille, un accompagnement et un créneau disponible.'));
  const service=node('select');service.required=true;service.append(option('','Choisir un accompagnement'));for(const s of d.services.filter(s=>s.status==='active'))service.append(option(s.id,s.title+' · '+s.duration_minutes+' min · '+money(s.price_cents)));service.value=d.initialService&&[...service.options].some(o=>o.value===d.initialService)?d.initialService:'';
@@ -109,7 +120,27 @@ card.append(text('p',a.family_name||'Famille'),text('p',optionLabel(a)),text('p'
       if(['yes','no','unsure'].includes(a.coparent_present))card.append(text('p','Coparent présent : '+({yes:'Oui',no:'Non',unsure:'Je ne sais pas'}[a.coparent_present])));
       if(a.payment_status==='paid')card.append(text('p',(a.balance_due_cents>0?'Acompte payé (test) : ':'Payé en ligne (test) : ')+money(a.amount_paid_cents)+(a.balance_due_cents>0?' · Reste sur place : '+money(a.balance_due_cents):'')));
       if(a.status==='confirmed'&&a.booking_source==='online'&&a.payment_status==='not_applicable'&&a.price_cents>0)card.append(text('p','Règlement sur place · '+money(a.price_cents)+' (non vérifié en ligne)'));
-      if(a.status==='pending'&&a.payment_status==='pending'){const syncStatus=status();const run=async(expire=false)=>{try{const {data,error}=await d.client.auth.getSession();if(error||!data?.session?.access_token)throw Error();const res=await fetch('/api/appointment-payment-sync',{method:'POST',credentials:'omit',cache:'no-store',headers:{Authorization:'Bearer '+data.session.access_token,'Content-Type':'application/json'},body:JSON.stringify({appointment_id:a.id,...(expire?{expire_test:true}:{})})});const result=await res.json();if(!res.ok)throw Error();if(!alive())return;if(['paid','expired','failed'].includes(result.state)){cache.clear();await loadAgenda(true);return;}syncStatus.textContent=result.reason==='checkout_open'?'Stripe : paiement non finalisé.':'Paiement encore en attente. Ne payez pas deux fois.';abandon.hidden=!result.can_expire;}catch{syncStatus.textContent='Vérification indisponible. Ne refais pas de paiement.';}};const abandon=button('Abandonner le paiement de test',()=>{if(confirm('Fermer la session de test non payée et libérer le créneau ?'))run(true);});abandon.hidden=true;card.append(button('Synchroniser Stripe',()=>run()),abandon,syncStatus);}
+      if(a.status==='pending'&&a.payment_status==='pending'){
+       const syncStatus=status();let syncing=false;
+       const previous=paymentChecks.get(a.id);if(previous)syncStatus.textContent=previous.message;
+       const sync=button('Synchroniser Stripe',()=>run());
+       const abandon=button('Abandonner le paiement de test',()=>{if(confirm('Fermer la session de test non payée et libérer le créneau ?'))run(true);});
+       abandon.hidden=previous?.canExpire!==true;
+       async function run(expire=false){
+        if(syncing)return;syncing=true;sync.disabled=abandon.disabled=true;syncStatus.textContent='Vérification auprès de Stripe…';
+        try{
+         const {data,error}=await d.client.auth.getSession();if(error||!data?.session?.access_token)throw Error();
+         const res=await fetch('/api/appointment-payment-sync',{method:'POST',credentials:'omit',cache:'no-store',headers:{Authorization:'Bearer '+data.session.access_token,'Content-Type':'application/json'},body:JSON.stringify({appointment_id:a.id,...(expire?{expire_test:true}:{})})});
+         const result=await res.json();if(!res.ok)throw Error();if(!alive())return;
+         if(['paid','expired','failed'].includes(result.state)){paymentChecks.delete(a.id);cache.clear();await loadAgenda(true);return;}
+         const checked={message:paymentSyncMessage(result),canExpire:result.can_expire===true};paymentChecks.set(a.id,checked);
+         if(syncStatus.isConnected){syncStatus.textContent=checked.message;abandon.hidden=!checked.canExpire;}
+        }catch{
+         if(alive()){paymentChecks.delete(a.id);if(syncStatus.isConnected){abandon.hidden=true;syncStatus.textContent='Vérification indisponible. Aucun abandon effectué. Réessaie sans refaire de paiement.';}}
+        }finally{syncing=false;sync.disabled=abandon.disabled=false;}
+       }
+       card.append(sync,abandon,syncStatus);
+      }
       if(a.status==='confirmed'&&a.booking_source==='online')card.append(text('p','Réservation en ligne · '+({accepted:'Email pris en charge',failed:'Envoi non confirmé',pending:'Statut d’envoi inconnu'}[a.confirmation_email_status]||'Email non confirmé')));
       if(a.status==='confirmed'&&a.payment_status!=='paid'&&Date.parse(a.starts_at)>Date.now()){const cancelStatus=status();card.append(button('Annuler',()=>{if(confirm('Annuler ce rendez-vous ? Le créneau sera libéré, aucun email ne sera envoyé.'))d.mutate(async()=>({...await d.client.rpc('naitea_cancel_manual_appointment',{p_id:a.id}),appointmentDay:day}),'Rendez-vous annulé.',cancelStatus);}),cancelStatus);}
   }
@@ -161,10 +192,10 @@ card.append(text('p',a.family_name||'Famille'),text('p',optionLabel(a)),text('p'
  }
  const automaticRefresh=()=>{if(alive()&&document.visibilityState!=='hidden'&&form.hidden&&Date.now()-lastRead>15000&&!(section.contains(document.activeElement)&&document.activeElement.matches('input,select,textarea')))loadAgenda(true);};
  const poll=root.setInterval(automaticRefresh,60000);root.addEventListener('focus',automaticRefresh);
- section.dispose=()=>{disposed=true;agendaSeq++;slotSeq++;familySeq++;cache.clear();root.clearInterval(poll);root.removeEventListener('focus',automaticRefresh);};
+ section.dispose=()=>{disposed=true;agendaSeq++;slotSeq++;familySeq++;cache.clear();paymentChecks.clear();root.clearInterval(poll);root.removeEventListener('focus',automaticRefresh);};
  // mount() is called before the section is connected.
  queueMicrotask(()=>{if(alive())loadAgenda();});
  return section;
 }
-const api={mount,dayOf,plusDay,monday,optionLabel,periodFor,movePeriod,agendaItems};if(typeof module==='object'&&module.exports)module.exports=api;else root.NaiteaAppointments=api;
+const api={mount,dayOf,plusDay,monday,optionLabel,periodFor,movePeriod,agendaItems,paymentSyncMessage};if(typeof module==='object'&&module.exports)module.exports=api;else root.NaiteaAppointments=api;
 })(globalThis);
