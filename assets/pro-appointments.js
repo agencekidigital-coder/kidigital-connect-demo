@@ -13,12 +13,19 @@ function paymentSyncMessage(result){
  const reasons={
   checkout_open:'Stripe confirme que ce paiement n’a pas été finalisé. Tu peux abandonner cette tentative de test.',
   session_missing:'Aucun paiement retrouvé chez Stripe pour cette tentative. Le créneau reste bloqué jusqu’à vérification.',
+  unstarted_checkout_expired:'Cette tentative a expiré et aucun paiement n’a été retrouvé chez Stripe. Tu peux libérer le créneau.',
+  payment_changed:'Cette tentative a changé pendant la vérification. Relance la synchronisation sans refaire de paiement.',
   session_lookup_incomplete:'La vérification du paiement est incomplète. Le créneau reste bloqué.',
   session_mismatch:'Le paiement retrouvé ne correspond pas au rendez-vous. Aucun abandon effectué.',
   session_binding_unavailable:'Le paiement a été retrouvé, mais sa mise à jour n’est pas confirmée. Relance la vérification sans refaire de paiement.',
   stripe_pending:'Stripe traite encore le règlement. Son abandon n’est pas disponible pour le moment. Ne paye pas une seconde fois.'
  };
- return reasons[result?.reason]||'Paiement non vérifié. Aucun abandon effectué. Ne paye pas une seconde fois.';
+ const message=reasons[result?.reason]||'Paiement non vérifié. Aucun abandon effectué. Ne paye pas une seconde fois.';
+ if(result?.reason==='session_missing'&&typeof result.retry_at==='string'&&Number.isFinite(Date.parse(result.retry_at))){
+  const retry=new Intl.DateTimeFormat('fr-FR',{timeZone:ZONE,day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'}).format(new Date(result.retry_at));
+  return message+' Relance la synchronisation le '+retry+' (heure de Paris).';
+ }
+ return message;
 }
 function periodFor(day,view='week'){
  if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||!Number.isFinite(Date.parse(day+'T12:00:00Z'))||new Date(day+'T12:00:00Z').toISOString().slice(0,10)!==day||!['day','week','month'].includes(view))throw Error('Date invalide');
@@ -124,7 +131,7 @@ card.append(text('p',a.family_name||'Famille'),text('p',optionLabel(a)),text('p'
        const syncStatus=status();let syncing=false;
        const previous=paymentChecks.get(a.id);if(previous)syncStatus.textContent=previous.message;
        const sync=button('Synchroniser Stripe',()=>run());
-       const abandon=button('Abandonner le paiement de test',()=>{if(confirm('Fermer la session de test non payée et libérer le créneau ?'))run(true);});
+       const abandon=button('Abandonner le paiement de test',()=>{if(confirm('Abandonner cette tentative de paiement de test et libérer le créneau ?'))run(true);});
        abandon.hidden=previous?.canExpire!==true;
        async function run(expire=false){
         if(syncing)return;syncing=true;sync.disabled=abandon.disabled=true;syncStatus.textContent='Vérification auprès de Stripe…';
