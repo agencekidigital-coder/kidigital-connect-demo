@@ -833,7 +833,7 @@ function create(d){
     if(head){
       for(const old of head.querySelectorAll('[data-action="create-event"],[data-private-dashboard-action]'))old.remove();
       const createButton=button('Créer un atelier',()=>open(null));createButton.className='btn';createButton.dataset.privateDashboardAction='1';createButton.disabled=!ready||busy||uncertain;
-      const actions=document.createElement('div');actions.dataset.privateDashboardAction='1';
+      const actions=document.createElement('div');actions.className='naitea-page-actions';actions.dataset.privateDashboardAction='1';
       const reload=button('Actualiser',()=>{if(client&&!busy)load();});reload.disabled=!client||busy;const agenda=button('Ouvrir mon agenda',()=>d.goAppointments());agenda.className='btn secondary';actions.append(agenda,createButton,reload);
       if(!owner){const login=text('a','Me connecter');login.href='/connexion.html?mode=login';login.className='btn secondary';actions.append(login);}
       head.append(actions);

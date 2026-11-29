@@ -194,7 +194,7 @@
         const offer = state().offers.find(o => o.id === select?.value); status.textContent = offer ? 'Bon réservé à : ' + offer.title : T.giftLabel({ scope: B.giftSettings(local().giftConfig) });
       }
       function addPictograms() {
-        const pageIcons = { dashboard: 'agenda', ateliers: 'atelier-collectif', offers: 'seance-individuelle', cadeaux: 'cadeau', facturation: 'ressources', rendezvous: 'creneaux-disponibles', familles: 'suivi-des-familles', communication: 'ressources', personnaliser: 'profil-public', automations: 'automatisations', community: 'messagerie' };
+        const pageIcons = { dashboard: 'agenda', ateliers: 'atelier-collectif', offers: 'seance-individuelle', cadeaux: 'cadeau', facturation: 'inscriptions', rendezvous: 'creneaux-disponibles', familles: 'suivi-des-familles', communication: 'messagerie', personnaliser: 'profil-public', automations: 'automatisations', community: 'messagerie' };
         const h1 = document.querySelector('#app h1'); if (deps.mode() === 'pro' && h1 && !h1.querySelector('img')) h1.insertAdjacentHTML('afterbegin', icon(pageIcons[deps.page()] || 'profil-public', 'naitea-title-picto'));
         for (const [id, picto] of [['v12Presentation', 'profil-public'], ['v8ParentAppointments', 'seance-individuelle'], ['v8ParentWorkshops', 'atelier-collectif'], ['v12Practical', 'pres-de-chez-moi'], ['v12FAQ', 'ressources'], ['v12Contact', 'messagerie']]) {
           const heading = document.querySelector('#' + id + ' h2'); if (heading && !heading.querySelector('img')) heading.insertAdjacentHTML('afterbegin', icon(picto));

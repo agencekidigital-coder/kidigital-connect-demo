@@ -79,6 +79,7 @@ function build() {
     },
   });
   function privateWorkspaceChrome(){
+    document.body.classList.toggle('naitea-professional-ui',mode==='pro'&&!v8Shared&&!platform.giftShopMode());
     const nav=document.querySelector('.sidebar .nav'),find=id=>nav?.querySelector('[data-nav="'+id+'"]');
     const workshop=find('ateliers'),offer=find('offers'),family=find('familles');
     if(workshop&&offer)nav.insertBefore(offer,workshop);
