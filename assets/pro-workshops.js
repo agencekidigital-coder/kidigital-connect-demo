@@ -67,7 +67,7 @@ async function compressCover(file,crop=null){
   }finally{URL.revokeObjectURL(src);}
 }
 function create(d){
-  let manualEnabled=false,checkoutConfigured=false;
+  let manualEnabled=false,checkoutConfigured=false,receiptsConfigured=false;
   let enabled=false, publication=false, owner=null, client=null, revision=0, rows=[], ready=false, busy=false, truncated=false, message='', observed=false, uncertain=false, controller=null, timer=null;
   const bookingCounts=new Map();let countRequest=0,workshopFilter='upcoming',workshopQuery='',listPage=0;
   const knownCovers=new Set(), coverUrls=new Map(), downloads=new Map();
@@ -682,7 +682,7 @@ function create(d){
     const target=el('naiteaPrivateBookings');
     const loadList=async(notice='',paymentNotice=false,resumeTestUrl=null,expireTestId=null)=>{
       try{
-        const {data,error}=await client.from('naitea_bookings').select('id,workshop_id,parent_name,parent_email,seats,status,confirmed_at,parent_first_name,parent_last_name,parent_phone,coparent_present,coparent_first_name,coparent_last_name,child_present,child_first_name,child_age,newsletter_requested_at,confirmation_mode,cancellation_reason,cancelled_at,booking_source,cancellation_email_status,payment_status,amount_paid_cents,balance_due_cents').eq('workshop_id',w.id).order('confirmed_at',{ascending:false}).limit(1001);
+        const {data,error}=await client.from('naitea_bookings').select('id,workshop_id,parent_name,parent_email,seats,status,confirmed_at,parent_first_name,parent_last_name,parent_phone,coparent_present,coparent_first_name,coparent_last_name,child_present,child_first_name,child_age,newsletter_requested_at,confirmation_mode,cancellation_reason,cancelled_at,booking_source,cancellation_email_status,payment_status,amount_paid_cents,balance_due_cents'+(receiptsConfigured?',naitea_manual_payment_targets(id,professional_id,workshop_booking_id,quoted_total_cents,manual_paid_cents,is_test)':'')).eq('workshop_id',w.id).order('confirmed_at',{ascending:false}).limit(1001);
         if(version!==revision||owner!==uid||!target.isConnected)return;
         if(error||!Array.isArray(data))throw Error('Chargement impossible');
         let waiting=[],closedWaiting=[],waitingError=false;
@@ -717,8 +717,12 @@ function create(d){
         const active=group('Inscriptions confirmées',confirmed,'Aucune inscription confirmée.');
         const history=group('Inscriptions annulées',cancelled,'Aucune inscription annulée.');
         for(const b of [...confirmed,...cancelled]){
+          const settlement=b.naitea_manual_payment_targets;
+          if(settlement&&(settlement.professional_id!==uid||settlement.workshop_booking_id!==b.id||settlement.is_test!==true||!Number.isSafeInteger(settlement.manual_paid_cents)||!Number.isSafeInteger(settlement.quoted_total_cents)||settlement.manual_paid_cents<0||settlement.quoted_total_cents<settlement.manual_paid_cents+(b.amount_paid_cents||0)))throw Error('Solde indisponible');
+          const manualPaid=settlement?.manual_paid_cents||0,quoted=settlement?.quoted_total_cents??(b.payment_status==='paid'?b.amount_paid_cents+b.balance_due_cents:w.price_cents*b.seats),remaining=quoted-(b.amount_paid_cents||0)-manualPaid;
           const card=document.createElement('div');card.className='card naitea-booking-entry'+(b.status==='cancelled'?' is-cancelled':'');card.append(text('strong',b.parent_name),text('p',b.parent_email),text('p',b.seats+' place(s) · '+(b.status==='confirmed'?'Confirmée':'Annulée')));
-          if(b.payment_status==='paid'){const euros=c=>(c/100).toLocaleString('fr-FR',{style:'currency',currency:'EUR'});card.append(text('p',(b.balance_due_cents>0?'Acompte payé (test) · ':'Payé en ligne (test) · ')+euros(b.amount_paid_cents)));if(b.balance_due_cents>0)card.append(text('p','Reste à régler sur place : '+euros(b.balance_due_cents)));}else if(b.status==='confirmed'&&w.price_cents>0)card.append(text('p','Règlement sur place · Paiement non vérifié en ligne'));
+          if(b.payment_status==='paid'){const euros=c=>(c/100).toLocaleString('fr-FR',{style:'currency',currency:'EUR'});card.append(text('p',(b.amount_paid_cents<quoted?'Acompte payé (test) · ':'Payé en ligne (test) · ')+euros(b.amount_paid_cents)));if(b.amount_paid_cents<quoted)card.append(text('p','Reste à régler sur place : '+euros(remaining)));}else if(b.status==='confirmed'&&w.price_cents>0&&manualPaid===0)card.append(text('p','Règlement sur place · Paiement non vérifié en ligne'));
+          if(manualPaid>0){const euros=c=>(c/100).toLocaleString('fr-FR',{style:'currency',currency:'EUR'});card.append(text('p','Déclaré sur place (test) : '+euros(manualPaid)),text('p','Reste à recevoir : '+euros(remaining)));}
           if(b.booking_source==='manual')card.append(text('p','Ajout manuel par la professionnelle'));
           if(b.parent_phone)card.append(text('p','Téléphone : '+b.parent_phone));
           if(b.coparent_present)card.append(text('p','Co-parent : '+([b.coparent_first_name,b.coparent_last_name].filter(Boolean).join(' ')||'Présent')));
@@ -778,7 +782,7 @@ function create(d){
               catch{if(target.isConnected){status.textContent='Annulation non confirmée. Actualise avant de réessayer.';back.disabled=false;}}
             });submit.className='btn';
             const buttons=document.createElement('div');buttons.className='naitea-cancel-actions';buttons.append(back,submit);panel.append(label,select,other,warning,status,buttons);card.append(panel);select.focus();
-          });if(manualEnabled&&b.payment_status!=='paid')card.append(cancel);else if(b.payment_status==='paid')card.append(text('p','Annulation et remboursement : non disponibles dans cette phase de test.'));active.append(card);
+          });if(manualEnabled&&b.payment_status!=='paid'&&manualPaid===0)card.append(cancel);else if(b.payment_status==='paid'||manualPaid>0)card.append(text('p','Annulation et remboursement : non disponibles dans cette phase de test.'));active.append(card);
         }
         target.append(active);
         if(manualEnabled){if(waitingError)target.append(text('p','Liste d’attente indisponible. Actualise pour réessayer.'));else target.append(waitingGroup(w,waiting,target,loadList,version,uid));}
@@ -929,7 +933,7 @@ function create(d){
       const response=await fetch('/api/deployment',{cache:'no-store',credentials:'omit'});
       if(!response.ok)return;
       const flags=await response.json();if(!flags.workshopPersistence)return;
-      publication=flags.workshopPublication===true;manualEnabled=flags.realBookings===true;checkoutConfigured=flags.workshopCheckoutConfigured===true;
+      publication=flags.workshopPublication===true;manualEnabled=flags.realBookings===true;checkoutConfigured=flags.workshopCheckoutConfigured===true;receiptsConfigured=checkoutConfigured;
       enabled=true;if(d.isPage())decorate();
       let attempts=0;
       timer=setInterval(()=>{

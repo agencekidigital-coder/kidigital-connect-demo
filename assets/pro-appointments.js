@@ -125,8 +125,11 @@ function mount(d){
   }else{
 card.append(text('p',a.family_name||'Famille'),text('p',optionLabel(a)),text('p',a.status==='cancelled'?'Annulé':a.status==='pending'?'Paiement en attente · créneau temporairement réservé':'Confirmé · '+money(a.price_cents)));
       if(['yes','no','unsure'].includes(a.coparent_present))card.append(text('p','Coparent présent : '+({yes:'Oui',no:'Non',unsure:'Je ne sais pas'}[a.coparent_present])));
-      if(a.payment_status==='paid')card.append(text('p',(a.balance_due_cents>0?'Acompte payé (test) : ':'Payé en ligne (test) : ')+money(a.amount_paid_cents)+(a.balance_due_cents>0?' · Reste sur place : '+money(a.balance_due_cents):'')));
-      if(a.status==='confirmed'&&a.booking_source==='online'&&a.payment_status==='not_applicable'&&a.price_cents>0)card.append(text('p','Règlement sur place · '+money(a.price_cents)+' (non vérifié en ligne)'));
+      const manual=Number.isSafeInteger(a.manual_paid_cents)?a.manual_paid_cents:0,total=Number.isSafeInteger(a.quoted_total_cents)?a.quoted_total_cents:a.price_cents;
+      const remaining=Number.isSafeInteger(a.remaining_due_cents)?a.remaining_due_cents:a.payment_status==='paid'?a.balance_due_cents:total;
+      if(a.payment_status==='paid')card.append(text('p',(a.amount_paid_cents<total?'Acompte payé (test) : ':'Payé en ligne (test) : ')+money(a.amount_paid_cents)+(a.amount_paid_cents<total?' · Reste sur place : '+money(remaining):'')));
+      if(manual>0)card.append(text('p','Déclaré sur place (test) : '+money(manual)),text('p','Reste à recevoir : '+money(remaining)));
+      if(a.status==='confirmed'&&a.booking_source==='online'&&a.payment_status==='not_applicable'&&a.price_cents>0&&manual===0)card.append(text('p','Règlement sur place · '+money(total)+' (non vérifié en ligne)'));
       if(a.status==='pending'&&a.payment_status==='pending'){
        const syncStatus=status();let syncing=false;
        const previous=paymentChecks.get(a.id);if(previous)syncStatus.textContent=previous.message;
@@ -149,7 +152,8 @@ card.append(text('p',a.family_name||'Famille'),text('p',optionLabel(a)),text('p'
        card.append(sync,abandon,syncStatus);
       }
       if(a.status==='confirmed'&&a.booking_source==='online')card.append(text('p','Réservation en ligne · '+({accepted:'Email pris en charge',failed:'Envoi non confirmé',pending:'Statut d’envoi inconnu'}[a.confirmation_email_status]||'Email non confirmé')));
-      if(a.status==='confirmed'&&a.payment_status!=='paid'&&Date.parse(a.starts_at)>Date.now()){const cancelStatus=status();card.append(button('Annuler',()=>{if(confirm('Annuler ce rendez-vous ? Le créneau sera libéré, aucun email ne sera envoyé.'))d.mutate(async()=>({...await d.client.rpc('naitea_cancel_manual_appointment',{p_id:a.id}),appointmentDay:day}),'Rendez-vous annulé.',cancelStatus);}),cancelStatus);}
+      if(a.status==='confirmed'&&a.payment_status!=='paid'&&manual===0&&Date.parse(a.starts_at)>Date.now()){const cancelStatus=status();card.append(button('Annuler',()=>{if(confirm('Annuler ce rendez-vous ? Le créneau sera libéré, aucun email ne sera envoyé.'))d.mutate(async()=>({...await d.client.rpc('naitea_cancel_manual_appointment',{p_id:a.id}),appointmentDay:day}),'Rendez-vous annulé.',cancelStatus);}),cancelStatus);}
+      if(manual>0)card.append(text('p','Un règlement sur place est déclaré. Les remboursements ne sont pas disponibles dans cette phase de test.'));
   }
   detail.append(card);if(reveal){detail.focus({preventScroll:true});detail.scrollIntoView({block:'nearest',behavior:'smooth'});}
  }

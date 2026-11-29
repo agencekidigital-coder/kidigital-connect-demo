@@ -28,7 +28,8 @@
     const unique = new Map();
     for (const row of payload.notifications) {
       if (!row || !['workshop', 'appointment'].includes(row.kind) || typeof row.bookingId !== 'string' || !UUID.test(row.bookingId) || typeof row.id !== 'string' || row.id.toLowerCase() !== row.kind + ':' + row.bookingId.toLowerCase() || typeof row.title !== 'string' || !row.title.trim() || row.title.length > 250 || !Number.isSafeInteger(row.amountCents) || row.amountCents < 50 || !Number.isSafeInteger(row.balanceDueCents) || row.balanceDueCents < 0 || typeof row.occurredAt !== 'string' || !Number.isFinite(Date.parse(row.occurredAt)) || typeof row.startsAt !== 'string' || !Number.isFinite(Date.parse(row.startsAt))) throw Error('Invalid notification');
-      const item = { id: row.id.toLowerCase(), kind: row.kind, bookingId: row.bookingId.toLowerCase(), title: row.title, amountCents: row.amountCents, balanceDueCents: row.balanceDueCents, occurredAt: row.occurredAt, startsAt: row.startsAt };
+      if(Object.hasOwn(row,'isDeposit')&&typeof row.isDeposit!=='boolean')throw Error('Invalid payment type');
+      const item = { id: row.id.toLowerCase(), kind: row.kind, bookingId: row.bookingId.toLowerCase(), title: row.title, amountCents: row.amountCents, balanceDueCents: row.balanceDueCents, occurredAt: row.occurredAt, startsAt: row.startsAt,...(typeof row.isDeposit==='boolean'?{isDeposit:row.isDeposit}:{}) };
       if (!unique.has(item.id)) unique.set(item.id, item);
     }
     return { notifications: [...unique.values()].sort((a, b) => Date.parse(b.occurredAt) - Date.parse(a.occurredAt) || a.id.localeCompare(b.id)), hasMore: payload.hasMore };
@@ -105,7 +106,7 @@
         const item = text('article', '', identifiers.has(row.id) ? '' : 'unread');
         item.dataset.paymentNotificationId = row.id;
         const body = text('div', '');
-        body.append(text('strong', (row.balanceDueCents > 0 ? 'Acompte reçu' : 'Paiement reçu') + ' (test) · ' + money(row.amountCents)));
+        body.append(text('strong', ((row.isDeposit??row.balanceDueCents>0) ? 'Acompte reçu' : 'Paiement reçu') + ' (test) · ' + money(row.amountCents)));
         body.append(text('p', row.title));
         const date = text('time', new Date(row.occurredAt).toLocaleString('fr-FR', { dateStyle: 'medium', timeStyle: 'short' }));
         date.dateTime = row.occurredAt; body.append(date);
@@ -250,6 +251,7 @@
       }
     }
     function focus() { if (visible()) refresh(); }
+    function manualUpdate() { if(visible()){if(inFlight)abort();refresh();} }
     function visibility() { if (visible()) refresh(); else if (inFlight) abort(); }
     function pagehide() { clearOwner(); decorate(); }
     function storageChanged(event) {
@@ -262,6 +264,7 @@
       browser.addEventListener?.('focus', focus);
       browser.addEventListener?.('pagehide', pagehide);
       browser.addEventListener?.('pageshow', focus);
+      browser.addEventListener?.('naitea-manual-receipt-updated',manualUpdate);
       browser.addEventListener?.('storage', storageChanged);
       doc?.addEventListener('visibilitychange', visibility);
       const attach = () => {
@@ -282,6 +285,7 @@
       browser.removeEventListener?.('focus', focus);
       browser.removeEventListener?.('pagehide', pagehide);
       browser.removeEventListener?.('pageshow', focus);
+      browser.removeEventListener?.('naitea-manual-receipt-updated',manualUpdate);
       browser.removeEventListener?.('storage', storageChanged);
       doc?.removeEventListener('visibilitychange', visibility);
       doc?.getElementById('naiteaPaymentNotificationsStatus')?.remove();

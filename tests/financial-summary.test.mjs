@@ -14,7 +14,7 @@ function records(){return {owner,period:monthBounds('2026-11'),workshops:[worksh
 const req=(query='?month=2026-11',headers={},method='GET')=>new Request(origin+'/api/financial-summary'+query,{method,headers:{Authorization:'Bearer a.b.c',...headers}});
 function fixture(options={}){
  const data=options.records||records(),calls=[];
- const tables={naitea_bookings:data.workshops,naitea_appointments:data.appointments,naitea_workshop_test_payments:data.workshopPayments,naitea_appointment_test_payments:data.appointmentPayments,naitea_family_import_history:data.imports};
+ const tables={naitea_bookings:data.workshops,naitea_appointments:data.appointments,naitea_workshop_test_payments:data.workshopPayments,naitea_appointment_test_payments:data.appointmentPayments,naitea_family_import_history:data.imports,naitea_manual_receipts:data.manualEntries||[]};
  const handler=createFinancialSummaryHandler({fetchImpl:async(input,init)=>{
   const url=new URL(input);calls.push({url,init});assert.equal(init.method,'GET');assert.equal(url.origin,env.SUPABASE_URL);assert.equal(init.redirect,'manual');assert.equal(init.body,undefined);
   if(url.pathname==='/auth/v1/user')return Response.json(options.user===undefined?{id:owner}:options.user,{status:options.authStatus||200});
@@ -64,12 +64,12 @@ test('foreign owners, broken relationships, duplicate rows and wrong periods fai
  const cases=[r=>r.workshops[0].naitea_workshops.professional_id=foreign,r=>r.appointmentPayments[0].naitea_appointments.professional_id=foreign,r=>r.workshops[0].workshop_id=aid,r=>r.workshops.push(r.workshops[0]),r=>r.workshopPayments.push(r.workshopPayments[0]),r=>r.appointmentPayments[0].settled_at='2026-12-01T12:00:00Z',r=>r.workshops[0].naitea_workshops.starts_at='2026-12-01T12:00:00Z',r=>r.imports[0].professional_id=foreign,r=>r.imports[0].activity_date='2026-12-01'];
  for(const change of cases){const r=records();change(r);assert.throws(()=>summarizeFinancialRecords(r));}
 });
-test('financial API authenticates before all five reads and applies owner filters before their limits',async()=>{
- const f=fixture(),r=await f.run();assert.equal(r.status,200);assert.equal(f.calls.length,6);
+test('financial API authenticates before all six reads and applies owner filters before their limits',async()=>{
+ const f=fixture(),r=await f.run();assert.equal(r.status,200);assert.equal(f.calls.length,7);
  assert.equal(f.calls[0].init.headers.Authorization,'Bearer a.b.c');
  for(const c of f.calls.slice(1)){
   const table=c.url.pathname.split('/').at(-1),q=c.url.searchParams;
-  assert.equal(q.get('limit'),'501');assert.equal(c.init.headers.Prefer,'count=exact');assert.equal(c.init.headers.apikey,env.NAITEA_BOOKING_SUPABASE_SECRET);assert(!/email|phone|parent_name|return_hash|session_id|stripe_account_id/.test(q.get('select')));
+  assert.equal(q.get('limit'),'501');assert.equal(c.init.headers.Prefer,'count=exact');assert.equal(c.init.headers.apikey,env.NAITEA_BOOKING_SUPABASE_SECRET);assert(!/email|phone|child_|return_hash|session_id|stripe_account_id/.test(q.get('select')));
   const filter=table==='naitea_bookings'?'naitea_workshops.professional_id':table==='naitea_workshop_test_payments'?'naitea_bookings.naitea_workshops.professional_id':table==='naitea_appointment_test_payments'?'naitea_appointments.professional_id':'professional_id';assert.equal(q.get(filter),'eq.'+owner);
   if(table.includes('_test_payments')){assert.equal(q.get('state'),'eq.paid');assert(q.get('and').includes('settled_at.gte.2026-10-31T23:00:00.000Z'));assert(q.get('select').includes('!inner'));}
  }

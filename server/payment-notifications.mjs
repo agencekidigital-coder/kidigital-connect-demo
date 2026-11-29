@@ -1,5 +1,6 @@
 import {bookingConfig} from './booking-config.mjs';
 import {checkoutEnabled,readJSON} from './workshop-checkout.mjs';
+import {declaredBalance,manualTargetFields} from './manual-balance.mjs';
 
 const UUID=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 const DATE=/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/;
@@ -34,10 +35,12 @@ function notification(row,kind,owner){
   if(!object(offer)||offer.professional_id!==owner)throw Error('Invalid owner');
   if(isWorkshop&&(!UUID.test(offer.id||'')||booking.workshop_id!==offer.id))throw Error('Invalid workshop');
   if(booking.payment_status!=='paid'||booking.amount_paid_cents!==row.amount_cents||!cents(booking.balance_due_cents)||!cents(row.amount_cents+booking.balance_due_cents))throw Error('Invalid settled balance');
+  const settled=declaredBalance(booking.naitea_manual_payment_targets,{owner,kind,bookingId:id,totalCents:row.amount_cents+booking.balance_due_cents,onlinePaidCents:row.amount_cents});
   return {
     id:kind+':'+id,kind,bookingId:id,
     title:title(isWorkshop?offer.title:offer.service_title),
-    amountCents:row.amount_cents,balanceDueCents:booking.balance_due_cents,
+    amountCents:row.amount_cents,balanceDueCents:settled.balanceDueCents,
+    ...(booking.naitea_manual_payment_targets?{isDeposit:row.amount_cents<settled.totalCents}:{}),
     occurredAt:date(row.settled_at),startsAt:date(offer.starts_at)
   };
 }
@@ -78,9 +81,10 @@ export function createPaymentNotificationsHandler({fetchImpl=globalThis.fetch}={
       };
       // Both inner joins are essential: the owner's filter must restrict the
       // outer payment rows before the database applies ordering and the limit.
+      const manual=',naitea_manual_payment_targets('+manualTargetFields+')';
       const [workshops,appointments]=await Promise.all([
-        read('naitea_workshop_test_payments','booking_id,state,amount_cents,currency,settled_at,naitea_bookings!inner(id,workshop_id,payment_status,amount_paid_cents,balance_due_cents,naitea_workshops!inner(id,professional_id,title,starts_at))','naitea_bookings.naitea_workshops.professional_id','booking_id'),
-        read('naitea_appointment_test_payments','appointment_id,state,amount_cents,currency,settled_at,naitea_appointments!inner(id,professional_id,service_title,starts_at,payment_status,amount_paid_cents,balance_due_cents)','naitea_appointments.professional_id','appointment_id')
+        read('naitea_workshop_test_payments','booking_id,state,amount_cents,currency,settled_at,naitea_bookings!inner(id,workshop_id,payment_status,amount_paid_cents,balance_due_cents,naitea_workshops!inner(id,professional_id,title,starts_at)'+manual+')','naitea_bookings.naitea_workshops.professional_id','booking_id'),
+        read('naitea_appointment_test_payments','appointment_id,state,amount_cents,currency,settled_at,naitea_appointments!inner(id,professional_id,service_title,starts_at,payment_status,amount_paid_cents,balance_due_cents'+manual+')','naitea_appointments.professional_id','appointment_id')
       ]);
       const unique=new Map();
       for(const [rows,kind] of [[workshops,'workshop'],[appointments,'appointment']])for(const row of rows){

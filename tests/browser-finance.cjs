@@ -12,9 +12,9 @@ const appointment={id:I,professional_id:A,service_title:'Accompagnement sommeil'
 const workshop={id:W,workshop_id:J,seats:1,status:'confirmed',payment_status:'paid',amount_paid_cents:2500,balance_due_cents:0,naitea_workshops:{id:J,professional_id:A,title:'Massage bébé',starts_at:'2026-11-29T09:00:00Z',price_cents:2500},naitea_workshop_test_payments:paid(2500)};
 const onsite={...workshop,id:J,seats:2,payment_status:'not_applicable',amount_paid_cents:0,balance_due_cents:0,naitea_workshop_test_payments:null,naitea_workshops:{...workshop.naitea_workshops,price_cents:1000}};
 function tables(owner,month){
- if(owner!==A)return {naitea_bookings:[],naitea_appointments:[],naitea_workshop_test_payments:[],naitea_appointment_test_payments:[],naitea_family_import_history:[]};
+ if(owner!==A)return {naitea_bookings:[],naitea_appointments:[],naitea_workshop_test_payments:[],naitea_appointment_test_payments:[],naitea_family_import_history:[],naitea_manual_receipts:[]};
  const nov=month==='2026-11',dec=month==='2026-12';
- return {naitea_bookings:nov?[workshop,onsite]:[],naitea_appointments:dec?[appointment]:[],naitea_workshop_test_payments:nov?[{booking_id:W,...paid(2500),naitea_bookings:workshop}]:[],naitea_appointment_test_payments:nov?[{appointment_id:I,...paid(1500),naitea_appointments:appointment}]:[],naitea_family_import_history:nov?[{family_id:W,professional_id:A,amount_cents:12000,activity_date:'2026-11-01'}]:[]};
+ return {naitea_bookings:nov?[workshop,onsite]:[],naitea_appointments:dec?[appointment]:[],naitea_workshop_test_payments:nov?[{booking_id:W,...paid(2500),naitea_bookings:workshop}]:[],naitea_appointment_test_payments:nov?[{appointment_id:I,...paid(1500),naitea_appointments:appointment}]:[],naitea_family_import_history:nov?[{family_id:W,professional_id:A,amount_cents:12000,activity_date:'2026-11-01'}]:[],naitea_manual_receipts:[]};
 }
 const sdk=`export function createClient(){
  const f=window.__finance,callbacks=new Set(),session=()=>f.owner?{user:{id:f.owner},access_token:f.owner.startsWith('a')?'a.a.a':'b.b.b'}:null;

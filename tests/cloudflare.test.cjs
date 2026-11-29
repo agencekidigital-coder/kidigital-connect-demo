@@ -35,6 +35,7 @@ test('the Cloudflare build publishes only selected pages and resources, never re
   assert(fs.readFileSync(path.join(OUTPUT, 'pro.html'), 'utf8').includes('/assets/beta-preview.js'));
   assert(fs.readFileSync(path.join(OUTPUT, 'pro.html'), 'utf8').includes('/assets/pro-notifications.js'));
   assert(fs.readFileSync(path.join(OUTPUT, 'pro.html'), 'utf8').includes('/assets/pro-finance.js'));
+  assert(fs.readFileSync(path.join(OUTPUT, 'pro.html'), 'utf8').includes('/assets/pro-manual-receipts.js'));
   assert(!html.includes('/assets/pro-notifications.js'));
   assert(!html.includes('/assets/pro-finance.js'));
   assert(!fs.readFileSync(path.join(OUTPUT, 'connexion.html'), 'utf8').includes('/assets/beta-preview.js'));
@@ -51,6 +52,10 @@ test('the financial API stays behind its server gate and its implementation is n
   const response=await request('/api/financial-summary?month=2026-11');
   assert.equal(response.status,423);assert.match(response.headers.get('Cache-Control'),/no-store/);
   assert(!manifest.files.includes('server/financial-summary.mjs'));
+});
+test('manual declarations are disabled at the server unless explicitly configured',async()=>{
+  for(const path of ['/api/manual-receipts','/api/manual-receipts/correct'])assert.equal((await request(path,{},'POST')).status,423);
+  assert(!manifest.files.includes('server/manual-receipts.mjs'));
 });
 
 test('landing and app routes remain distinct and every preview is excluded from search indexing', async () => {

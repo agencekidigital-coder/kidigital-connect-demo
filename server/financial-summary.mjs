@@ -1,5 +1,7 @@
 import {bookingConfig} from './booking-config.mjs';
 import {checkoutEnabled,readJSON} from './workshop-checkout.mjs';
+import {declaredBalance,manualTargetFields} from './manual-balance.mjs';
+import {manualReceiptsEnabled,MANUAL_METHODS,MANUAL_REASONS,validReceiptDate} from './manual-receipts.mjs';
 
 const UUID=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 const MONTH=/^(20\d{2}|2100)-(0[1-9]|1[0-2])$/;
@@ -50,7 +52,11 @@ function reservation(row,kind,owner){
   estimated=workshop&&total>0&&row.balance_due_cents===0;
  }
  if(!cents(total)||row.balance_due_cents>total)throw Error('Invalid total');
- return {id:kind+':'+row.id,bookingId:row.id,kind,title:title(workshop?offer.title:row.service_title),startsAt:stamp(offer.starts_at),totalCents:total,paidCents:paid?.amountCents||0,balanceDueCents:total-(paid?.amountCents||0),estimated};
+ const family=row.naitea_families;
+ if(family!=null&&(!object(family)||family.professional_id!==owner))throw Error('Invalid family owner');
+ const familyName=(workshop?row.parent_name:[family?.first_name,family?.last_name].filter(Boolean).join(' '))||'';
+ if(typeof familyName!=='string'||familyName.length>200)throw Error('Invalid family name');
+ return {id:kind+':'+row.id,bookingId:row.id,kind,title:title(workshop?offer.title:row.service_title),familyName:familyName.trim().replace(/[\r\n\t]+/g,' '),startsAt:stamp(offer.starts_at),...declaredBalance(row.naitea_manual_payment_targets,{owner,kind,bookingId:row.id,totalCents:total,onlinePaidCents:paid?.amountCents||0,estimated})};
 }
 function receipt(row,kind,owner,period){
  const workshop=kind==='workshop',booking=workshop?row.naitea_bookings:row.naitea_appointments;
@@ -60,7 +66,18 @@ function receipt(row,kind,owner,period){
  if(!inPeriod(verified.occurredAt,period)||!['confirmed','cancelled'].includes(booking.status))throw Error('Invalid settlement');
  return {...item,...verified};
 }
-export function summarizeFinancialRecords({owner,period,workshops,appointments,workshopPayments,appointmentPayments,imports}){
+function manualEntry(row,owner,period){
+ const target=row.naitea_manual_payment_targets;
+ if(row.professional_id!==owner||row.created_by!==owner||row.is_test!==true||!object(target)||target.id!==row.target_id||target.professional_id!==owner||!['receipt','correction'].includes(row.entry_type)||!cents(row.amount_cents)||row.amount_cents<1||!MANUAL_METHODS.includes(row.method)||!validReceiptDate(row.received_on)||row.received_on<period.startDay||row.received_on>=period.endDay)throw Error('Invalid manual receipt');
+ const kind=target.appointment_id?'appointment':'workshop',booking=kind==='workshop'?target.naitea_bookings:target.naitea_appointments;
+ if(!object(booking)||booking.id!==(kind==='workshop'?target.workshop_booking_id:target.appointment_id)||!['confirmed','cancelled'].includes(booking.status))throw Error('Invalid receipt booking');
+ const item=reservation({...booking,naitea_manual_payment_targets:target},kind,owner);
+ if(row.entry_type==='correction'){
+  if(!UUID.test(row.reverses_id||'')||!MANUAL_REASONS.includes(row.reason)||row.reversed_at!==null)throw Error('Invalid correction');
+ }else if(row.reverses_id!==null||row.reason!==null)throw Error('Invalid receipt origin');
+ return {...item,id:row.id,targetId:row.target_id,type:row.entry_type,amountCents:row.amount_cents,method:row.method,receivedOn:row.received_on,createdAt:stamp(row.created_at),reversedAt:row.reversed_at===null?null:stamp(row.reversed_at),correctsId:row.reverses_id,reason:row.reason};
+}
+export function summarizeFinancialRecords({owner,period,workshops,appointments,workshopPayments,appointmentPayments,imports,manualEntries=[],manualEnabled=false}){
  if(!UUID.test(owner||''))throw Error('Invalid owner');
  const bookings=[];
  for(const [rows,kind] of [[workshops,'workshop'],[appointments,'appointment']])for(const row of unique(rows,'id')){
@@ -77,14 +94,25 @@ export function summarizeFinancialRecords({owner,period,workshops,appointments,w
   else throw Error('Invalid import period');
  }
  const sum=(rows,key)=>rows.reduce((total,row)=>total+row[key],0);
+ const manualHistory=unique(manualEntries,'id').map(row=>manualEntry(row,owner,period));
+ const originals=new Map(manualHistory.filter(row=>row.type==='receipt').map(row=>[row.id,row])),corrections=new Map();
+ for(const row of manualHistory.filter(row=>row.type==='correction')){
+  const original=originals.get(row.correctsId);
+  if(!original||corrections.has(row.correctsId)||original.targetId!==row.targetId||original.amountCents!==row.amountCents||original.method!==row.method||original.receivedOn!==row.receivedOn||original.reversedAt!==row.createdAt)throw Error('Incomplete correction history');
+  corrections.set(row.correctsId,row);
+ }
+ if([...originals.values()].some(row=>row.reversedAt!==null&&!corrections.has(row.id)))throw Error('Incomplete correction');
+ const activeManual=manualHistory.filter(row=>row.type==='receipt'&&row.reversedAt===null);
+ manualHistory.sort((a,b)=>Date.parse(b.createdAt)-Date.parse(a.createdAt)||a.id.localeCompare(b.id));
  const balances=bookings.filter(row=>row.balanceDueCents>0).sort((a,b)=>Date.parse(a.startsAt)-Date.parse(b.startsAt)||a.id.localeCompare(b.id));
  receipts.sort((a,b)=>Date.parse(b.occurredAt)-Date.parse(a.occurredAt)||a.id.localeCompare(b.id));
- return {ownerId:owner,mode:'test',month:period.month,summary:{
-  receivedCents:sum(receipts,'amountCents'),depositsReceivedCents:sum(receipts.filter(row=>row.balanceDueCents>0),'amountCents'),paymentCount:receipts.length,
+ return {ownerId:owner,mode:'test',month:period.month,manualReceiptsAvailable:true,manualReceiptsEnabled:manualEnabled,summary:{
+  receivedCents:sum(receipts,'amountCents'),depositsReceivedCents:sum(receipts.filter(row=>row.onlinePaidCents<row.totalCents),'amountCents'),paymentCount:receipts.length,
   bookedCents:sum(bookings,'totalCents'),confirmedCount:bookings.length,paidForBookingsCents:sum(bookings,'paidCents'),balanceDueCents:sum(balances,'balanceDueCents'),
-  depositBalanceCents:sum(balances.filter(row=>row.paidCents>0),'balanceDueCents'),onsiteDueCents:sum(balances.filter(row=>row.paidCents===0),'balanceDueCents'),balanceCount:balances.length,
-  estimatedCount:bookings.filter(row=>row.estimated).length,importedCents,undatedImportedCents
- },payments:receipts.slice(0,DISPLAY),balances:balances.slice(0,DISPLAY),paymentsHasMore:receipts.length>DISPLAY,balancesHasMore:balances.length>DISPLAY};
+  depositBalanceCents:sum(balances.filter(row=>row.onlinePaidCents>0),'balanceDueCents'),onsiteDueCents:sum(balances.filter(row=>row.onlinePaidCents===0),'balanceDueCents'),balanceCount:balances.length,
+  estimatedCount:bookings.filter(row=>row.estimated).length,importedCents,undatedImportedCents,
+  manualReceivedCents:sum(activeManual,'amountCents'),manualReceiptCount:activeManual.length,manualEntryCount:manualHistory.length
+ },payments:receipts.slice(0,DISPLAY),balances:balances.slice(0,DISPLAY),manualEntries:manualHistory.slice(0,DISPLAY),paymentsHasMore:receipts.length>DISPLAY,balancesHasMore:balances.length>DISPLAY,manualEntriesHasMore:manualHistory.length>DISPLAY};
 }
 
 export function createFinancialSummaryHandler({fetchImpl=globalThis.fetch}={}){
@@ -111,17 +139,20 @@ export function createFinancialSummaryHandler({fetchImpl=globalThis.fetch}={}){
     if(!count||!Array.isArray(rows)||rows.length>LIMIT||Number(count[1])!==rows.length)throw Error('Incomplete records');
     return rows;
    };
-   const paymentFields='state,amount_cents,currency,settled_at';
-   const bookingFields='id,workshop_id,seats,status,payment_status,amount_paid_cents,balance_due_cents,naitea_workshops!inner(id,professional_id,title,starts_at,price_cents),naitea_workshop_test_payments('+paymentFields+')';
-   const appointmentFields='id,professional_id,service_title,starts_at,price_cents,status,payment_status,amount_paid_cents,balance_due_cents,naitea_appointment_test_payments('+paymentFields+')';
-   const [workshops,appointments,workshopPayments,appointmentPayments,imports]=await Promise.all([
+   const manualEnabled=manualReceiptsEnabled(env),paymentFields='state,amount_cents,currency,settled_at';
+   const baseBooking='id,workshop_id,seats,status,payment_status,amount_paid_cents,balance_due_cents,naitea_workshops!inner(id,professional_id,title,starts_at,price_cents),naitea_workshop_test_payments('+paymentFields+'),parent_name';
+   const baseAppointment='id,professional_id,service_title,starts_at,price_cents,status,payment_status,amount_paid_cents,balance_due_cents,naitea_appointment_test_payments('+paymentFields+'),naitea_families(professional_id,first_name,last_name)';
+   const extra=',naitea_manual_payment_targets('+manualTargetFields+')';
+   const bookingFields=baseBooking+extra,appointmentFields=baseAppointment+extra;
+   const [workshops,appointments,workshopPayments,appointmentPayments,imports,manualEntries]=await Promise.all([
     read('naitea_bookings',{select:bookingFields,status:'eq.confirmed','naitea_workshops.professional_id':ownerFilter,'naitea_workshops.and':range('starts_at'),order:'id.asc'}),
     read('naitea_appointments',{select:appointmentFields,professional_id:ownerFilter,status:'eq.confirmed',and:range('starts_at'),order:'id.asc'}),
     read('naitea_workshop_test_payments',{select:'booking_id,'+paymentFields+',naitea_bookings!inner('+bookingFields+')',state:'eq.paid',and:range('settled_at'),'naitea_bookings.naitea_workshops.professional_id':ownerFilter,order:'booking_id.asc'}),
     read('naitea_appointment_test_payments',{select:'appointment_id,'+paymentFields+',naitea_appointments!inner('+appointmentFields+')',state:'eq.paid',and:range('settled_at'),'naitea_appointments.professional_id':ownerFilter,order:'appointment_id.asc'}),
-    read('naitea_family_import_history',{select:'family_id,professional_id,amount_cents,activity_date',professional_id:ownerFilter,or:'(and(activity_date.gte.'+period.startDay+',activity_date.lt.'+period.endDay+'),activity_date.is.null)',order:'family_id.asc'})
+    read('naitea_family_import_history',{select:'family_id,professional_id,amount_cents,activity_date',professional_id:ownerFilter,or:'(and(activity_date.gte.'+period.startDay+',activity_date.lt.'+period.endDay+'),activity_date.is.null)',order:'family_id.asc'}),
+    read('naitea_manual_receipts',{select:'id,target_id,professional_id,entry_type,amount_cents,method,received_on,created_by,created_at,reversed_at,reverses_id,reason,is_test,naitea_manual_payment_targets!inner('+manualTargetFields+',naitea_bookings('+baseBooking+'),naitea_appointments('+baseAppointment+'))',professional_id:ownerFilter,'naitea_manual_payment_targets.professional_id':ownerFilter,and:'(received_on.gte.'+period.startDay+',received_on.lt.'+period.endDay+')',order:'received_on.desc,created_at.desc,id.asc'})
    ]);
-   return reply(200,summarizeFinancialRecords({owner,period,workshops,appointments,workshopPayments,appointmentPayments,imports}));
+   return reply(200,summarizeFinancialRecords({owner,period,workshops,appointments,workshopPayments,appointmentPayments,imports,manualEntries,manualEnabled}));
   }catch{return reply(503,{error:'FINANCIAL_SUMMARY_UNAVAILABLE'});}
  };
 }
