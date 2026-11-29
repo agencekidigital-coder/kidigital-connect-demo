@@ -41,7 +41,7 @@ function build() {
   for(const [src,dest] of [['dist/xlsx.full.min.js','xlsx.full.min.js'],['LICENSE','xlsx-LICENSE.txt']]){
     fs.copyFileSync(path.join(ROOT,'node_modules','xlsx',src),path.join(vendor,dest));files.push('assets/vendor/'+dest);
   }
-  const extra = '<link rel="stylesheet" href="/assets/beta-preview.css"><script src="/assets/beta-preview.js" defer></script><script src="/assets/pro-workshops.js"></script><script src="/assets/family-import.js"></script><script src="/assets/pro-families.js"></script><script src="/assets/pro-appointments.js"></script><script src="/assets/pro-services.js"></script><script src="/assets/pro-notifications.js"></script>';
+  const extra = '<link rel="stylesheet" href="/assets/beta-preview.css"><link rel="stylesheet" href="/assets/pro-workspace.css"><script src="/assets/beta-preview.js" defer></script><script src="/assets/pro-workshops.js"></script><script src="/assets/family-import.js"></script><script src="/assets/pro-families.js"></script><script src="/assets/pro-appointments.js"></script><script src="/assets/pro-services.js"></script><script src="/assets/pro-notifications.js"></script>';
   for (const file of ['connexion.html', 'bienvenue.html', 'compte.html', 'mes-ateliers.html']) {
     let html = fs.readFileSync(path.join(ROOT, file), 'utf8');
     if (file === 'bienvenue.html') html = html.replace('<p class="tester-demo">', '<p class="tester-account"><a href="/compte">Gérer mon compte</a></p><p class="tester-demo">');
@@ -67,7 +67,7 @@ function build() {
     escape: esc, goWorkshops: () => navigate('ateliers'), goAppointments: day => privateServices.openAgenda(day),
   });
   const privateFamilies = NaiteaProFamilies.create({getClient: () => berceauAuthClient, isPage: () => mode === 'pro' && !v8Shared && !platform.giftShopMode() && page === 'familles',openBooking: (f,id) => privateWorkshops.openFamilyBooking(f,id)});
-  const privateServices = NaiteaProServices.create({getClient: () => berceauAuthClient, isPage: () => mode === 'pro' && !v8Shared && !platform.giftShopMode() && ['offers','rendezvous'].includes(page),page: () => page,go: to => navigate(to),formHtml: offer => v6OfferForm(offer)});
+  const privateServices = NaiteaProServices.create({getClient: () => berceauAuthClient, isPage: () => mode === 'pro' && !v8Shared && !platform.giftShopMode() && ['offers','rendezvous'].includes(page),page: () => page,go: to => navigate(to),formHtml: offer => v6OfferForm(offer),createWorkshop:()=>privateWorkshops.createWorkshop(),openWorkshop:id=>privateWorkshops.openWorkshop(id)});
   const privateNotifications = NaiteaProNotifications.create({
     getClient: () => berceauAuthClient,
     isWorkspace: () => mode === 'pro' && !v8Shared && !platform.giftShopMode(),
@@ -75,11 +75,19 @@ function build() {
     goWorkshop: () => navigate('ateliers'),
     goAppointment: startsAt => {
       const date = new Date(startsAt);
-      if (!Number.isNaN(date.getTime())) privateServices.openAgenda(date.getFullYear()+'-'+String(date.getMonth()+1).padStart(2,'0')+'-'+String(date.getDate()).padStart(2,'0'));
+      if (!Number.isNaN(date.getTime())) privateServices.openAgenda(NaiteaAppointments.dayOf(date));
     },
   });
-  render = function () { privateWorkshopRender(); privateWorkshops.decorate(); privateFamilies.decorate(); privateServices.decorate(); privateNotifications.decorate(); };
-  privateNotifications.start(); privateWorkshops.start(); privateFamilies.start(); privateServices.start();
+  function privateWorkspaceChrome(){
+    const nav=document.querySelector('.sidebar .nav'),find=id=>nav?.querySelector('[data-nav="'+id+'"]');
+    const workshop=find('ateliers'),offer=find('offers'),family=find('familles');
+    if(workshop&&offer)nav.insertBefore(offer,workshop);
+    if(workshop&&family)nav.insertBefore(family,workshop.nextSibling);
+    const mobile=document.querySelector('#mobilebar [data-nav="communication"]');
+    if(mobile){mobile.dataset.nav='rendezvous';mobile.innerHTML=ic('calendar')+'<span>Agenda</span>';mobile.classList.toggle('active',page==='rendezvous');}
+  }
+  render = function () { privateWorkshopRender(); privateWorkshops.decorate(); privateFamilies.decorate(); privateServices.decorate(); privateNotifications.decorate(); privateWorkspaceChrome(); };
+  privateWorkspaceChrome();privateNotifications.start(); privateWorkshops.start(); privateFamilies.start(); privateServices.start();
 }
 naiteaLoadAuth();`);
   fs.writeFileSync(path.join(OUTPUT, 'pro.html'), pro);

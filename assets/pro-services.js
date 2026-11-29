@@ -23,7 +23,7 @@ function audienceOptions(value){const saved=String(value||'').split(' · ').map(
 function visibleServices(services,status='active'){return services.filter(s=>s.status===status);}
 function absenceLabel(r){const format=s=>s.split('-').reverse().join('/');return r.closed_date===(r.end_date||r.closed_date)?format(r.closed_date):'Du '+format(r.closed_date)+' au '+format(r.end_date);}
 function create(d){
- let client=null,owner=null,enabled=false,checkoutConfigured=false,checked=false,active=false,view='',generation=0,loading=false,loaded=false,busy=false,notice='',failed=false,services=[],rules=[],closed=[],edit=null,chosen='',ruleEdit=null,allPlanning=false,parentPreview=false,offerFilter='active',detailId=null,agendaDay=null;
+ let client=null,owner=null,enabled=false,checkoutConfigured=false,checked=false,active=false,view='',generation=0,loading=false,loaded=false,busy=false,notice='',failed=false,services=[],rules=[],closed=[],edit=null,chosen='',ruleEdit=null,allPlanning=false,parentPreview=false,offerFilter='active',detailId=null,agendaDay=null,agendaTab='calendar',calendarView=null,agendaMount=null;
  const node=(tag,cls)=>{const e=document.createElement(tag);if(cls)e.className=cls;return e;};
  const text=(tag,v)=>{const e=node(tag);e.textContent=v;return e;};
  const button=(label,fn,primary=false)=>{const b=text('button',label);b.type='button';b.className=primary?'btn':'btn secondary';b.addEventListener('click',fn);return b;};
@@ -32,8 +32,8 @@ function create(d){
  let subscription=null;const coverUrls=new Map();let localPreview='';
  function resetImages(){for(const u of coverUrls.values())URL.revokeObjectURL(u);coverUrls.clear();if(localPreview)URL.revokeObjectURL(localPreview);localPreview='';}
  function attachImage(s,img,accept=()=>true){if(!s||!owner)return;const v=generation,uid=owner;const cached=coverUrls.get(s.id);if(cached){if(accept()){img.src=cached;img.hidden=false;}return;}client.storage.from(COVER_BUCKET).download(root.NaiteaProWorkshops.coverPath(uid,s.id)).then(({data,error})=>{if(error||!data||data.type!=='image/jpeg'||data.size>2097152||!safe(v,uid)||!img.isConnected||!accept())return;const u=coverUrls.get(s.id)||URL.createObjectURL(data);coverUrls.set(s.id,u);img.src=u;img.hidden=false;}).catch(()=>{});}
- function clear(){generation++;resetImages();owner=null;loaded=loading=busy=failed=false;services=[];rules=[];closed=[];edit=null;chosen='';ruleEdit=null;allPlanning=false;parentPreview=false;offerFilter='active';detailId=null;agendaDay=null;notice='';}
- function leave(){if(active){active=false;clear();}document.body.classList.remove('naitea-service-workspace');}
+ function clear(){agendaMount?.dispose?.();agendaMount=null;generation++;resetImages();owner=null;loaded=loading=busy=failed=false;services=[];rules=[];closed=[];edit=null;chosen='';ruleEdit=null;allPlanning=false;parentPreview=false;offerFilter='active';detailId=null;agendaDay=null;agendaTab='calendar';calendarView=null;notice='';}
+ function leave(){agendaMount?.dispose?.();agendaMount=null;if(active){active=false;clear();}document.body.classList.remove('naitea-service-workspace');}
  function connect(){const next=d.getClient();if(!next)return false;if(next!==client){subscription?.unsubscribe();client=next;subscription=null;}if(!subscription){const r=client.auth.onAuthStateChange((event,session)=>{if(!active||!current()||event==='INITIAL_SESSION')return;if(owner&&session?.user?.id===owner&&['TOKEN_REFRESHED','SIGNED_IN','USER_UPDATED'].includes(event))return;clear();paint();setTimeout(load,0);});subscription=r.data.subscription;}return true;}
  async function load(){
   if(!current()||!enabled||loading||busy)return;
@@ -73,6 +73,13 @@ function create(d){
  function selectField(label,name,options,value){
   const wrap=node('label','field');wrap.append(text('span',label));const select=node('select');select.name=name;for(const [v,l] of options){const o=text('option',l);o.value=String(v);select.append(o);}select.value=String(value??options[0]?.[0]??'');select.required=true;wrap.append(select);return wrap;
  }
+ function canLeave(){
+  const panel=document.getElementById('naiteaPrivateServices');
+  return !panel?.querySelector('form[data-unsaved="true"]:not([hidden])')||confirm('Des modifications ne sont pas enregistrées. Quitter ce formulaire ?');
+ }
+ window.addEventListener('input',event=>{if(current()){const form=event.target.closest?.('#naiteaManualAppointmentForm,#naiteaPlanningForm,#naiteaPrivateServiceForm,.naitea-absence-form');if(form)form.dataset.unsaved='true';}},true);
+ window.addEventListener('change',event=>{if(current()){const form=event.target.closest?.('#naiteaManualAppointmentForm,#naiteaPlanningForm,#naiteaPrivateServiceForm,.naitea-absence-form');if(form)form.dataset.unsaved='true';}},true);
+ window.addEventListener('click',event=>{if(!current())return;const target=event.target.closest?.('[data-nav],[data-planning-tab]');if(target&&!canLeave()){event.preventDefault();event.stopImmediatePropagation();}},true);
  function statusLine(){const p=text('p','');p.setAttribute('role','status');return p;}
  function heading(panel,title,img,desc){const h=node('div','naitea-family-heading');const image=node('img');image.src='/assets/berceau/transparent/'+img+'.png';image.alt='';image.width=80;image.height=80;h.append(image,text('h1',title));panel.append(h,text('p',desc));}
  function serviceForm(panel,s){
@@ -185,7 +192,7 @@ function create(d){
   mutate(async uid=>{const r=await client.from('naitea_services').update({status:state}).eq('id',s.id).eq('professional_id',uid).select('id').single();return {...r,nextFilter:state};},state==='archived'?'Accompagnement archivé.':'Accompagnement réactivé.',status);
  }
  function serviceDetail(panel,s){
-  const actions=node('div','naitea-family-actions');actions.append(button('← Mes accompagnements',()=>{detailId=null;paint();}),button('Modifier',()=>{edit=s.id;paint();},true));if(s.status!=='archived')actions.append(button('Disponibilités',()=>{chosen=s.id;d.go('rendezvous');}));panel.append(actions);
+  const actions=node('div','naitea-family-actions');actions.append(button('← Mes accompagnements',()=>{detailId=null;paint();}),button('Modifier',()=>{edit=s.id;paint();},true));if(s.status!=='archived')actions.append(button('Disponibilités',()=>{openAvailability(s.id);}));panel.append(actions);
   const photo=node('img','naitea-service-detail-cover');photo.alt='Couverture de '+s.title;photo.hidden=true;panel.append(photo);attachImage(s,photo);
   const head=node('div','naitea-service-summary');head.append(text('h2',s.title),text('strong',money(s.price_cents)+' · '+s.duration_minutes+' min'),text('p',STATES[s.status]),text('p',PAYMENT_MODES[s.price_cents===0?'free':s.payment_mode||'onsite']+(s.payment_mode==='deposit'?' · '+money(s.deposit_cents)+' d’acompte · '+money(s.price_cents-s.deposit_cents)+' sur place':'')));panel.append(head);
   const content=node('section','naitea-family-detail naitea-service-description');content.append(text('h3','Description'),text('p',s.description||'Pas de description.'));if(s.audience)content.append(text('h3','Public concerné'),text('p',s.audience));if(s.extra)content.append(text('h3','Informations complémentaires'),text('p',s.extra));if(s.booking_city)content.append(text('h3','Ville de référence'),text('p',s.booking_city));if(s.booking_instructions)content.append(text('h3','Informations utiles envoyées aux familles'),text('p',s.booking_instructions));panel.append(content);
@@ -212,7 +219,7 @@ function create(d){
  function offers(panel){
   if(edit!==null){serviceForm(panel,edit==='new'?null:services.find(x=>x.id===edit));return;}
   if(detailId){const s=services.find(x=>x.id===detailId);if(s){serviceDetail(panel,s);return;}detailId=null;}
-  const actions=node('div','naitea-family-actions');actions.append(button('+ Ajouter un accompagnement',()=>{edit='new';paint();},true),button('Mes disponibilités',()=>d.go('rendezvous')),button('Actualiser',load));panel.append(actions);
+  const actions=node('div','naitea-family-actions');actions.append(button('+ Ajouter un accompagnement',()=>{edit='new';paint();},true),button('Mes disponibilités',()=>openAvailability()),button('Actualiser',load));panel.append(actions);
   const tabs=node('div','naitea-service-tabs');tabs.setAttribute('role','group');tabs.setAttribute('aria-label','Filtrer les accompagnements');
   for(const [key,label] of [['active','Actifs'],['draft','Brouillons'],['archived','Archives']]){const b=button(label+' ('+visibleServices(services,key).length+')',()=>{offerFilter=key;paint();});b.className='naitea-service-tab'+(offerFilter===key?' is-selected':'');b.setAttribute('aria-pressed',String(offerFilter===key));tabs.append(b);}panel.append(tabs);
   const visible=visibleServices(services,offerFilter);
@@ -227,9 +234,19 @@ function create(d){
   }panel.append(grid);
  }
  function availability(panel){
-  const v=generation,uid=owner;panel.append(root.NaiteaAppointments.mount({client,services,isCurrent:()=>safe(v,uid),mutate,goFamilies:()=>d.go('familles'),initialDay:agendaDay,initialService:chosen}));
+  const tabs=node('nav','naitea-workspace-tabs');tabs.setAttribute('aria-label','Organisation de l’agenda');
+  for(const [key,label] of [['calendar','Agenda'],['availability','Disponibilités'],['absences','Absences']]){
+   const b=button(label,()=>{if(key===agendaTab)return;agendaTab=key;ruleEdit=null;paint();});b.className='naitea-workspace-tab';b.setAttribute('aria-current',key===agendaTab?'page':'false');b.dataset.planningTab=key;tabs.append(b);
+  }const bar=node('div','naitea-planning-topbar'),actions=node('div');bar.append(tabs,actions);panel.append(bar);
+  if(agendaTab==='calendar'){
+   const v=generation,uid=owner;
+   agendaMount=root.NaiteaAppointments.mount({client,services,isCurrent:()=>safe(v,uid),mutate,goFamilies:()=>d.go('familles'),goWorkshop:()=>d.createWorkshop?.(),openWorkshop:id=>d.openWorkshop?.(id),actionsHost:actions,initialView:calendarView,onPeriodChange:(day,view)=>{agendaDay=day;calendarView=view;},initialDay:agendaDay});panel.append(agendaMount);
+  }else if(agendaTab==='availability')weekAvailability(panel);
+  else absences(panel);
+ }
+ function weekAvailability(panel){
   const available=services.filter(s=>s.status!=='archived');const actions=node('div','naitea-family-actions');actions.append(button('Gérer mes accompagnements',()=>d.go('offers')),button('Actualiser',load));panel.append(actions);
-  panel.append(text('h2','Ma semaine type'),text('p','Choisis les jours et les modalités possibles sur chaque plage. Une famille choisira une seule option lors de sa réservation. Les horaires se répètent chaque semaine (heure de Paris).'));
+  panel.append(text('h2','Mes horaires habituels'),text('p','Définis les jours et horaires proposés aux familles. Ils se répètent chaque semaine, à l’heure de Paris.'));
   if(!available.length)panel.append(text('p','Crée d’abord un accompagnement pour définir ses disponibilités.'));
   else{
    const service=selectField('Accompagnement','service',available.map(s=>[s.id,s.title]),chosen||available[0].id);const sel=service.querySelector('select');sel.addEventListener('change',()=>{chosen=sel.value;ruleEdit=null;allPlanning=false;paint();});panel.append(service);
@@ -237,7 +254,7 @@ function create(d){
    panel.append(text('p','Durée : '+selected.duration_minutes+' min · pause entre séances : '+selected.buffer_minutes+' min'));
    const toolbar=node('div','naitea-family-actions');
    toolbar.append(button(allPlanning?'Voir cet accompagnement':'Voir tous mes accompagnements',()=>{allPlanning=!allPlanning;paint();}),button(parentPreview?'Masquer l’aperçu familles':'Aperçu côté familles',()=>{parentPreview=!parentPreview;paint();}));
-   panel.append(toolbar);
+   toolbar.append(button('Ajouter des disponibilités',()=>{ruleEdit={weekday:1};paint();document.getElementById('naiteaPlanningForm')?.scrollIntoView({block:'nearest',behavior:'smooth'});},true));panel.append(toolbar);
    const legend=node('div','naitea-planning-legend');
    for(const k of Object.keys(MODES)){const tag=text('span',MODES[k]);tag.className='naitea-planning-tag mode-'+k;legend.append(tag);}panel.append(legend);
    const visible=rules.filter(r=>allPlanning?available.some(s=>s.id===r.service_id):r.service_id===selected.id);
@@ -265,9 +282,9 @@ function create(d){
     const groups=groupLocations(rules.filter(r=>r.service_id===selected.id&&r.end_minute-r.start_minute>=selected.duration_minutes));
     if(!groups.length)preview.append(text('p','Aucune disponibilité configurée.'));
     for(const g of groups){const card=node('div','naitea-planning-slot mode-'+g.modality);card.append(text('strong',g.label||MODES[g.modality]),text('p',g.label?MODES[g.modality]:''));if(g.details)card.append(text('p',g.details));for(const r of g.rows)card.append(text('p',DAYS[r.weekday-1]+' · '+clock(r.start_minute)+' – '+clock(r.end_minute)));preview.append(card);}
-    preview.append(text('p','Les mêmes horaires peuvent apparaître dans plusieurs modalités : la famille en choisira une seule. Aperçu des horaires habituels, sans réservation réelle. Les créneaux occupés et les absences seront pris en compte par le futur moteur.'));panel.append(preview);
+    preview.append(text('p','La famille choisit une modalité. La réservation tient compte des créneaux occupés et des absences.'));panel.append(preview);
    }
-   const form=node('form','naitea-service-form');form.id='naiteaPlanningForm';const existing=ruleEdit?.id?ruleEdit:null;
+   const form=node('form','naitea-service-form');form.id='naiteaPlanningForm';form.hidden=!ruleEdit;const existing=ruleEdit?.id?ruleEdit:null;
    form.append(text('h2',existing?'Modifier une disponibilité':'Ajouter une disponibilité'));
    form.append(text('h3','Quelles modalités proposes-tu à ces horaires ?'),text('p','Coche une ou plusieurs options. Elles partagent la même plage horaire, elles ne représentent pas plusieurs places.'));
    const modeGrid=node('div','naitea-planning-modes');const previous=existing?optionsOf(existing):[];const allowed=modesOf(selected);
@@ -284,7 +301,7 @@ function create(d){
     const sync=()=>{fields.hidden=!check.checked;for(const e of fields.querySelectorAll('input,select'))e.disabled=!check.checked;box.classList.toggle('is-selected',check.checked);};check.addEventListener('change',sync);sync();modeGrid.append(box);
    }
    form.append(modeGrid,text('p','Les lieux sont préremplis depuis ton accompagnement. Tu peux les personnaliser pour cette plage.'));
-   const days=node('div','naitea-planning-days');for(const [i,label] of DAYS.entries()){const l=node('label','naitea-planning-daychoice'),c=node('input');c.type='checkbox';c.name='weekday';c.value=String(i+1);c.checked=(ruleEdit?.weekday||1)===i+1;if(existing)c.addEventListener('change',()=>{if(c.checked)days.querySelectorAll('input').forEach(other=>{if(other!==c)other.checked=false;});});l.append(c,text('span',label));days.append(l);}form.append(text('h3',existing?'Jour':'Jour(s) de la semaine'),days);
+   const days=node('div','naitea-planning-days');for(const [i,label] of DAYS.entries()){const l=node('label','naitea-planning-daychoice'),c=node('input');c.type='checkbox';c.name='weekday';c.value=String(i+1);c.checked=(ruleEdit?.weekday||1)===i+1;if(existing)c.addEventListener('change',()=>{if(c.checked)days.querySelectorAll('input').forEach(other=>{if(other!==c)other.checked=false;});});l.append(c,text('span',label));days.append(l);}form.append(text('h3',existing?'Jour':'Jour(s) de la semaine'),days);if(!existing){const quick=node('div','naitea-family-actions');for(const [label,values] of [['Lundi au vendredi',[1,2,3,4,5]],['Tous les jours',[1,2,3,4,5,6,7]],['Aucun',[]]])quick.append(button(label,()=>{for(const c of days.querySelectorAll('input'))c.checked=values.includes(Number(c.value));form.dataset.unsaved='true';}));form.append(quick);}
    const grid=node('div','naitea-family-fields');grid.append(field('De','start','time',existing?clock(existing.start_minute):'09:00',{required:true,step:300}),field('À','end','time',existing?clock(existing.end_minute):'17:00',{required:true,step:300}));form.append(grid);
    const add=text('button',existing?'Enregistrer la modification':'Ajouter à mon planning');add.type='submit';add.className='btn';const status=statusLine(),buttons=node('div','naitea-family-actions');buttons.append(add);if(ruleEdit)buttons.append(button('Annuler',()=>{ruleEdit=null;paint();}));form.append(buttons,status);panel.append(form);
    form.addEventListener('submit',e=>{
@@ -298,8 +315,10 @@ function create(d){
     const payload={start_minute:start,end_minute:end,options};
     mutate(async uid=>{if(existing)return client.from('naitea_service_availability').update({...payload,weekday:weekdays[0]}).eq('id',existing.id).eq('professional_id',uid).select('id').single();const result=await client.from('naitea_service_availability').insert(weekdays.map(weekday=>({...payload,weekday,professional_id:uid,service_id:selected.id}))).select('id');return result.error||result.data?.length!==weekdays.length?{...result,data:null}:{...result,data:{id:result.data[0].id}};},existing?'Disponibilité modifiée.':'Disponibilité ajoutée au planning.',status);
    });
-   panel.append(text('p','Plusieurs modalités sur une plage sont des alternatives pour un seul rendez-vous. Le verrouillage global de l’horaire, toutes prestations et modalités confondues, sera raccordé au moteur de réservation.'));
+   panel.append(text('p','Les modalités d’une plage sont des alternatives : un seul rendez-vous peut occuper le créneau.'));
   }
+ }
+ function absences(panel){
   panel.append(text('h2','Mes indisponibilités'),text('p','Bloque une journée ou une période complète pour toutes tes prestations. Tes horaires hebdomadaires restent enregistrés.'));
   const form=node('form','naitea-service-form naitea-absence-form'),status=statusLine();
   const type=selectField('Type d’indisponibilité','absence_type',[['day','Une journée'],['range','Une période (vacances, congés…)']],'day');form.append(type);
@@ -313,11 +332,11 @@ function create(d){
   });
   const days=closed.filter(r=>(r.end_date||r.closed_date)>=parisDay());if(!days.length)panel.append(text('p','Aucune indisponibilité à venir.'));
   const absences=node('div','naitea-absence-list');for(const r of days){const line=node('div','naitea-absence-row'),info=node('div','naitea-absence-info'),status=statusLine();info.append(text('strong',absenceLabel(r)),text('p',r.closed_date===(r.end_date||r.closed_date)?'Journée indisponible':'Période indisponible'));line.append(info,button('Débloquer',()=>{if(confirm('Retirer cette indisponibilité ?'))mutate(uid=>client.from('naitea_service_closed_days').delete().eq('id',r.id).eq('professional_id',uid).select('id').single(),'Indisponibilité retirée.',status);}),status);absences.append(line);}panel.append(absences);
-  panel.append(text('p','Les horaires et les absences sont pris en compte pour les nouveaux rendez-vous. Les réservations côté familles, les emails et les liens visio automatiques seront raccordés ensuite. Les absences n’annulent pas les rendez-vous existants.'));
+  panel.append(text('p','Une absence bloque les nouvelles réservations, sans annuler les rendez-vous déjà confirmés.'));
  }
  function paint(){
-  if(!current())return;const app=document.getElementById('app');if(!app)return;const panel=node('section','card naitea-crm naitea-service-panel');panel.id='naiteaPrivateServices';app.replaceChildren(panel);
-  if(view==='offers')heading(panel,'Mes accompagnements','seance-individuelle','Crée tes prestations individuelles et prépare leur réservation.');else heading(panel,'Mes rendez-vous','agenda','Retrouve tes rendez-vous, tes ateliers et tes disponibilités.');
+  if(!current())return;agendaMount?.dispose?.();agendaMount=null;const app=document.getElementById('app');if(!app)return;const panel=node('section','card naitea-crm naitea-service-panel');panel.id='naiteaPrivateServices';app.replaceChildren(panel);
+  if(view==='offers')heading(panel,'Mes accompagnements','seance-individuelle','Crée tes prestations individuelles et prépare leur réservation.');else heading(panel,'Mon agenda','agenda','Ateliers et rendez-vous au même endroit.');
   if(!checked){panel.append(text('p','Vérification de la connexion…'));return;}if(!enabled){panel.append(text('p','Cette fonctionnalité est disponible uniquement dans la bêta privée.'));return;}
   if(notice){const p=text('p',notice);p.setAttribute('role','status');panel.append(p);}if(!loaded){if(!loading){panel.append(button('Actualiser',load));if(!owner){const a=text('a','Me connecter');a.href='/connexion.html';a.className='btn secondary';panel.append(a);}}return;}
   if(view==='offers')offers(panel);else availability(panel);
@@ -328,8 +347,9 @@ function create(d){
  }
  async function start(){try{const r=await fetch('/api/deployment',{cache:'no-store',credentials:'omit'});if(r.ok){const flags=await r.json();enabled=flags.realBookings===true;checkoutConfigured=flags.workshopCheckoutConfigured===true;}else{enabled=false;checkoutConfigured=false;}}catch{}finally{checked=true;if(d.isPage()){decorate();paint();if(enabled&&!loaded&&!loading)load();}}}
  window.addEventListener('pagehide',leave);window.addEventListener('pageshow',e=>{if(e.persisted){decorate();if(enabled&&!loaded&&!loading)load();}});
- function openAgenda(day){agendaDay=day;d.go('rendezvous');if(current()&&loaded)paint();}
- return {start,decorate,openAgenda};
+ function openAgenda(day){agendaTab='calendar';agendaDay=day;d.go('rendezvous');if(current()&&loaded)paint();}
+ function openAvailability(id){if(id)chosen=id;agendaTab='availability';d.go('rendezvous');if(current()&&loaded)paint();}
+ return {start,decorate,openAgenda,openAvailability};
 }
 const api={create,minutes,clock,priceCents,locationDefault,groupLocations,optionsOf,visibleServices,absenceLabel};if(typeof module==='object'&&module.exports)module.exports=api;else root.NaiteaProServices=api;
 })(globalThis);

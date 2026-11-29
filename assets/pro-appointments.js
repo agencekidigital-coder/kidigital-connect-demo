@@ -9,19 +9,55 @@ const hour=v=>new Intl.DateTimeFormat('fr-FR',{timeZone:ZONE,hour:'2-digit',minu
 const labelDay=d=>new Intl.DateTimeFormat('fr-FR',{weekday:'long',day:'numeric',month:'short',timeZone:'UTC'}).format(new Date(d+'T12:00:00Z'));
 const money=v=>new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}).format(v/100);
 const optionLabel=s=>[MODES[s.modality],s.location_label,s.location_details].filter(Boolean).join(' · ');
+function periodFor(day,view='week'){
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||!Number.isFinite(Date.parse(day+'T12:00:00Z'))||new Date(day+'T12:00:00Z').toISOString().slice(0,10)!==day||!['day','week','month'].includes(view))throw Error('Date invalide');
+ const date=new Date(day+'T12:00:00Z');
+ if(view==='month'){const first=day.slice(0,7)+'-01';return {start:monday(first),days:42};}
+ return {start:view==='day'?day:monday(day),days:view==='day'?1:7};
+}
+function movePeriod(day,view,amount){
+ if(view!=='month')return plusDay(day,amount*(view==='day'?1:7));
+ const d=new Date(day.slice(0,7)+'-01T12:00:00Z');d.setUTCMonth(d.getUTCMonth()+amount);return d.toISOString().slice(0,10);
+}
+function agendaItems(data,kind='all',cancelled=false){
+ return [...data.workshops.map(a=>({...a,kind:'workshop'})),...data.appointments.map(a=>({...a,kind:'appointment'}))]
+  .filter(a=>(kind==='all'||a.kind===kind)&&(cancelled||a.status!=='cancelled'))
+  .sort((a,b)=>Date.parse(a.starts_at)-Date.parse(b.starts_at)||a.id.localeCompare(b.id));
+}
 function mount(d){
  const node=(tag,cls)=>{const n=document.createElement(tag);if(cls)n.className=cls;return n;},text=(tag,v)=>{const n=node(tag);n.textContent=v;return n;};
  const button=(label,action,primary=false)=>{const b=text('button',label);b.type='button';b.className=primary?'btn':'btn secondary';b.addEventListener('click',action);return b;};
  const field=(label,control)=>{const wrap=node('label','field');wrap.append(text('span',label),control);return wrap;};
  const option=(value,label)=>{const o=text('option',label);o.value=value;return o;};
  const status=()=>{const p=text('p','');p.setAttribute('role','status');return p;};
- const section=node('section','naitea-appointments');let week=monday(d.initialDay||dayOf()),agendaSeq=0,slotSeq=0,familySeq=0,slots=[],familyRows=[],selectedSlot=null,requestId=null;
- const alive=()=>section.isConnected&&d.isCurrent();
- const head=node('div','naitea-appointment-head');head.append(text('h2','Mon agenda'),text('p','Ateliers, rendez-vous et absences au même endroit · heure de Paris.'));
- const tools=node('div','naitea-family-actions'),weekLabel=text('strong',''),prev=button('← Semaine',()=>{week=plusDay(week,-7);loadAgenda();}),next=button('Semaine →',()=>{week=plusDay(week,7);loadAgenda();});
- tools.append(prev,weekLabel,next,button('Aujourd’hui',()=>{week=monday(dayOf());loadAgenda();}));head.append(tools);
- const agendaStatus=status(),calendar=node('div','v8-calendar naitea-appointment-calendar'),weekGrid=node('div','naitea-appointment-week');calendar.append(weekGrid);section.append(head,agendaStatus,calendar);
- const form=node('form','naitea-service-form naitea-appointment-form');form.id='naiteaManualAppointmentForm';form.append(text('h2','Ajouter un rendez-vous'),text('p','Sélectionne une famille, un accompagnement et un créneau disponible.'));
+ const section=node('section','naitea-appointments');let selectedDay=d.initialDay||dayOf(),agendaView=d.initialView||(root.matchMedia?.('(max-width:700px)').matches?'day':'week'),kindFilter='all',showCancelled=false,selectedEvent=null,agendaData=null,agendaSeq=0,slotSeq=0,familySeq=0,slots=[],familyRows=[],selectedSlot=null,requestId=null;
+ let disposed=false,lastRead=0;
+ const alive=()=>!disposed&&section.isConnected&&d.isCurrent();
+ const head=node('div','naitea-appointment-head');
+ const primary=node('div','naitea-agenda-primary');
+ primary.append(button('Nouveau rendez-vous',()=>openForm(selectedDay),true));
+ if(d.goWorkshop)primary.append(button('Créer un atelier',()=>d.goWorkshop()));
+ if(d.actionsHost)d.actionsHost.append(primary);else head.append(primary);
+ const toolbar=node('div','naitea-agenda-toolbar'),navigation=node('div','naitea-agenda-navigation');
+ const periodTitle=text('h2',''),previous=button('Précédent',()=>step(-1)),next=button('Suivant',()=>step(1));
+ previous.setAttribute('aria-label','Période précédente');next.setAttribute('aria-label','Période suivante');
+ navigation.append(button('Aujourd’hui',()=>{selectedDay=dayOf();selectedEvent=null;loadAgenda();}),previous,next,periodTitle);
+ const viewButtons=node('div','naitea-segmented');viewButtons.setAttribute('role','group');viewButtons.setAttribute('aria-label','Vue de l’agenda');
+ for(const [value,label] of [['month','Mois'],['week','Semaine'],['day','Jour']]){const b=button(label,()=>{agendaView=value;selectedEvent=null;loadAgenda();});b.dataset.agendaView=value;viewButtons.append(b);}
+ toolbar.append(navigation,viewButtons);head.append(toolbar);
+ const filterbar=node('div','naitea-agenda-filters'),filter=node('select');
+ filter.setAttribute('aria-label','Événements affichés');for(const [v,l] of [['all','Tous les événements'],['workshop','Ateliers'],['appointment','Rendez-vous']])filter.append(option(v,l));
+ filter.addEventListener('change',()=>{kindFilter=filter.value;selectedEvent=null;paintAgenda();});
+ const goto=node('input');goto.type='date';goto.value=selectedDay;goto.min='2000-01-01';goto.max='2100-11-30';goto.setAttribute('aria-label','Aller à une date');goto.addEventListener('change',()=>{if(goto.value&&goto.checkValidity()){selectedDay=goto.value;selectedEvent=null;loadAgenda();}});
+ const cancelled=node('input');cancelled.type='checkbox';cancelled.addEventListener('change',()=>{showCancelled=cancelled.checked;selectedEvent=null;paintAgenda();});
+ const cancelledLabel=node('label','naitea-inline-check');cancelledLabel.append(cancelled,document.createTextNode('Afficher les annulations'));
+ filterbar.append(filter,field('Aller au',goto),cancelledLabel,button('Actualiser',()=>loadAgenda(true)));
+ const summary=text('p','');summary.className='naitea-agenda-summary';const filtersPanel=node('details','naitea-agenda-filter-panel');filtersPanel.open=!root.matchMedia?.('(max-width:700px)').matches;filtersPanel.append(text('summary','Filtres et date'),filterbar);head.append(filtersPanel,summary);
+ const agendaStatus=status(),layout=node('div','naitea-agenda-layout'),calendar=node('div','naitea-agenda-calendar'),weekGrid=node('div','naitea-agenda-grid'),detail=node('aside','naitea-agenda-detail');
+ detail.hidden=true;detail.setAttribute('aria-label','Détails de l’événement');detail.tabIndex=-1;calendar.append(weekGrid);layout.append(calendar,detail);section.append(head,agendaStatus,layout);
+ const cache=new Map();
+ function step(amount){selectedDay=movePeriod(selectedDay,agendaView,amount);selectedEvent=null;loadAgenda();}
+ const form=node('form','naitea-service-form naitea-appointment-form');form.id='naiteaManualAppointmentForm';form.hidden=true;form.tabIndex=-1;form.append(text('h2','Ajouter un rendez-vous'),text('p','Sélectionne une famille, un accompagnement et un créneau disponible.'));
  const service=node('select');service.required=true;service.append(option('','Choisir un accompagnement'));for(const s of d.services.filter(s=>s.status==='active'))service.append(option(s.id,s.title+' · '+s.duration_minutes+' min · '+money(s.price_cents)));service.value=d.initialService&&[...service.options].some(o=>o.value===d.initialService)?d.initialService:'';
  const date=node('input');date.type='date';date.required=true;date.min=dayOf();date.max=plusDay(dayOf(),365);date.value=d.initialDay&&d.initialDay>=date.min&&d.initialDay<=date.max?d.initialDay:date.min;
  const top=node('div','naitea-family-fields');top.append(field('Accompagnement',service),field('Date',date));form.append(top);
@@ -30,7 +66,8 @@ function mount(d){
  const slotStatus=status(),slotBox=node('div','naitea-appointment-slots'),find=button('Voir les créneaux disponibles',loadSlots,true);
  form.append(find,slotStatus,slotBox);
  const submit=text('button','Confirmer le rendez-vous');submit.type='submit';submit.className='btn';submit.disabled=true;
- const formStatus=status();form.append(text('p','Bêta : familles fictives uniquement. Aucun email, paiement ni lien visio n’est envoyé à cette étape.'),submit,formStatus);section.append(form);
+ const formStatus=status();form.append(text('p','Bêta : familles fictives uniquement. Aucun email, paiement ni lien visio n’est envoyé à cette étape.'),submit,button('Fermer',()=>{form.hidden=true;}),formStatus);section.append(form);
+ function openForm(day){form.hidden=false;if(day>=date.min&&day<=date.max){date.value=day;selectionChanged();}form.scrollIntoView({block:'start',behavior:'smooth'});form.focus({preventScroll:true});}
  function selectionChanged(){slotSeq++;slots=[];selectedSlot=null;requestId=null;slotBox.replaceChildren();slotStatus.textContent='';submit.disabled=true;}
  function updateSubmit(){submit.disabled=!(selectedSlot&&familySelect.value&&service.value&&date.value);}
  service.addEventListener('change',selectionChanged);date.addEventListener('change',selectionChanged);familySelect.addEventListener('change',()=>{requestId=null;updateSubmit();});
@@ -59,29 +96,75 @@ function mount(d){
   if(!confirm('Confirmer ce rendez-vous le '+labelDay(date.value)+' à '+hour(slot.starts_at)+' ? Aucun email ne sera envoyé.'))return;
   d.mutate(async()=>{const r=await d.client.rpc('naitea_create_manual_appointment',args);if(r.error?.code==='23P01')return {...r,appointmentConflict:true};return {...r,appointmentDay:date.value};},'Rendez-vous enregistré.',formStatus);
  });
- async function loadAgenda(){
-  const n=++agendaSeq;weekLabel.textContent=labelDay(week)+' – '+labelDay(plusDay(week,6));weekGrid.replaceChildren();agendaStatus.textContent='Chargement de l’agenda…';
-  try{const r=await d.client.rpc('naitea_my_agenda',{p_day:week,p_days:7});if(!alive()||n!==agendaSeq)return;const data=r.data;if(r.error||!data||!['workshops','appointments','absences'].every(k=>Array.isArray(data[k])))throw Error();
-   agendaStatus.textContent='';for(let i=0;i<7;i++){const day=plusDay(week,i),col=node('section','v8-cal-day naitea-appointment-day'+(day===dayOf()?' today':''));col.append(text('h3',labelDay(day)));
-    const absent=data.absences.some(a=>a.closed_date<=day&&a.end_date>=day);if(absent)col.append(text('p','Indisponible'));
-    const items=[...data.workshops.filter(a=>dayOf(a.starts_at)===day).map(a=>({...a,kind:'workshop'})),...data.appointments.filter(a=>dayOf(a.starts_at)===day).map(a=>({...a,kind:'appointment'}))].sort((a,b)=>Date.parse(a.starts_at)-Date.parse(b.starts_at));
-    if(!items.length&&!absent)col.append(text('p','Aucun rendez-vous ni atelier'));
-    for(const a of items){const card=node('article','naitea-appointment-item '+a.kind+(a.status==='cancelled'?' is-cancelled':''));card.append(text('strong',hour(a.starts_at)+(a.ends_at?' – '+hour(a.ends_at):'')),text('b',a.title));if(a.kind==='workshop')card.append(text('p','Atelier · '+(a.status==='draft'?'Brouillon':a.status==='cancelled'?'Annulé':'Publié')+(a.duration_label?' · '+a.duration_label:'')));
-     else{card.append(text('p',a.family_name||'Famille'),text('p',optionLabel(a)),text('p',a.status==='cancelled'?'Annulé':a.status==='pending'?'Paiement en attente · créneau temporairement réservé':'Confirmé · '+money(a.price_cents)));
+ function openDetail(a,reveal=true){
+  selectedEvent=a.kind+':'+a.id;detail.replaceChildren();detail.hidden=false;layout.classList.add('has-detail');
+  const close=button('Fermer les détails',()=>{selectedEvent=null;detail.hidden=true;layout.classList.remove('has-detail');weekGrid.querySelector('[data-event-key="'+a.kind+':'+a.id+'"]')?.focus();});
+  detail.append(close,text('h3',a.title),text('p',labelDay(dayOf(a.starts_at))+' · '+hour(a.starts_at)+(a.ends_at?' à '+hour(a.ends_at):'')));
+  const card=node('div','naitea-agenda-detail-body'),day=dayOf(a.starts_at);
+  if(a.kind==='workshop'){
+   card.append(text('p','Atelier · '+({draft:'Brouillon',published:'Publié',cancelled:'Annulé'}[a.status]||a.status)),text('p',a.duration_label||''));
+   if(d.openWorkshop)card.append(button('Gérer cet atelier',()=>d.openWorkshop(a.id),true));
+  }else{
+card.append(text('p',a.family_name||'Famille'),text('p',optionLabel(a)),text('p',a.status==='cancelled'?'Annulé':a.status==='pending'?'Paiement en attente · créneau temporairement réservé':'Confirmé · '+money(a.price_cents)));
       if(['yes','no','unsure'].includes(a.coparent_present))card.append(text('p','Coparent présent : '+({yes:'Oui',no:'Non',unsure:'Je ne sais pas'}[a.coparent_present])));
       if(a.payment_status==='paid')card.append(text('p',(a.balance_due_cents>0?'Acompte payé (test) : ':'Payé en ligne (test) : ')+money(a.amount_paid_cents)+(a.balance_due_cents>0?' · Reste sur place : '+money(a.balance_due_cents):'')));
       if(a.status==='confirmed'&&a.booking_source==='online'&&a.payment_status==='not_applicable'&&a.price_cents>0)card.append(text('p','Règlement sur place · '+money(a.price_cents)+' (non vérifié en ligne)'));
-      if(a.status==='pending'&&a.payment_status==='pending'){const syncStatus=status();const run=async(expire=false)=>{try{const {data,error}=await d.client.auth.getSession();if(error||!data?.session?.access_token)throw Error();const res=await fetch('/api/appointment-payment-sync',{method:'POST',credentials:'omit',cache:'no-store',headers:{Authorization:'Bearer '+data.session.access_token,'Content-Type':'application/json'},body:JSON.stringify({appointment_id:a.id,...(expire?{expire_test:true}:{})})});const result=await res.json();if(!res.ok)throw Error();if(!alive())return;if(['paid','expired','failed'].includes(result.state)){await loadAgenda();return;}syncStatus.textContent=result.reason==='checkout_open'?'Stripe : paiement non finalisé.':'Paiement encore en attente. Ne payez pas deux fois.';abandon.hidden=!result.can_expire;}catch{syncStatus.textContent='Vérification indisponible. Ne refais pas de paiement.';}};const abandon=button('Abandonner le paiement de test',()=>{if(confirm('Fermer la session de test non payée et libérer le créneau ?'))run(true);});abandon.hidden=true;card.append(button('Synchroniser Stripe',()=>run()),abandon,syncStatus);}
+      if(a.status==='pending'&&a.payment_status==='pending'){const syncStatus=status();const run=async(expire=false)=>{try{const {data,error}=await d.client.auth.getSession();if(error||!data?.session?.access_token)throw Error();const res=await fetch('/api/appointment-payment-sync',{method:'POST',credentials:'omit',cache:'no-store',headers:{Authorization:'Bearer '+data.session.access_token,'Content-Type':'application/json'},body:JSON.stringify({appointment_id:a.id,...(expire?{expire_test:true}:{})})});const result=await res.json();if(!res.ok)throw Error();if(!alive())return;if(['paid','expired','failed'].includes(result.state)){cache.clear();await loadAgenda(true);return;}syncStatus.textContent=result.reason==='checkout_open'?'Stripe : paiement non finalisé.':'Paiement encore en attente. Ne payez pas deux fois.';abandon.hidden=!result.can_expire;}catch{syncStatus.textContent='Vérification indisponible. Ne refais pas de paiement.';}};const abandon=button('Abandonner le paiement de test',()=>{if(confirm('Fermer la session de test non payée et libérer le créneau ?'))run(true);});abandon.hidden=true;card.append(button('Synchroniser Stripe',()=>run()),abandon,syncStatus);}
       if(a.status==='confirmed'&&a.booking_source==='online')card.append(text('p','Réservation en ligne · '+({accepted:'Email pris en charge',failed:'Envoi non confirmé',pending:'Statut d’envoi inconnu'}[a.confirmation_email_status]||'Email non confirmé')));
-      if(a.status==='confirmed'&&a.payment_status!=='paid'&&Date.parse(a.starts_at)>Date.now()){const cancelStatus=status();card.append(button('Annuler',()=>{if(confirm('Annuler ce rendez-vous ? Le créneau sera libéré, aucun email ne sera envoyé.'))d.mutate(async()=>({...await d.client.rpc('naitea_cancel_manual_appointment',{p_id:a.id}),appointmentDay:day}),'Rendez-vous annulé.',cancelStatus);}),cancelStatus);}}
-     col.append(card);}
-    const add=button('+ RDV',()=>{date.value=day;selectionChanged();form.scrollIntoView({block:'start',behavior:'smooth'});});add.disabled=day<date.min||day>date.max||absent;col.append(add);weekGrid.append(col);
-   }
-  }catch{if(alive()&&n===agendaSeq)agendaStatus.textContent='Agenda indisponible. Réessaie en actualisant.';}
+      if(a.status==='confirmed'&&a.payment_status!=='paid'&&Date.parse(a.starts_at)>Date.now()){const cancelStatus=status();card.append(button('Annuler',()=>{if(confirm('Annuler ce rendez-vous ? Le créneau sera libéré, aucun email ne sera envoyé.'))d.mutate(async()=>({...await d.client.rpc('naitea_cancel_manual_appointment',{p_id:a.id}),appointmentDay:day}),'Rendez-vous annulé.',cancelStatus);}),cancelStatus);}
+  }
+  detail.append(card);if(reveal){detail.focus({preventScroll:true});detail.scrollIntoView({block:'nearest',behavior:'smooth'});}
  }
+ function paintAgenda(){
+  if(!alive()||!agendaData)return;
+  const period=periodFor(selectedDay,agendaView),items=agendaItems(agendaData,kindFilter,showCancelled);
+  weekGrid.replaceChildren();weekGrid.className='naitea-agenda-grid view-'+agendaView;
+  if(!selectedEvent){detail.hidden=true;layout.classList.remove('has-detail');}
+  const nr=items.filter(a=>a.kind==='appointment'&&a.status!=='cancelled').length,nw=items.filter(a=>a.kind==='workshop'&&a.status!=='cancelled').length;
+  summary.textContent=nr+' rendez-vous · '+nw+' atelier'+(nw>1?'s':'')+' sur cette période · heure de Paris';
+  if(agendaView==='month')for(const day of ['Lun.','Mar.','Mer.','Jeu.','Ven.','Sam.','Dim.'])weekGrid.append(text('div',day));
+  for(let i=0;i<period.days;i++){
+   const day=plusDay(period.start,i),col=node('section','naitea-agenda-day'+(day===dayOf()?' is-today':'')+(agendaView==='month'&&day.slice(0,7)!==selectedDay.slice(0,7)?' is-outside':''));
+   const dayButton=button(agendaView==='month'?String(Number(day.slice(-2))):labelDay(day),()=>{selectedDay=day;agendaView='day';selectedEvent=null;loadAgenda();});dayButton.className='naitea-agenda-day-label';dayButton.setAttribute('aria-label','Voir le '+labelDay(day));if(day===dayOf())dayButton.setAttribute('aria-current','date');col.append(dayButton);
+   const absent=agendaData.absences.some(a=>a.closed_date<=day&&(a.end_date||a.closed_date)>=day);
+   if(absent)col.append(text('span','Indisponible'));
+   const dayItems=items.filter(a=>dayOf(a.starts_at)===day);
+   if(!dayItems.length&&agendaView!=='month')col.append(text('p',absent?'Aucune nouvelle réservation possible.':'Aucun événement'));
+   const shown=agendaView==='month'?dayItems.slice(0,3):dayItems;
+   for(const a of shown){
+    const entry=button('',()=>openDetail(a));entry.className='naitea-agenda-event '+a.kind+(a.status==='cancelled'?' is-cancelled':'')+(a.status==='pending'?' is-pending':'');entry.dataset.eventKey=a.kind+':'+a.id;
+    entry.setAttribute('aria-label',hour(a.starts_at)+' · '+a.title+' · '+(a.kind==='workshop'?'Atelier':'Rendez-vous'));
+    entry.append(text('time',hour(a.starts_at)),text('strong',a.title));
+    if(agendaView!=='month'){entry.append(text('span',a.kind==='workshop'?'Atelier':a.family_name||'Rendez-vous'));if(a.status==='pending')entry.append(text('span','Paiement en attente'));if(a.status==='draft')entry.append(text('span','Brouillon'));if(a.status==='cancelled')entry.append(text('span','Annulé'));}
+    col.append(entry);
+   }
+   if(agendaView==='month'&&dayItems.length>3)col.append(button('+'+(dayItems.length-3),()=>{selectedDay=day;agendaView='day';selectedEvent=null;loadAgenda();}));
+   if(agendaView==='day'){const add=button('Ajouter un rendez-vous',()=>openForm(day),true);add.disabled=day<date.min||day>date.max||absent;col.append(add);}
+   weekGrid.append(col);
+  }
+  if(selectedEvent){const selected=items.find(a=>a.kind+':'+a.id===selectedEvent);if(selected)openDetail(selected,false);else{selectedEvent=null;detail.hidden=true;layout.classList.remove('has-detail');}}
+ }
+ async function loadAgenda(force=false){
+  d.onPeriodChange?.(selectedDay,agendaView);
+  const period=periodFor(selectedDay,agendaView),key=period.start+':'+period.days,n=++agendaSeq;
+  goto.value=selectedDay;
+  periodTitle.textContent=agendaView==='month'?new Intl.DateTimeFormat('fr-FR',{month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(selectedDay+'T12:00:00Z')):agendaView==='day'?labelDay(selectedDay):labelDay(period.start)+' au '+labelDay(plusDay(period.start,6));
+  for(const b of viewButtons.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.agendaView===agendaView));
+  if(!force&&cache.has(key)&&Date.now()-cache.get(key).at<30000){agendaData=cache.get(key).data;agendaStatus.textContent='';calendar.setAttribute('aria-busy','false');paintAgenda();return;}
+  agendaData=null;weekGrid.replaceChildren();detail.hidden=true;layout.classList.remove('has-detail');summary.textContent='';agendaStatus.textContent='Chargement de l’agenda…';calendar.setAttribute('aria-busy','true');
+  try{
+   const r=await d.client.rpc('naitea_my_agenda',{p_day:period.start,p_days:period.days});if(!alive()||n!==agendaSeq)return;
+   const data=r.data;if(r.error||!data||!['workshops','appointments','absences'].every(k=>Array.isArray(data[k])))throw Error();
+   agendaData=data;lastRead=Date.now();cache.set(key,{data,at:lastRead});if(cache.size>6)cache.delete(cache.keys().next().value);agendaStatus.textContent='';paintAgenda();
+  }catch{if(alive()&&n===agendaSeq)agendaStatus.textContent='Agenda indisponible. Clique sur Actualiser pour réessayer.';}
+  finally{if(alive()&&n===agendaSeq)calendar.setAttribute('aria-busy','false');}
+ }
+ const automaticRefresh=()=>{if(alive()&&document.visibilityState!=='hidden'&&form.hidden&&Date.now()-lastRead>15000&&!(section.contains(document.activeElement)&&document.activeElement.matches('input,select,textarea')))loadAgenda(true);};
+ const poll=root.setInterval(automaticRefresh,60000);root.addEventListener('focus',automaticRefresh);
+ section.dispose=()=>{disposed=true;agendaSeq++;slotSeq++;familySeq++;cache.clear();root.clearInterval(poll);root.removeEventListener('focus',automaticRefresh);};
  // mount() is called before the section is connected.
  queueMicrotask(()=>{if(alive())loadAgenda();});
  return section;
 }
-const api={mount,dayOf,plusDay,monday,optionLabel};if(typeof module==='object'&&module.exports)module.exports=api;else root.NaiteaAppointments=api;
+const api={mount,dayOf,plusDay,monday,optionLabel,periodFor,movePeriod,agendaItems};if(typeof module==='object'&&module.exports)module.exports=api;else root.NaiteaAppointments=api;
 })(globalThis);

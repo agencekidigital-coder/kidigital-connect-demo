@@ -1,0 +1,126 @@
+/* Operational workspace. Public pages and creative tools retain their styles. */
+#naiteaPrivateServices,#naiteaPrivateWorkshops{display:block;box-shadow:none;background:#FFFDF9;border:1px solid #E9D9CA;border-radius:22px;padding:28px;min-width:0}
+#naiteaPrivateServices>.naitea-family-heading{margin:0 0 10px}
+#naiteaPrivateServices>.naitea-family-heading+p{margin:0 0 22px;line-height:1.5}
+.naitea-planning-topbar{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;margin:24px 0}
+.naitea-planning-topbar .naitea-workspace-tabs{margin:0;max-width:100%}
+.naitea-planning-topbar .naitea-agenda-primary{margin:0}
+#naiteaPrivateServices .naitea-family-heading,#naiteaPrivateWorkshops>h1{margin-bottom:8px}
+#naiteaPrivateServices .naitea-family-heading img{width:64px;height:64px;object-fit:contain}
+#naiteaPrivateServices h1,#naiteaPrivateWorkshops h1{font-size:32px;line-height:1.2}
+#naiteaPrivateWorkshops>button{margin:4px 8px 16px 0}
+.naitea-workspace-tabs{display:flex;gap:6px;margin:24px 0;padding:6px;border:1px solid #E9D9CA;border-radius:14px;background:#FEF8ED;overflow-x:auto}
+.naitea-workspace-tab{flex:none;border:0;border-radius:9px;background:transparent;color:#76525C;padding:12px 18px;font:inherit;font-size:15px;font-weight:600;line-height:1.3;cursor:pointer;white-space:nowrap;min-height:44px}
+.naitea-workspace-tab[aria-current=page],.naitea-workspace-tab[aria-pressed=true]{background:#590425;color:#FFFDF9;box-shadow:0 2px 5px #59042518}
+.naitea-workspace-tab:focus-visible,.naitea-segmented button:focus-visible,.naitea-agenda-event:focus-visible,.naitea-agenda-day-label:focus-visible{outline:3px solid #B97682;outline-offset:3px}
+.naitea-agenda-primary{display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end;margin:0 0 24px}
+.naitea-agenda-toolbar{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:20px}
+.naitea-agenda-navigation{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
+.naitea-agenda-navigation h2{margin:0 0 0 10px;font-size:21px;line-height:1.3;color:#590425}
+.naitea-agenda-navigation .btn{padding:9px 11px;min-height:40px;font-size:13px}
+.naitea-segmented{display:flex;padding:4px;background:#F3E5EA;border-radius:10px;gap:3px}
+.naitea-segmented button.btn{background:none;border:0;color:#76525C;border-radius:7px;padding:9px 13px;min-height:38px;font-size:14px;box-shadow:none}
+.naitea-segmented button[aria-pressed=true]{background:#FFFDF9!important;color:#590425!important;box-shadow:0 1px 4px #59042518}
+.naitea-agenda-filter-panel>summary{display:none}
+.naitea-agenda-filters{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:16px;background:#FEF8ED;border:1px solid #E9D9CA;border-radius:12px}
+.naitea-agenda-filters>select{width:auto;max-width:100%;min-height:42px;font-size:14px}
+.naitea-agenda-filters .field{display:flex;gap:8px;align-items:center;margin:0;min-width:0;font-size:14px}
+.naitea-agenda-filters input[type=date]{width:155px;min-height:42px;font-size:14px;padding:8px}
+.naitea-inline-check{display:flex;gap:8px;align-items:center;font-size:14px;color:#76525C;cursor:pointer}
+.naitea-inline-check input{width:17px;height:17px;accent-color:#590425}
+.naitea-agenda-filters>.btn{margin-left:auto;padding:9px 13px;font-size:13px}
+.naitea-agenda-summary{font-size:13px;color:#76525C;margin:14px 0 20px;min-height:18px}
+.naitea-agenda-layout{display:grid;gap:20px;min-width:0;align-items:start}
+.naitea-agenda-calendar{min-width:0}
+.naitea-agenda-grid{display:grid;gap:1px;border:1px solid #E9D9CA;border-radius:14px;background:#E9D9CA;overflow:hidden}
+.naitea-agenda-grid.view-month,.naitea-agenda-grid.view-week{grid-template-columns:repeat(7,minmax(0,1fr))}
+.naitea-agenda-grid.view-day{grid-template-columns:minmax(0,1fr)}
+.naitea-agenda-grid.view-month>div{padding:10px 4px;background:#FEF8ED;text-align:center;color:#76525C;font-size:12px;font-weight:600}
+.naitea-agenda-day{padding:8px;background:#FFFDF9;min-width:0;min-height:140px;display:flex;flex-direction:column;gap:7px}
+.naitea-agenda-day.is-outside{background:#FBF7F3}
+.naitea-agenda-day.is-outside .naitea-agenda-day-label{color:#9A858C}
+.naitea-agenda-day.is-today{background:#FFF7EE}
+.naitea-agenda-day-label{display:block;border:0;background:none;color:#590425;font:inherit;font-size:13px;font-weight:600;line-height:1.3;padding:6px 4px;min-height:32px;text-align:left;cursor:pointer;overflow-wrap:anywhere}
+.naitea-agenda-day-label[aria-current=date]{background:#590425;color:#fff;border-radius:7px;padding-left:8px}
+.naitea-agenda-day>p,.naitea-agenda-day>span{font-size:12px;color:#8B747D;line-height:1.5;margin:6px 2px}
+.naitea-agenda-event{display:flex;flex-direction:column;gap:5px;width:100%;border:0;border-left:3px solid #89515F;border-radius:7px;background:#F3E5EA;color:#590425;padding:10px;text-align:left;cursor:pointer;overflow:hidden;min-height:44px}
+.naitea-agenda-event.workshop{background:#F8E7D9;border-left-color:#B76F4D}
+.naitea-agenda-event.is-pending{border-left-style:dashed}
+.naitea-agenda-event.is-cancelled{text-decoration:line-through;opacity:.6}
+.naitea-agenda-event time{font-size:12px;font-weight:700;white-space:nowrap}
+.naitea-agenda-event strong{font-size:13px;line-height:1.4;overflow-wrap:anywhere;font-weight:600}
+.naitea-agenda-event>span{font-size:12px;line-height:1.35;overflow-wrap:anywhere}
+.view-month .naitea-agenda-event{padding:6px;gap:2px}
+.view-month .naitea-agenda-event strong{white-space:nowrap;text-overflow:ellipsis;overflow:hidden;width:100%;font-size:11px}
+.view-day .naitea-agenda-day{padding:22px;gap:12px}
+.view-day .naitea-agenda-day-label{font-size:18px}
+.view-day .naitea-agenda-event{padding:16px;max-width:800px}
+.view-day .naitea-agenda-event strong{font-size:17px}
+.view-day .naitea-agenda-event time{font-size:15px}
+.view-day .naitea-agenda-day>.btn{align-self:flex-start;margin-top:12px}
+.naitea-agenda-detail{border:1px solid #CDAFB9;border-radius:14px;padding:22px;background:#FEF8ED;outline:none}
+.naitea-agenda-detail>h3{font-size:24px;line-height:1.3;margin:20px 0 10px;color:#590425;overflow-wrap:anywhere}
+.naitea-agenda-detail-body{display:grid;gap:10px;font-size:15px;line-height:1.5}
+.naitea-agenda-detail-body p{margin:0;overflow-wrap:anywhere}
+.naitea-agenda-detail-body button{justify-self:start;margin-top:8px}
+.naitea-agenda-detail[hidden],#naiteaManualAppointmentForm[hidden],#naiteaPlanningForm[hidden]{display:none!important}
+#naiteaManualAppointmentForm{margin-top:24px;max-width:none;outline:none}
+.naitea-workshop-search{display:grid;gap:8px;margin:20px 0 12px;max-width:440px;font-size:14px;font-weight:600;color:#590425}
+.naitea-workshop-search input{font-weight:400;min-height:46px}
+.naitea-workshop-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px;align-items:start;margin-top:14px}
+.naitea-workshop-grid .naitea-private-eventcard{border:1px solid #E9D9CA;border-radius:17px;box-shadow:0 3px 12px #59042506;overflow:visible;margin:0;min-width:0;background:#FFFDF9}
+.naitea-private-eventcard .eventcontent{padding:22px;min-width:0}
+.naitea-private-eventcard .eventtitle{font-size:23px;line-height:1.3;margin:12px 0;overflow-wrap:anywhere}
+.naitea-workshop-meta{display:flex;gap:9px;align-items:center;flex-wrap:wrap;font-size:12px;color:#76525C}
+.naitea-workshop-state{display:inline-flex;padding:5px 10px;border-radius:20px;background:#ECEFDf;color:#4D6240;font-weight:600}
+.naitea-workshop-state.draft{background:#F3E5EA;color:#89515F}.naitea-workshop-state.cancelled{background:#EEE9E6;color:#76525C}
+.naitea-private-eventcard p.naitea-workshop-date{font-size:17px;font-weight:600;color:#590425;margin:10px 0}
+.naitea-private-eventcard p.naitea-workshop-price{font-size:16px;font-weight:600;color:#590425;margin:12px 0}
+.naitea-workshop-primary{display:flex;gap:8px;align-items:start;flex-wrap:wrap;margin-top:20px;padding-top:16px;border-top:1px solid #E9D9CA}
+.naitea-workshop-primary>.btn{font-size:14px;padding:10px 14px}
+.naitea-workshop-more{width:100%;margin-top:4px}
+.naitea-workshop-more summary{cursor:pointer;color:#76525C;font-size:13px;padding:8px 0;min-height:36px}
+.naitea-workshop-more .eventactions{display:flex;gap:8px;flex-wrap:wrap;padding:12px;border-radius:10px;background:#FEF8ED}
+.naitea-workshop-more .btn{font-size:13px}
+.naitea-workshop-pagination{display:flex;gap:16px;align-items:center;justify-content:center;margin-top:24px}
+.naitea-workshop-tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:20px 0}
+.naitea-workshop-links{position:relative;margin-left:auto}
+.naitea-workshop-links summary{padding:12px;color:#76525C;cursor:pointer;font-size:14px}
+.naitea-workshop-links[open]{padding:10px;border:1px solid #E9D9CA;border-radius:12px;background:#FEF8ED}
+.naitea-workshop-links[open]>.btn{display:flex;margin:8px 0}
+.naitea-workspace-empty{grid-column:1/-1;border:1px dashed #D6BCC5;border-radius:16px;background:#FEF8ED;text-align:center;padding:42px 22px}
+.naitea-workspace-empty h2{font-size:23px}.naitea-workspace-empty p{max-width:440px;margin:12px auto 20px}
+#naiteaPrivateWorkshopForm .modalfooter{position:sticky;bottom:0;background:#FFFDF9;border-top:1px solid #E9D9CA;padding:16px 0;z-index:2}
+#naiteaPrivateWorkshopForm>.naitea-form-section{border:1px solid #E9D9CA;border-radius:14px;padding:20px;margin:18px 0}
+#naiteaPrivateWorkshopForm>.naitea-form-section>legend{padding:0 8px;font-weight:700;color:#590425;font-size:17px}
+#naiteaPrivateWorkshopForm>.naitea-form-section{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+#naiteaPrivateWorkshopForm>.naitea-form-section .field{margin:0;min-width:0}
+#naiteaPrivateWorkshopForm>.naitea-form-section:has(textarea){grid-template-columns:minmax(0,1fr)}
+#naiteaPrivateWorkshopForm .naitea-workshop-payment{grid-column:1/-1}
+#naiteaPrivateWorkshopForm .modalfooter [role=status]{flex-basis:100%;margin:0}
+#naiteaPrivateWorkshopForm [hidden]{display:none!important}
+.naitea-private-workspace .dashboard-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(min-width:1550px){.naitea-workshop-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(min-width:1800px){.naitea-agenda-layout.has-detail{grid-template-columns:minmax(0,1fr) 320px}.naitea-agenda-detail{position:sticky;top:110px}}
+@media(max-width:1050px){.naitea-agenda-grid.view-week{grid-template-columns:repeat(2,minmax(0,1fr))}.naitea-agenda-navigation h2{flex-basis:100%;margin:8px 0 0}.naitea-agenda-primary{justify-content:flex-start}.naitea-workshop-grid{gap:14px}}
+@media(max-width:700px){
+ #naiteaPrivateServices,#naiteaPrivateWorkshops{padding:18px 14px;border-radius:16px}
+ #naiteaPrivateServices h1,#naiteaPrivateWorkshops h1{font-size:28px}
+ #naiteaPrivateServices .naitea-family-heading img{width:48px;height:48px}
+ .naitea-workspace-tabs{margin:20px 0;gap:2px}.naitea-workspace-tab{padding:11px 13px;font-size:14px}
+ .naitea-agenda-primary{margin-bottom:20px}.naitea-agenda-primary .btn{font-size:13px;padding:10px 12px}
+ .naitea-agenda-toolbar{gap:16px}.naitea-agenda-filters{padding:12px;gap:12px}
+ .naitea-agenda-filter-panel>summary{display:list-item;cursor:pointer;padding:13px 16px;border:1px solid #E9D9CA;border-radius:10px;color:#76525C;font-size:14px;background:#FEF8ED;min-height:44px}
+ .naitea-agenda-filter-panel[open]>.naitea-agenda-filters{margin-top:10px}
+ .naitea-agenda-filters>select{width:100%}.naitea-agenda-filters .field{width:100%;justify-content:space-between}
+ .naitea-agenda-filters>.btn{margin-left:0}.naitea-agenda-grid.view-week{grid-template-columns:minmax(0,1fr)}
+ .view-week .naitea-agenda-day{padding:14px;min-height:90px}.view-week .naitea-agenda-day-label{font-size:16px}
+ .naitea-agenda-grid.view-month{border-radius:10px}.view-month .naitea-agenda-day{padding:3px;gap:4px;min-height:105px}
+ .view-month .naitea-agenda-day-label{padding:5px 2px;text-align:center;min-height:36px;font-size:12px}
+ .view-month .naitea-agenda-event{padding:4px 2px;min-height:32px;border-left-width:2px}.view-month .naitea-agenda-event strong{display:none}.view-month .naitea-agenda-event time{font-size:11px}
+ .view-month .naitea-agenda-day>span{font-size:9px;overflow-wrap:anywhere}.view-month .naitea-agenda-day>.btn{font-size:9px;min-height:26px;padding:3px}
+ .view-day .naitea-agenda-day{padding:14px}.naitea-agenda-detail{padding:18px}
+ .naitea-workshop-grid{grid-template-columns:minmax(0,1fr);gap:18px}.naitea-private-eventcard .eventcontent{padding:18px}
+ #naiteaPrivateWorkshopForm>.naitea-form-section{padding:14px}
+ #naiteaPrivateWorkshopForm>.naitea-form-section{grid-template-columns:minmax(0,1fr)}
+}
