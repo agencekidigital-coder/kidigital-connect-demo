@@ -1,0 +1,42 @@
+#naiteaPrivateFinance{display:block;min-width:0;padding:28px;background:#FFFDF9;border:1px solid #E9D9CA;border-radius:22px;color:#590425}
+#naiteaPrivateFinance h1{font-size:32px;line-height:1.2;margin:0}
+#naiteaPrivateFinance .naitea-family-heading{margin:0 0 14px;gap:16px}
+#naiteaPrivateFinance .naitea-family-heading img{width:64px;height:64px;object-fit:contain}
+.naitea-finance-intro{margin:0 0 22px;line-height:1.6}
+.naitea-finance-test{padding:14px 18px;border-radius:12px;background:#F3E5EA;line-height:1.5;font-size:14px;margin:0 0 28px}
+.naitea-finance-controls{display:flex;align-items:flex-end;gap:14px;flex-wrap:wrap;margin-bottom:18px}
+.naitea-finance-controls .field{display:grid;gap:8px;margin:0;min-width:0;font-size:14px}
+.naitea-finance-controls input{min-width:160px;height:46px;color:#590425;background:#FFFDF9}
+.naitea-finance-controls .btn{min-height:46px}
+#naiteaFinanceReload{margin-left:auto}
+.naitea-finance-status{line-height:1.6;font-size:14px}
+.naitea-finance-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin:26px 0}
+.naitea-finance-metric{min-width:0;padding:24px;border:1px solid #E9D9CA;border-radius:16px;background:#FEF8ED;display:flex;flex-direction:column;gap:14px}
+.naitea-finance-metric:first-child{background:#590425;color:#FFFDF9;border-color:#590425}
+#naiteaPrivateFinance .naitea-finance-metric h2{font:inherit;font-size:16px;font-weight:600;line-height:1.4;margin:0;color:inherit!important}
+.naitea-finance-metric strong{font-size:36px;line-height:1.2;overflow-wrap:anywhere}
+.naitea-finance-metric p{font-size:14px;line-height:1.5;margin:0;color:inherit}
+.naitea-finance-explanation{display:grid;gap:10px;color:#76525C;font-size:14px;line-height:1.6;margin:20px 0 30px}
+.naitea-finance-explanation p{margin:0}
+.naitea-finance-kind{display:grid;gap:8px;max-width:320px;font-size:14px;margin:0 0 22px}
+.naitea-finance-kind select{min-height:46px;color:#590425;background:#FFFDF9;border:1px solid #CDAFB9;border-radius:10px;padding:10px 12px}
+.naitea-finance-list{display:grid;gap:16px}
+.naitea-finance-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(150px,.45fr);align-items:start;gap:22px;padding:24px;border:1px solid #E9D9CA;border-radius:14px;min-width:0}
+.naitea-finance-row-copy{min-width:0}
+.naitea-finance-type{color:#76525C;font-size:13px}
+#naiteaPrivateFinance .naitea-finance-row h3{font-size:22px;line-height:1.4;margin:8px 0 12px;overflow-wrap:anywhere}
+.naitea-finance-row p{margin:6px 0;font-size:14px;line-height:1.5;color:#76525C}
+.naitea-finance-row-amounts{display:grid;gap:8px;min-width:0}
+.naitea-finance-row-amounts>span{font-size:14px}
+.naitea-finance-row-amounts strong{font-size:28px;line-height:1.2}
+.naitea-finance-row-amounts small{font-size:13px;line-height:1.5;color:#76525C}
+.naitea-finance-row>.btn{justify-self:start;max-width:100%;white-space:normal}
+.naitea-finance-empty{padding:30px 20px;background:#FEF8ED;border-radius:14px;text-align:center;color:#76525C}
+.naitea-finance-imports,.naitea-finance-invoices{margin:32px 0 0;padding:24px;border:1px solid #E9D9CA;border-radius:14px;background:#FEF8ED}
+#naiteaPrivateFinance .naitea-finance-imports h2,#naiteaPrivateFinance .naitea-finance-invoices h2{font-size:22px;margin:0 0 12px}
+.naitea-finance-imports p,.naitea-finance-invoices p,.naitea-finance-footnote{font-size:14px;line-height:1.6;color:#76525C}
+.naitea-finance-soon{display:inline-flex;gap:8px;font-size:14px;padding:7px 12px;border-radius:16px;background:#F3E5EA}
+.naitea-finance-footnote{margin:26px 0 12px}
+.naitea-finance .btn:focus-visible,.naitea-finance input:focus-visible,.naitea-finance select:focus-visible{outline:3px solid #B97682;outline-offset:3px}
+@media(max-width:1000px){.naitea-finance-metrics{gap:12px}.naitea-finance-metric{padding:18px}.naitea-finance-metric strong{font-size:30px}#naiteaFinanceReload{margin-left:0}}
+@media(max-width:700px){#naiteaPrivateFinance{padding:18px 16px;border-radius:18px}#naiteaPrivateFinance h1{font-size:27px}#naiteaPrivateFinance .naitea-family-heading img{width:50px;height:50px}.naitea-finance-controls{gap:12px}.naitea-finance-controls .field{width:100%;order:-1}.naitea-finance-controls input{width:100%}.naitea-finance-controls>.btn{flex:1 1 120px;font-size:14px;padding:10px 12px}.naitea-finance-metrics{grid-template-columns:minmax(0,1fr);gap:14px}.naitea-finance-metric{padding:20px}.naitea-finance-metric strong{font-size:34px}.naitea-finance-row{grid-template-columns:minmax(0,1fr);padding:18px;gap:18px}.naitea-finance-row-amounts{padding-top:16px;border-top:1px solid #E9D9CA}.naitea-finance-kind{max-width:100%}.naitea-finance-imports,.naitea-finance-invoices{padding:20px}}
