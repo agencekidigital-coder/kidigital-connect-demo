@@ -1,3 +1,4 @@
+import {runInvoiceDelivery} from './invoice-delivery.mjs';
 import {workshopEmail} from './workshop-email.mjs';
 import {bytes} from './public-workshop.mjs';
 const PROJECT='https://eedbpqawsrkopoonqpbx.supabase.co',TEST_EMAIL='contact@naitea.fr';
@@ -36,5 +37,5 @@ export async function runReminders(env,{fetchImpl=globalThis.fetch}={}){
 }
 export default {
  async fetch(){return new Response('Not found',{status:404,headers:{'Cache-Control':'no-store'}});},
- async scheduled(_event,env){const result=await runReminders(env);console.log('Naitea reminder run',JSON.stringify(result));if(result.disabled||result.failed||result.unrecorded)throw Error('REMINDER_RUN_NEEDS_REVIEW');}
+ async scheduled(_event,env){let reminderError=false;try{const result=await runReminders(env);console.log('Naitea reminder run',JSON.stringify(result));reminderError=result.disabled||result.failed||result.unrecorded;}catch{reminderError=true;}const invoices=await runInvoiceDelivery(env);console.log('Naitea invoice run',JSON.stringify(invoices));if(reminderError||invoices.failed||invoices.unknown||invoices.unrecorded)throw Error('BETA_SCHEDULE_NEEDS_REVIEW');}
 };

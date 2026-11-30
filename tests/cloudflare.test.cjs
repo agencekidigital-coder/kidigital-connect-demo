@@ -201,3 +201,5 @@ test('real workshop links are closed by default, distinct from fictional packed 
   assert.equal((await (await request('/api/deployment')).json()).workshopPublication,false);
   assert(manifest.files.includes('assets/public-workshop-base.css'));
 });
+
+test('invoice automation GET and POST reach the private gate before static method filtering',async()=>{for(const method of ['GET','POST'])assert.equal((await request('/api/invoice-automation',{},method)).status,423);assert(!manifest.files.includes('server/invoice-delivery.mjs'));assert(!manifest.files.includes('docs/sql/invoice_automation.sql'));const html=fs.readFileSync(path.join(OUTPUT,'pro.html'),'utf8');assert(html.includes('/assets/invoice-automation.js'));assert(html.indexOf('/assets/invoice-automation.js')<html.indexOf('/assets/pro-invoices.js'));});

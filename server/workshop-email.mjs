@@ -38,3 +38,12 @@ export function appointmentEmail(a,firstName){
  const htmlContent=shell.replace(/@@(?:SUBJECT|PREHEADER|TITLE|INTRO|RECAP)@@/g,key=>map[key]).replace(/[^\x00-\x7F]/gu,c=>'&#'+c.codePointAt(0)+';');
  return {subject,htmlContent,textContent:'Bonjour '+firstName+', '+intro+'\n'+lines.map(([label,value])=>label+' : '+value).join('\n')+'\n'+note+(instructions?'\n\nInformations utiles pour votre rendez-vous :\n'+instructions:'')+'\nNaïtéa · contact@naitea.fr'};
 }
+
+export function invoiceEmail(d){
+ const credit=d.type==='credit',subject=(credit?'Votre avoir de test ':'Votre facture de test ')+d.number,title=credit?'Votre avoir de test':'Votre facture de test',seller=d.snapshot.seller.tradeName||d.snapshot.seller.name;
+ const intro='Bonjour '+d.snapshot.buyer.name+',\n\nVoici votre '+(credit?'avoir':'facture')+' de test '+d.number+' pour « '+d.title+' ». Vous trouverez le PDF en pièce jointe.';
+ const note=credit?'Ce document corrige la facture '+d.snapshot.originalNumber+'. Aucun remboursement n’est effectué.':'Ce document correspond au règlement enregistré. Démonstration, sans valeur fiscale. Aucun argent réel débité.';
+ const recap='<tr><td style="padding:24px 0;color:#590425;font-size:16px;line-height:26px;">'+esc(d.title)+'<br><strong>'+esc(new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}).format(d.amountCents/100))+'</strong><br>'+esc(seller)+'</td></tr><tr><td style="color:#76525C;font-size:14px;line-height:22px;">'+esc(note)+'</td></tr>';
+ const values={'@@SUBJECT@@':esc(subject),'@@PREHEADER@@':esc(subject),'@@TITLE@@':esc(title),'@@INTRO@@':esc(intro).replace(/\n/g,'<br>'),'@@RECAP@@':recap};
+ return {subject,htmlContent:shell.replace(/@@(?:SUBJECT|PREHEADER|TITLE|INTRO|RECAP)@@/g,k=>values[k]).replace(/[^\x00-\x7F]/gu,c=>'&#'+c.codePointAt(0)+';'),textContent:intro+'\n\n'+seller+'\n'+note+'\nNaïtea · contact@naitea.fr'};
+}

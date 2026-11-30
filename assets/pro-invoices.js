@@ -1,4 +1,4 @@
-/* Private beta purchase documents. No local persistence or outbound email. */
+/* Private beta purchase documents. No local persistence. Email delivery uses the private outbox. */
 (function(root){
 'use strict';
 const UUID=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
@@ -7,10 +7,11 @@ const ERRORS={BILLING_INVALID:'Vérifie les champs, le SIREN et le SIRET renseig
 function create(deps){
  const doc=deps.document||root.document,browser=deps.browser||root,fetchImpl=deps.fetchImpl||((...a)=>browser.fetch(...a));
  let owner=null,version=0,panel=null,profile=null,documents=null,dialog=null,loading=false,notice='',focusAfterLoad=false,reloadPending=false;const controllers=new Set(),urls=new Set();
+ const automation=root.NaiteaInvoiceAutomation?.create({...deps,getProfile:()=>profile,openProfile:()=>legalSettings()});
  const node=(tag,value,cls)=>{const e=doc.createElement(tag);if(value!==undefined)e.textContent=value;if(cls)e.className=cls;return e;};
  const button=(value,fn,primary=false)=>{const b=node('button',value,primary?'btn':'btn secondary');b.type='button';b.addEventListener('click',fn);return b;};
  const current=v=>v===version&&UUID.test(owner||'')&&deps.isCurrent(owner);
- function reset(){version++;for(const c of controllers)c.abort();controllers.clear();for(const u of urls)browser.URL.revokeObjectURL(u);urls.clear();dialog?.remove();dialog=null;panel=null;owner=null;profile=documents=null;loading=reloadPending=false;notice='';}
+ function reset(){automation?.reset();version++;for(const c of controllers)c.abort();controllers.clear();for(const u of urls)browser.URL.revokeObjectURL(u);urls.clear();dialog?.remove();dialog=null;panel=null;owner=null;profile=documents=null;loading=reloadPending=false;notice='';}
  async function request(path,{body,pdf=false}={}){
   const v=version,uid=owner;if(!current(v))throw Error('Stale');
   const s=await deps.getClient().auth.getSession();if(!current(v)||s.error||s.data?.session?.user?.id!==uid||!s.data.session.access_token)throw Error('Stale');
@@ -80,7 +81,7 @@ function create(deps){
  async function preview(d){
   const v=version,box=modal(d.label),state=node('p','Chargement du document…');state.setAttribute('role','status');box.append(state);box.addEventListener('cancel',e=>{e.preventDefault();closeDialog();});box.showModal();
   try{const result=await request('/api/test-invoices/'+d.id);if(!current(v)||dialog!==box)return;const item=result.document;if(result.ownerId!==owner||item?.id!==d.id||!item.snapshot?.buyer||!item.snapshot?.seller)throw Error('Invalid');
-   state.textContent='Document de test sans valeur fiscale. Email non envoyé.';box.append(node('strong',d.number),node('p',d.familyName+' · '+money(d.amountCents)),node('h3','Aperçu de l’email'),node('p','À : '+item.snapshot.buyer.email),node('p','Objet : '+d.label+' '+d.number));
+   state.textContent='Document de test sans valeur fiscale. Cet aperçu ne déclenche aucun envoi. Consulte le suivi des emails dans Facturation.';box.append(node('strong',d.number),node('p',d.familyName+' · '+money(d.amountCents)),node('h3','Aperçu de l’email'),node('p','À : '+item.snapshot.buyer.email),node('p','Objet : '+d.label+' '+d.number));
    box.append(node('pre','Bonjour '+d.familyName+',\n\nVoici votre '+(d.type==='credit'?'avoir':'facture')+' de test '+d.number+' pour « '+d.title+' ».\nMontant : '+money(d.amountCents)+'.\n\nLe PDF est joint à cet aperçu. Ce document est réservé aux tests, sans valeur comptable ni fiscale. Aucun débit ni remboursement réel.\n\n'+item.snapshot.seller.name,'naitea-invoice-email'));
    const actions=node('div',undefined,'naitea-manual-actions');actions.append(button('Fermer',()=>closeDialog()),button('Télécharger le PDF de test',()=>download(d,state),true));box.append(actions);
   }catch{if(current(v)&&dialog===box){state.textContent='Ce document n’a pas pu être chargé.';box.append(button('Fermer',()=>closeDialog()));}}
@@ -120,12 +121,13 @@ function create(deps){
   const controls=node('div',undefined,'naitea-manual-actions');if(profile&&deps.isWritable())controls.append(button('Mes informations de facturation',legalSettings));controls.append(button('Actualiser les documents',()=>load()));panel.append(controls);
   if(!deps.isWritable())panel.append(node('p','La création de documents est temporairement désactivée. Les documents existants restent consultables.','fine'));
   if(profile?.missing.length)panel.append(node('p','À compléter : '+profile.missing.join(', ')+'. Les paiements restent visibles dans leur onglet.','fine'));
+  if(automation&&profile){const target=node('section',undefined,'naitea-invoice-automation');panel.append(target);automation.mount(target);}
   if(!documents)return;if(!documents.documents.length)panel.append(node('p','Aucun document créé. Prépare le document d’un règlement depuis « Paiements Stripe » ou « Règlements déclarés ».'));
   for(const d of documents.documents){const item=node('article',undefined,'naitea-invoice-row');item.dataset.invoiceId=d.id;item.append(node('strong',d.number+' · '+d.label),node('p',d.title+' · '+d.familyName),node('p',new Intl.DateTimeFormat('fr-FR',{dateStyle:'medium',timeZone:'Europe/Paris'}).format(new Date(d.createdAt))+' · '+(d.type==='credit'?'-':'')+money(d.amountCents)));
    if(d.type==='credit')item.append(node('p','Correction de saisie. Aucun remboursement effectué.','fine'));
    const actions=node('div',undefined,'naitea-manual-actions');actions.append(button('Voir le document et l’email',()=>preview(d)),button('Télécharger le PDF',()=>download(d,status)));item.append(actions);panel.append(item);
   }
-  if(documents.hasMore)panel.append(node('p','Les 100 documents les plus récents sont affichés.','fine'));panel.append(node('p','Les bons cadeaux payés côté serveur et l’envoi automatique des factures seront raccordés dans une prochaine étape.','fine'));
+  if(documents.hasMore)panel.append(node('p','Les 100 documents les plus récents sont affichés.','fine'));panel.append(node('p','Les bons cadeaux payés côté serveur seront raccordés dans une prochaine étape.','fine'));
  }
  function mount(target){const uid=deps.getOwner();if(!UUID.test(uid||'')||!deps.isCurrent(uid))return;if(owner!==uid)reset();owner=uid;panel=target;if(!loading)load();else{reloadPending=true;paint();}}
  return {mount,prepare,reset,isOpen:()=>!!dialog};

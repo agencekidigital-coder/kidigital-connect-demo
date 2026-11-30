@@ -1,3 +1,4 @@
+import {decodeArchive} from './invoice-archive.mjs';
 import {bookingConfig} from './booking-config.mjs';
 import {checkoutEnabled,readJSON} from './workshop-checkout.mjs';
 import {bytes} from './public-workshop.mjs';
@@ -35,7 +36,7 @@ export function createTestInvoicesHandler({fetchImpl=globalThis.fetch}={}){
    if(request.method==='GET'){
     if(profile){const rows=await read('naitea_billing_profiles',{select:'professional_id,details,version',limit:'2'});if(rows.length>1||rows.some(r=>r.professional_id!==user.id||!UUID.test(r.version||'')||!validBillingProfile(r.details)))throw Error('Invalid profile');const p=rows[0];const details=p?.details||emptyBillingProfile();return reply(200,{ownerId:user.id,details,version:p?.version||null,missing:missingBillingFields(details),mode:'test'});}
     const rows=await read('naitea_test_invoices',{select:invoiceFields,...(detail?{id:'eq.'+detail[1],limit:'2'}:{order:'created_at.desc,id.desc',limit:'101'})});
-    if(detail){if(!UUID.test(detail[1])||rows.length!==1||rows[0].id!==detail[1])return reply(404,{error:'INVOICE_NOT_FOUND'});const item=invoiceRow(rows[0],user.id,true);if(!pdf)return reply(200,{ownerId:user.id,document:item,mode:'test'});return new Response(invoicePdf(rows[0],user.id),{headers:{...headers,'Content-Type':'application/pdf','Content-Disposition':'attachment; filename="'+item.number+'.pdf"'}});}
+    if(detail){if(!UUID.test(detail[1])||rows.length!==1||rows[0].id!==detail[1])return reply(404,{error:'INVOICE_NOT_FOUND'});const item=invoiceRow(rows[0],user.id,true);if(!pdf)return reply(200,{ownerId:user.id,document:item,mode:'test'});let content;if(env.NAITEA_INVOICE_ARCHIVE_ENABLED==='true'){const r=await fetchImpl(c.url+'/rest/v1/rpc/naitea_invoice_archived_pdf',{method:'POST',headers:{...authHeaders,'Content-Type':'application/json'},body:JSON.stringify({p_document:detail[1]}),redirect:'manual',signal:AbortSignal.timeout(15000)});const file=await readJSON(r,4300000);if(file!==null)content=await decodeArchive(file);}return new Response(content||invoicePdf(rows[0],user.id),{headers:{...headers,'Content-Type':'application/pdf','Content-Disposition':'attachment; filename="'+item.number+'.pdf"'}});}
     if(rows.length>101)throw Error('Invalid list');const documents=rows.slice(0,100).map(r=>invoiceRow(r,user.id));if(new Set(documents.map(d=>d.id)).size!==documents.length)throw Error('Duplicate');return reply(200,{ownerId:user.id,documents,hasMore:rows.length>100,mode:'test'});
    }
    const rpc=profile?'naitea_save_billing_profile':'naitea_create_test_invoice';

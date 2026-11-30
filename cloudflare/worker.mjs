@@ -1,3 +1,4 @@
+import {createInvoiceAutomationHandler} from '../server/invoice-automation.mjs';
 import publicConfig from '../server/public-config.cjs';
 import { createWorkshopsHandler } from '../server/workshops.mjs';
 import { createPublicWorkshopHandler } from '../server/public-workshop.mjs';
@@ -30,6 +31,7 @@ const PLACEHOLDER = 'https://naitea-render.invalid';
 const JSON_HEADERS = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' };
 const json = (body, status = 200, headers = {}) => new Response(JSON.stringify(body), { status, headers: { ...JSON_HEADERS, ...headers } });
 const unavailable = () => json({ error: 'Bientôt disponible. Cette fonction est désactivée dans cet aperçu.', code: 'FEATURE_UNAVAILABLE' }, 423);
+const invoiceAutomationHandler=createInvoiceAutomationHandler();
 const accountHandler = createAccountHandler();
 const workshopsHandler = createWorkshopsHandler();
 const publicWorkshopHandler = createPublicWorkshopHandler();
@@ -206,6 +208,7 @@ async function route(request, env, ctx, pathname) {
   if (pathname === '/api/financial-summary') return financialSummaryHandler(request, env);
   if (pathname === '/api/manual-receipts'||pathname==='/api/manual-receipts/correct') return manualReceiptsHandler(request,env);
   if (pathname === '/api/billing-profile'||pathname==='/api/test-invoices'||/^\/api\/test-invoices\/[a-f0-9-]{36}(?:\/pdf)?$/i.test(pathname)) return testInvoicesHandler(request,env);
+  if(pathname==='/api/invoice-automation')return invoiceAutomationHandler(request,env);
   if (pathname === '/api/billing-address') return billingAddressHandler(request,env);
   if (pathname === '/api/manual-bookings') return manualBookingHandler(request, env);
   if (pathname === '/api/waitlist') return waitlistHandler(request, env);

@@ -7,3 +7,9 @@ Test : créer un atelier fictif à plus de 2 h du moment actuel, sélectionner u
 ## Premier déploiement via Workers Builds
 
 Après création du Worker, enregistrer la branche de production `feature/naitea-workshops-persistence` et laisser `Disable builds` désactivé. Le premier build sur `main` peut échouer car le dossier dédié n'existe pas sur cette branche. Ne pas relancer ce build historique : un nouveau commit sur la branche configurée doit déclencher un nouveau build de production. Vérifier le nom du Worker, la branche et le dossier `workers/reminders` dans les logs avant d'ajouter les secrets runtime. Le Worker principal n'est pas modifié.
+
+## Factures de test ajoutées le 30 novembre
+
+Le même cron traite une facture maximum par passage via `server/invoice-delivery.mjs`, après la tâche de rappels, avec les deux secrets existants. `nodejs_compat` permet le PDF. `NAITEA_INVOICE_AUTOMATION_ENABLED=true` ouvre le moteur, mais les envois restent désactivés tant que chaque professionnelle n'a pas activé son option serveur dans Facturation. Aucun ancien règlement n'est repris. Destinataire strict : contact@naitea.fr. Les journaux affichent uniquement les compteurs.
+
+Une réponse incertaine ne provoque aucun renvoi automatique. Le PDF est archivé avant l'unique autorisation d'envoi. La migration 58 est appliquée ; ne pas rejouer son SQL. Pour arrêter techniquement ce traitement, couper son indicateur dans ce Worker et celui du site ; laisser les archives lisibles. Procédure, états et vérifications : [Factures et emails automatiques](../../docs/invoice-automation-beta.md).

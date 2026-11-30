@@ -14,3 +14,5 @@
 .naitea-invoice-email{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;font-size:15px;line-height:1.7;background:#FEF8ED;border:1px solid #E9D9CA;border-radius:12px;padding:20px}
 .naitea-invoice-section>.naitea-manual-actions{justify-content:flex-start;margin:24px 0}
 @media(max-width:700px){.naitea-invoice-fields{grid-template-columns:minmax(0,1fr)}.naitea-invoice-row{padding:18px}.naitea-invoice-section>.naitea-manual-actions>.btn{width:100%;white-space:normal}}
+
+.naitea-invoice-automation{margin:24px 0;padding:24px;border:1px solid #E9D9CA;border-radius:16px;background:#FEF8ED;display:grid;gap:16px}.naitea-invoice-automation h3,.naitea-invoice-automation p{margin:0}.naitea-invoice-delivery-row{display:grid;gap:8px;padding-top:16px;border-top:1px solid #E9D9CA}.naitea-invoice-automation .naitea-manual-actions{margin-block:4px;gap:16px}.naitea-invoice-automation .naitea-invoice-check{align-items:flex-start;line-height:1.5}.naitea-invoice-automation button{max-width:100%;white-space:normal}@media(max-width:560px){.naitea-invoice-automation{padding:16px}.naitea-invoice-automation .naitea-manual-actions{display:grid;gap:12px}}

@@ -2,6 +2,7 @@
   "name": "naitea-reminders-beta",
   "main": "../../server/reminder-worker.mjs",
   "compatibility_date": "2026-11-24",
+  "compatibility_flags": ["nodejs_compat"],
   "workers_dev": false,
   "preview_urls": false,
   "triggers": {
@@ -14,6 +15,7 @@
   },
   "vars": {
     "NAITEA_REMINDERS_ENABLED": "true",
+    "NAITEA_INVOICE_AUTOMATION_ENABLED": "true",
     "SUPABASE_URL": "https://eedbpqawsrkopoonqpbx.supabase.co",
     "NAITEA_BOOKING_TEST_EMAIL": "contact@naitea.fr",
     "NAITEA_BOOKING_SENDER": "contact@naitea.fr"
