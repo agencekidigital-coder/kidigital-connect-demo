@@ -9,6 +9,7 @@ import {createPaymentNotificationsHandler} from '../server/payment-notifications
 import {createFinancialSummaryHandler} from '../server/financial-summary.mjs';
 import {createManualReceiptsHandler,manualReceiptsEnabled} from '../server/manual-receipts.mjs';
 import {createTestInvoicesHandler,testInvoicesEnabled} from '../server/test-invoices.mjs';
+import {createBillingAddressHandler} from '../server/billing-address.mjs';
 import {createPublicAppointmentHandler} from '../server/public-appointments.mjs';
 import {createManualBookingHandler} from '../server/manual-bookings.mjs';
 import {createWaitlistHandler} from '../server/waitlist.mjs';
@@ -40,6 +41,7 @@ const paymentNotificationsHandler=createPaymentNotificationsHandler();
 const financialSummaryHandler=createFinancialSummaryHandler();
 const manualReceiptsHandler=createManualReceiptsHandler();
 const testInvoicesHandler=createTestInvoicesHandler();
+const billingAddressHandler=createBillingAddressHandler();
 const publicAppointmentHandler = createPublicAppointmentHandler();
 const manualBookingHandler = createManualBookingHandler();
 const waitlistHandler = createWaitlistHandler();
@@ -204,6 +206,7 @@ async function route(request, env, ctx, pathname) {
   if (pathname === '/api/financial-summary') return financialSummaryHandler(request, env);
   if (pathname === '/api/manual-receipts'||pathname==='/api/manual-receipts/correct') return manualReceiptsHandler(request,env);
   if (pathname === '/api/billing-profile'||pathname==='/api/test-invoices'||/^\/api\/test-invoices\/[a-f0-9-]{36}(?:\/pdf)?$/i.test(pathname)) return testInvoicesHandler(request,env);
+  if (pathname === '/api/billing-address') return billingAddressHandler(request,env);
   if (pathname === '/api/manual-bookings') return manualBookingHandler(request, env);
   if (pathname === '/api/waitlist') return waitlistHandler(request, env);
   if (pathname === '/api/cancellations') return cancellationHandler(request, env);

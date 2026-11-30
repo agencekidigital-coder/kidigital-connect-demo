@@ -2,6 +2,7 @@ import {bookingConfig} from './booking-config.mjs';
 import {checkoutEnabled,readJSON} from './workshop-checkout.mjs';
 import {declaredBalance,manualTargetFields} from './manual-balance.mjs';
 import {manualReceiptsEnabled,MANUAL_METHODS,MANUAL_REASONS,validReceiptDate} from './manual-receipts.mjs';
+import Period from '../assets/finance-period.js';
 
 const UUID=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 const MONTH=/^(20\d{2}|2100)-(0[1-9]|1[0-2])$/;
@@ -24,9 +25,10 @@ export function monthBounds(month){
  const first=month+'-01',last=next.toISOString().slice(0,10);
  return {month,startDay:first,endDay:last,start:midnight(first),end:midnight(last)};
 }
+export function periodBounds(from,to){const p=Period.range(from,to),endDay=Period.shift(p.to,1);return {month:null,startDay:p.from,endDay,start:midnight(p.from),end:midnight(endDay),from:p.from,to:p.to,limit:2000};}
 const inPeriod=(value,p)=>Date.parse(value)>=Date.parse(p.start)&&Date.parse(value)<Date.parse(p.end);
-function unique(rows,key){
- if(!Array.isArray(rows)||rows.length>LIMIT)throw Error('Incomplete records');
+function unique(rows,key,limit=LIMIT){
+ if(!Array.isArray(rows)||rows.length>limit)throw Error('Incomplete records');
  const seen=new Set();for(const row of rows){if(!object(row)||!UUID.test(row[key]||'')||seen.has(row[key]))throw Error('Invalid records');seen.add(row[key]);}return rows;
 }
 function payment(value,booking){
@@ -80,21 +82,21 @@ function manualEntry(row,owner,period){
 export function summarizeFinancialRecords({owner,period,workshops,appointments,workshopPayments,appointmentPayments,imports,manualEntries=[],manualEnabled=false}){
  if(!UUID.test(owner||''))throw Error('Invalid owner');
  const bookings=[];
- for(const [rows,kind] of [[workshops,'workshop'],[appointments,'appointment']])for(const row of unique(rows,'id')){
+ for(const [rows,kind] of [[workshops,'workshop'],[appointments,'appointment']])for(const row of unique(rows,'id',period.limit||LIMIT)){
   if(row.status!=='confirmed')throw Error('Unconfirmed booking');
   const item=reservation(row,kind,owner);if(!inPeriod(item.startsAt,period))throw Error('Invalid booking period');bookings.push(item);
  }
  const receipts=[];
- for(const [rows,kind,key] of [[workshopPayments,'workshop','booking_id'],[appointmentPayments,'appointment','appointment_id']])for(const row of unique(rows,key))receipts.push(receipt(row,kind,owner,period));
+ for(const [rows,kind,key] of [[workshopPayments,'workshop','booking_id'],[appointmentPayments,'appointment','appointment_id']])for(const row of unique(rows,key,period.limit||LIMIT))receipts.push(receipt(row,kind,owner,period));
  let importedCents=0,undatedImportedCents=0;
- for(const row of unique(imports,'family_id')){
+ for(const row of unique(imports,'family_id',period.limit||LIMIT)){
   if(row.professional_id!==owner||!cents(row.amount_cents))throw Error('Invalid import');
   if(row.activity_date===null)undatedImportedCents+=row.amount_cents;
   else if(typeof row.activity_date==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(row.activity_date)&&row.activity_date>=period.startDay&&row.activity_date<period.endDay)importedCents+=row.amount_cents;
   else throw Error('Invalid import period');
  }
  const sum=(rows,key)=>rows.reduce((total,row)=>total+row[key],0);
- const manualHistory=unique(manualEntries,'id').map(row=>manualEntry(row,owner,period));
+ const manualHistory=unique(manualEntries,'id',period.limit||LIMIT).map(row=>manualEntry(row,owner,period));
  const originals=new Map(manualHistory.filter(row=>row.type==='receipt').map(row=>[row.id,row])),corrections=new Map();
  for(const row of manualHistory.filter(row=>row.type==='correction')){
   const original=originals.get(row.correctsId);
@@ -106,7 +108,8 @@ export function summarizeFinancialRecords({owner,period,workshops,appointments,w
  manualHistory.sort((a,b)=>Date.parse(b.createdAt)-Date.parse(a.createdAt)||a.id.localeCompare(b.id));
  const balances=bookings.filter(row=>row.balanceDueCents>0).sort((a,b)=>Date.parse(a.startsAt)-Date.parse(b.startsAt)||a.id.localeCompare(b.id));
  receipts.sort((a,b)=>Date.parse(b.occurredAt)-Date.parse(a.occurredAt)||a.id.localeCompare(b.id));
- return {ownerId:owner,mode:'test',month:period.month,manualReceiptsAvailable:true,manualReceiptsEnabled:manualEnabled,summary:{
+ return {ownerId:owner,mode:'test',month:period.month,...(period.from?{period:{from:period.from,to:period.to}}:{}),manualReceiptsAvailable:true,manualReceiptsEnabled:manualEnabled,summary:{
+  collectedCents:sum(receipts,'amountCents')+sum(activeManual,'amountCents'),
   receivedCents:sum(receipts,'amountCents'),depositsReceivedCents:sum(receipts.filter(row=>row.onlinePaidCents<row.totalCents),'amountCents'),paymentCount:receipts.length,
   bookedCents:sum(bookings,'totalCents'),confirmedCount:bookings.length,paidForBookingsCents:sum(bookings,'paidCents'),balanceDueCents:sum(balances,'balanceDueCents'),
   depositBalanceCents:sum(balances.filter(row=>row.onlinePaidCents>0),'balanceDueCents'),onsiteDueCents:sum(balances.filter(row=>row.onlinePaidCents===0),'balanceDueCents'),balanceCount:balances.length,
@@ -120,8 +123,7 @@ export function createFinancialSummaryHandler({fetchImpl=globalThis.fetch}={}){
   if(request.method!=='GET')return reply(405,{error:'METHOD_NOT_ALLOWED'},{Allow:'GET'});
   const c=bookingConfig(env),url=new URL(request.url);
   if(!c||!checkoutEnabled(env)||url.origin!==c.origin)return reply(423,{error:'FINANCIAL_SUMMARY_DISABLED'});
-  if([...url.searchParams.keys()].some(k=>k!=='month')||url.searchParams.getAll('month').length!==1)return reply(400,{error:'INVALID_PERIOD'});
-  let period;try{period=monthBounds(url.searchParams.get('month'));}catch{return reply(400,{error:'INVALID_PERIOD'});}
+  let period;try{const q=url.searchParams;if(q.has('month')){if([...q.keys()].some(k=>k!=='month')||q.getAll('month').length!==1)throw Error('Invalid');period=monthBounds(q.get('month'));}else{if([...q.keys()].some(k=>!['from','to'].includes(k))||q.getAll('from').length!==1||q.getAll('to').length!==1)throw Error('Invalid');period=periodBounds(q.get('from'),q.get('to'));}}catch{return reply(400,{error:'INVALID_PERIOD'});}
   if((request.headers.get('origin')&&request.headers.get('origin')!==c.origin)||request.headers.get('sec-fetch-site')==='cross-site')return reply(403,{error:'ORIGIN_FORBIDDEN'});
   const token=/^Bearer ([A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)$/i.exec(request.headers.get('authorization')||'');
   if(!token||token[1].length>8192)return reply(401,{error:'AUTH_REQUIRED'});
@@ -131,6 +133,18 @@ export function createFinancialSummaryHandler({fetchImpl=globalThis.fetch}={}){
    const user=await readJSON(response,65536);if(!object(user)||!UUID.test(user.id||'')||user.is_anonymous===true)return reply(401,{error:'AUTH_REQUIRED'});
    const owner=user.id,ownerFilter='eq.'+owner,range=field=>'('+field+'.gte.'+period.start+','+field+'.lt.'+period.end+')';
    const read=async(table,params)=>{
+    if(period.limit){
+     const rows=[];let total=null;
+     do{const target=new URL('/rest/v1/'+table,c.url);for(const [key,value]of Object.entries({...params,limit:'500',offset:String(rows.length)}))target.searchParams.set(key,value);
+      const res=await fetchImpl(target.href,{method:'GET',headers:{apikey:c.service,Accept:'application/json',Prefer:'count=exact'},redirect:'manual',signal:AbortSignal.timeout(10000)});
+      const count=/^(?:\*|\d+-\d+)\/(\d+)$/.exec(res.headers.get('content-range')||''),page=await readJSON(res,2097152);
+      if(!count||!Array.isArray(page)||!res.ok)throw Error('Incomplete records');const n=Number(count[1]);
+      if(n>period.limit)throw Error('FINANCIAL_PERIOD_TOO_LARGE');
+      if(total!==null&&n!==total||page.length!==Math.min(500,n-rows.length))throw Error('Changed records');
+      total=n;rows.push(...page);
+     }while(rows.length<total);
+     return rows;
+    }
     const target=new URL('/rest/v1/'+table,c.url);for(const [key,value] of Object.entries({...params,limit:String(LIMIT+1)}))target.searchParams.set(key,value);
     const res=await fetchImpl(target.href,{method:'GET',headers:{apikey:c.service,Accept:'application/json',Prefer:'count=exact'},redirect:'manual',signal:AbortSignal.timeout(10000)});
     const count=/^(?:\*|\d+-\d+)\/(\d+)$/.exec(res.headers.get('content-range')||'');
@@ -153,6 +167,6 @@ export function createFinancialSummaryHandler({fetchImpl=globalThis.fetch}={}){
     read('naitea_manual_receipts',{select:'id,target_id,professional_id,entry_type,amount_cents,method,received_on,created_by,created_at,reversed_at,reverses_id,reason,is_test,naitea_manual_payment_targets!inner('+manualTargetFields+',naitea_bookings('+baseBooking+'),naitea_appointments('+baseAppointment+'))',professional_id:ownerFilter,'naitea_manual_payment_targets.professional_id':ownerFilter,and:'(received_on.gte.'+period.startDay+',received_on.lt.'+period.endDay+')',order:'received_on.desc,created_at.desc,id.asc'})
    ]);
    return reply(200,summarizeFinancialRecords({owner,period,workshops,appointments,workshopPayments,appointmentPayments,imports,manualEntries,manualEnabled}));
-  }catch{return reply(503,{error:'FINANCIAL_SUMMARY_UNAVAILABLE'});}
+  }catch(error){return error.message==='FINANCIAL_PERIOD_TOO_LARGE'?reply(409,{error:'FINANCIAL_PERIOD_TOO_LARGE'}):reply(503,{error:'FINANCIAL_SUMMARY_UNAVAILABLE'});}
  };
 }

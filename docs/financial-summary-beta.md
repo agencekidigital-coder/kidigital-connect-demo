@@ -12,6 +12,8 @@ L'entrée **Facturation** de `/pro` présente maintenant les ateliers et les ren
 
 Le mois suit `Europe/Paris`, y compris les changements d'heure.
 
+Depuis le 30 novembre, les vues jour, semaine, année, 30 derniers jours et période libre sont disponibles. Une carte totalise les **encaissements bruts de test**, paiements vérifiés et déclarations actives, TVA comprise si applicable, hors imports. Les dates de fin sont incluses ; la différence règlement/prestation est conservée. Les plages acceptent 366 jours et paginent jusqu'à 2 000 lignes/source avec contrôle de complétude ; la mensualité d'origine reste compatible. Voir [Périodes et adresses](billing-periods-addresses-beta.md).
+
 | Indicateur | Source et date |
 | --- | --- |
 | Paiements Stripe confirmés | Lignes `paid` avec date de règlement dans les tables privées des paiements de test, relations et montants vérifiés. Mois du **paiement**. Montants bruts avant frais et remboursements. |

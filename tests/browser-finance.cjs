@@ -59,7 +59,7 @@ const sdk=`export function createClient(){
   await page.goto(BASE+'/pro');await page.waitForFunction(()=>typeof __switchFinanceUser==='function');
   async function openFinance(){if(viewport.width<700){await page.getByRole('button',{name:'Plus',exact:true}).click();await page.locator('[data-nav="facturation"]:visible').first().click();}else await page.locator('.sidebar [data-nav="facturation"]').click();}
   await openFinance();await page.locator('[data-finance-metric=received] strong').getByText('40,00 €',{exact:true}).waitFor();
-  const receivedColor=await page.locator('[data-finance-metric=received] h2').evaluate(e=>getComputedStyle(e).color);assert.equal(receivedColor,'rgb(255, 253, 249)');
+  const collectedColor=await page.locator('[data-finance-metric=collected] h2').evaluate(e=>getComputedStyle(e).color);assert.equal(collectedColor,'rgb(255, 253, 249)');
   assert.match(await page.locator('[data-finance-metric=booked]').innerText(),/45,00/);assert.match(await page.locator('[data-finance-metric=balance]').innerText(),/20,00/);
   assert.match(await page.locator('#naiteaPrivateFinance').innerText(),/Aucun argent réel encaissé/);assert.match(await page.locator('.naitea-finance-imports').innerText(),/120,00/);
   await page.screenshot({path:path.join(OUT,'paiements-novembre-'+viewport.width+'.png'),fullPage:true});

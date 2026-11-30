@@ -9,7 +9,9 @@ function invoiceGateway(db,owner,trace=[]){
   if(url.pathname==='/auth/v1/user')return Response.json({id:owner});
   if(init.method==='POST'){
    const a=JSON.parse(init.body);let sql,args;
-   if(url.pathname.endsWith('/naitea_save_billing_profile')){sql='select public.naitea_save_billing_profile($1,$2) as result';args=[a.p_details,a.p_expected_version];}
+   if(url.pathname.endsWith('/naitea_invoice_billing_address')){sql='select public.naitea_invoice_billing_address($1,$2) as result';args=[a.p_kind,a.p_source];}
+   else if(url.pathname.endsWith('/naitea_save_family_billing_address')){sql='select public.naitea_save_family_billing_address($1,$2,$3) as result';args=[a.p_family,a.p_details,a.p_expected_revision];}
+   else if(url.pathname.endsWith('/naitea_save_billing_profile')){sql='select public.naitea_save_billing_profile($1,$2) as result';args=[a.p_details,a.p_expected_version];}
    else{assert(url.pathname.endsWith('/naitea_create_test_invoice'));sql='select public.naitea_create_test_invoice($1,$2,$3,$4,$5) as result';args=[a.p_kind,a.p_source,a.p_buyer,a.p_expected_version,a.p_request];}
    try{return Response.json((await asUser(db,owner,sql,args))[0].result);}catch(error){return Response.json({message:error.message},{status:400});}
   }

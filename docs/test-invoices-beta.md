@@ -61,3 +61,7 @@ Reproduction : même installation PGlite temporaire que `docs/manual-receipts-be
 ## Prochain test avec la fondatrice
 
 Renseigner les informations légales privées, puis préparer le document d'un paiement Stripe existant de test et télécharger son PDF. Pour un acompte de 15 €, vérifier que le document porte sur 15 €, avec une prestation totale à 50 €. Vérifier le destinataire dans l'aperçu d'email et la mention d'absence d'envoi. Aucun nouvel achat n'est nécessaire. La validation de ce parcours connecté reste à recueillir.
+
+## Évolutions validées du 30 novembre
+
+La fondatrice confirme que le parcours fonctionne. Les [évolutions suivantes](billing-periods-addresses-beta.md) ajoutent les périodes de suivi, les références de TVA commentées, « facture de test » dans l'email, la date de paiement sous la date d'émission et une adresse familiale réutilisable depuis la fiche ou la dernière facture. Les documents existants conservent leurs coordonnées et montants enregistrés ; le rendu demandé évolue. La migration de coordonnées porte le registre à 56 migrations, sans nouvel email, paiement ou abonnement activé.

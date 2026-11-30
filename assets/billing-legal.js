@@ -6,7 +6,7 @@
 })(globalThis, function () {
   'use strict';
   const clean = (v, max = 300) => String(v ?? '').trim().slice(0, max);
-  const FRANCHISE = 'TVA non applicable, art. L. 223 et s. du code des impositions sur les biens et services (CIBS).';
+  const FRANCHISE = 'TVA non applicable, article 293 B du Code Général des Impôts.';
   const MULTIPLE = 'Bon à usages multiples : aucune TVA facturée à l’émission. La TVA éventuelle sera déterminée lors de la fourniture de la prestation.';
   const euro = value => new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' }).format(value / 100);
   function seller(value = {}) {
@@ -83,6 +83,7 @@
     const paragraph = (v, size = 10, bold = false, indent = 48, max = 499) => { for (const line of wrap(v, max, size, bold)) { if (y < 110) next(); text(line, indent, y, size, bold); y -= size + 4; } y -= 5; };
     text(s.tradeName || s.name || d.seller.name || 'Professionnelle', 48, y, 19, true, '.35 .016 .145'); y -= 28;
     paragraph(documentTitle(d), 25, true); paragraph(d.number, 11, true); paragraph('Date d’émission : ' + new Date(d.issuedAt).toLocaleDateString('fr-FR', { timeZone: 'Europe/Paris' }));
+    if(d.connectedTest&&l.paidAt)paragraph((d.type==='credit'?'Date du règlement d’origine : ':'Date de paiement : ')+new Date(l.paidAt.length===10?l.paidAt+'T12:00:00Z':l.paidAt).toLocaleDateString('fr-FR',{timeZone:'Europe/Paris'}));
     rect(48, y - 24, 499, 24); text('DÉMONSTRATION · SANS VALEUR FISCALE', 58, y - 16, 10, true, '.35 .016 .145'); y -= 45;
     const top = y;
     text('ÉMETTRICE', 48, y, 9, true); y -= 19;
@@ -93,7 +94,7 @@
     paragraph(b.name, 10, true, 318, 229); paragraph(b.addressOpposed ? 'Adresse non communiquée à la demande de l’acheteur.' : address(b) || 'Adresse de facturation à compléter', 10, false, 318, 229); paragraph(b.email, 10, false, 318, 229); if (b.orderNumber) paragraph('Bon de commande : ' + b.orderNumber, 9, false, 318, 229);
     y = Math.min(y, leftBottom) - 12; rule(y + 6); y -= 12;
     paragraph((d.kind === 'gift' ? 'Date d’achat du bon' : d.connectedTest?'Date prévue de la prestation':'Date de la prestation') + ' : ' + l.serviceDate + ' · Échéance : paiement comptant', 10); paragraph('Référence : ' + l.reference, 9);
-    if(d.connectedTest){paragraph('Date du règlement de test : '+l.paidAt,9);paragraph('Montant de la prestation : '+euro(d.serviceTotalCents)+' ; règlements antérieurs pris en compte : '+euro(d.previousPaidCents)+'. Ce document porte uniquement sur '+euro(d.totalCents)+'.',9);}
+    if(d.connectedTest){paragraph('Montant de la prestation : '+euro(d.serviceTotalCents)+' ; règlements antérieurs pris en compte : '+euro(d.previousPaidCents)+'. Ce document porte uniquement sur '+euro(d.totalCents)+'.',9);}
     if (y < 280) next();
     rect(48, y - 24, 499, 26, '.35 .016 .145'); text('Désignation', 58, y - 15, 9, true, '1 1 1'); text('Qté', 317, y - 15, 9, true, '1 1 1'); text(t.netCents === null ? 'Valeur' : 'P.U. HT', 350, y - 15, 9, true, '1 1 1'); text('TVA', 425, y - 15, 9, true, '1 1 1'); text('Total', 490, y - 15, 9, true, '1 1 1'); y -= 43;
     const rowY = y; paragraph((t.previouslyTaxedCents ? 'Complément : ' : '') + d.title, 11, true, 58, 247); if (d.kind === 'gift') { paragraph(l.coveredService, 10, false, 58, 247); if (l.recipient) paragraph('Pour ' + l.recipient, 9, false, 58, 247); }

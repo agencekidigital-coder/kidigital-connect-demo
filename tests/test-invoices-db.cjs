@@ -3,8 +3,9 @@ const {seedDatabase,A,B,ids,PGlite}=require('./manual-receipts-db.cjs');
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),{randomUUID}=require('node:crypto');
 async function seedInvoices(db){
  await seedDatabase(db);
- await db.exec("alter table public.naitea_families add column email text default 'family@example.test';alter table public.naitea_bookings add column parent_email text default 'family@example.test';");
+ await db.exec("alter table public.naitea_families add column email text default 'family@example.test';alter table public.naitea_families add unique(professional_id,id);alter table public.naitea_bookings add column parent_email text default 'family@example.test';alter table public.naitea_bookings add column family_id uuid;update public.naitea_bookings set family_id='"+ids[9]+"';");
  await db.exec(fs.readFileSync(path.resolve(__dirname,'../docs/sql/test_invoices.sql'),'utf8'));
+ await db.exec(fs.readFileSync(path.resolve(__dirname,'../docs/sql/family_billing_addresses.sql'),'utf8'));
 }
 const validProfile=()=>({name:'Camille Exemple',tradeName:'Ateliers de test',entity:'ei',legalForm:'',capital:'',street:'1 rue du Test',postalCode:'59000',city:'Lille',country:'France',email:'pro@example.test',phone:'',siren:'732829320',siret:'',register:'',taxRegime:'franchise',vatId:'',vatRate:2000,exemption:'',vatOnDebits:false,discount:'Aucun escompte pour paiement anticipé.',extra:''});
 const address=()=>({street:'2 rue Exemple',postalCode:'59000',city:'Lille',country:'France',addressOpposed:false});

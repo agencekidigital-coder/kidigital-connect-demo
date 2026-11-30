@@ -23,7 +23,7 @@ test('multiple-purpose gifts never show TVA or an HT/TTC split at issue', () => 
 });
 test('franchise and exemption use their own basis; an unknown regime never invents zero TVA', () => {
   const franchise = L.tax(6550, { ...seller, taxRegime: 'franchise' }, 'offer');
-  assert.equal(franchise.vatCents, 0); assert.match(franchise.mention, /L. 223 et s./);
+  assert.equal(franchise.vatCents, 0); assert.match(franchise.mention, /article 293 B du Code Général des Impôts/);
   assert.equal(L.tax(6550, { ...seller, taxRegime: 'unset' }, 'offer').vatCents, null);
   assert.equal(L.tax(6550, { ...seller, giftTaxKnown: false }, 'gift').ready, false);
   const exempt = L.tax(6550, { ...seller, taxRegime: 'exempt', exemption: 'Référence de test à confirmer' }, 'offer');

@@ -61,6 +61,7 @@ test('manual declarations are disabled at the server unless explicitly configure
 test('test invoices and legal identity stay disabled without their explicit preview gate',async()=>{
   for(const path of ['/api/billing-profile','/api/test-invoices','/api/test-invoices/aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa/pdf'])assert.equal((await request(path)).status,423);
   assert(!manifest.files.includes('server/test-invoices.mjs'));assert(!manifest.files.includes('docs/sql/test_invoices.sql'));
+  assert.equal((await request('/api/billing-address')).status,423);assert(!manifest.files.includes('server/billing-address.mjs'));
 });
 
 test('landing and app routes remain distinct and every preview is excluded from search indexing', async () => {
