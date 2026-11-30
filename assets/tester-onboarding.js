@@ -35,42 +35,66 @@
     } catch { return ''; }
   }
   async function start(doc, browser) {
-    const $ = id => doc.getElementById(id);
+    const $ = id => doc.getElementById(id), uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
     let storage; try { storage = browser.localStorage; } catch {}
     const selection = offer(new URLSearchParams(browser.location.search).get('offre')) || recall(storage);
     if (selection) remember(storage, selection);
     $('welcomeLogin').href = destination(browser.location.origin, selection, '/connexion.html');
-    let client = null;
+    let client = null, owner = null, serial = 0, active = true, subscription = null, timer = null;
+    const pause = () => { const video = $('testerTutorial'); if (video && !video.paused) video.pause(); };
+    function clearIdentity() {
+      if (owner) doc.dispatchEvent(new browser.CustomEvent('naitea:account-cleared'));
+      owner = null; $('welcomeEmail').textContent = ''; $('welcomeOffer').textContent = ''; $('welcomeTitle').textContent = 'Bienvenue sur Naïtea !'; pause();
+      $('welcomeLogout').disabled = false; $('welcomeStatus').textContent = '';
+    }
     function guest(message) {
-      $('onboardingContent').hidden = true; $('onboardingLoading').hidden = true; $('onboardingGuest').hidden = false;
+      clearIdentity(); $('onboardingContent').hidden = true; $('onboardingLoading').hidden = true; $('onboardingGuest').hidden = false;
       $('guestMessage').textContent = message;
     }
-    try {
-      const response = await fetch('/api/public-config', { cache: 'no-store' });
-      if (!response.ok) throw Error('Le service de connexion est momentanément indisponible. Vous pouvez explorer la démonstration publique.');
-      const config = await response.json();
-      if (!config.url || !config.publishableKey) throw Error('Le service de connexion est momentanément indisponible.');
-      const sdk = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/+esm');
-      client = sdk.createClient(config.url, config.publishableKey);
-      // Validate the user with the auth provider; no local flag grants access.
-      const { data, error } = await client.auth.getUser();
-      if (error || !data?.user) return guest('Connectez-vous pour retrouver votre parcours de démarrage. La démonstration publique reste accessible sans compte.');
-      const name = String(data.user.user_metadata?.full_name || '').trim().split(/\s+/)[0].slice(0, 60);
-      $('welcomeTitle').textContent = name ? 'Bienvenue ' + name + ' !' : 'Bienvenue sur Naïtea !';
-      $('welcomeEmail').textContent = data.user.email || 'Compte connecté';
-      $('welcomeOffer').textContent = selection === 'fiche' ? 'Vous avez choisi Ma fiche gratuite. Commencez par découvrir la présentation de votre activité.' : selection === 'complet' ? 'Vous avez choisi de découvrir Naïtea Complet. Aucun abonnement ni prélèvement n’est activé dans cet aperçu.' : 'Votre compte de test est prêt. Découvrez l’espace professionnel et le parcours des familles.';
-      $('onboardingLoading').hidden = true; $('onboardingGuest').hidden = true; $('onboardingContent').hidden = false;
-      $('welcomeLogout').addEventListener('click', async () => {
-        $('welcomeLogout').disabled = true;
-        try {
-          const result = await client.auth.signOut();
-          if (result.error) throw result.error;
-          browser.location.replace(destination(browser.location.origin, selection, '/connexion.html'));
-        } catch {
-          $('welcomeStatus').textContent = 'La déconnexion n’a pas abouti. Réessayez.'; $('welcomeLogout').disabled = false;
-        }
+    async function verify() {
+      if (!active || !client) return;
+      const version = ++serial; $('onboardingContent').hidden = true; $('onboardingGuest').hidden = true; $('onboardingLoading').hidden = false; pause();
+      try {
+        const { data, error } = await client.auth.getUser();
+        if (!active || version !== serial) return;
+        if (error || !uuid.test(data?.user?.id || '') || data.user.is_anonymous) return guest('Connecte-toi pour retrouver ton guide et ton espace professionnel.');
+        if (owner && owner !== data.user.id) clearIdentity();
+        owner = data.user.id;
+        const name = String(data.user.user_metadata?.full_name || '').trim().split(/\s+/)[0].slice(0, 60);
+        $('welcomeTitle').textContent = name ? 'Bienvenue ' + name + ' !' : 'Bienvenue sur Naïtea !';
+        $('welcomeEmail').textContent = data.user.email || 'Compte connecté';
+        $('welcomeOffer').textContent = selection === 'fiche' ? 'Tu as choisi Ma fiche gratuite. Ce guide présente les outils et les limites de la bêta.' : selection === 'complet' ? 'Tu découvres Naïtea Complet. Aucun abonnement ni prélèvement n’est activé dans cette bêta.' : 'Ton compte est connecté. Prépare ton activité et découvre le parcours de test.';
+        $('onboardingLoading').hidden = true; $('onboardingGuest').hidden = true; $('onboardingContent').hidden = false;
+      } catch { if (active && version === serial) guest('Impossible de vérifier ta connexion. Réessaie depuis la page de connexion.'); }
+    }
+    function observe() {
+      subscription?.unsubscribe();
+      const result = client.auth.onAuthStateChange((event, session) => {
+        if (!active || event === 'INITIAL_SESSION') return;
+        if (event === 'SIGNED_OUT') { serial++; browser.clearTimeout(timer); return guest('Ta session est terminée. Reconnecte-toi pour accéder à ton espace.'); }
+        if (owner && session?.user?.id === owner && ['SIGNED_IN', 'TOKEN_REFRESHED'].includes(event)) return;
+        serial++; if (owner && session?.user?.id !== owner) guest('Vérification du compte…');
+        browser.clearTimeout(timer); timer = browser.setTimeout(verify, 0);
       });
-    } catch (error) { guest(error.message || 'Impossible de vérifier votre connexion. Réessayez depuis la page de connexion.'); }
+      subscription = result.data.subscription;
+    }
+    $('welcomeLogout').addEventListener('click', async () => {
+      if (!client) return; $('welcomeLogout').disabled = true;
+      try { const result = await client.auth.signOut(); if (result.error) throw Error('Logout'); browser.location.replace(destination(browser.location.origin, selection, '/connexion.html')); }
+      catch { $('welcomeStatus').textContent = 'La déconnexion n’a pas abouti. Réessaie.'; $('welcomeLogout').disabled = false; }
+    });
+    browser.addEventListener('pagehide', () => { active = false; serial++; browser.clearTimeout(timer); subscription?.unsubscribe(); subscription = null; clearIdentity(); $('onboardingContent').hidden = true; });
+    browser.addEventListener('pageshow', event => { if (event.persisted) { if (client) { active = true; observe(); verify(); } else browser.location.reload(); } });
+    try {
+      const response = await browser.fetch('/api/public-config', { cache: 'no-store', credentials: 'omit', signal: AbortSignal.timeout(15000) });
+      if (!active) return;
+      if (!response.ok) return guest('Le service de connexion est momentanément indisponible. Réessaie depuis la page de connexion.');
+      const config = await response.json();
+      if (!config.url || !config.publishableKey) return guest('Le service de connexion est momentanément indisponible.');
+      const sdk = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/+esm');
+      if (!active) return;
+      client = sdk.createClient(config.url, config.publishableKey); observe(); await verify();
+    } catch { if (active) guest('Le service de connexion est momentanément indisponible. Réessaie depuis la page de connexion.'); }
   }
   return { offer, origin, confirmationURL, destination, remember, recall, start };
 });

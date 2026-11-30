@@ -1,58 +1,65 @@
-# Parcours de démarrage des testeuses
+# Démarrage des testeuses, 30 novembre 2026
+
+## Version de référence
+
+- Branche : `feature/naitea-workshops-persistence`.
+- Accueil : `https://feature-naitea-workshops-persistence-naitea-beta.agence-kidigital.workers.dev/bienvenue.html`.
+- Application connectée : même origine, `/pro` ; compte : `/compte`.
+- Callback : même origine, `/connexion.html`. Les anciens alias Vercel et le Worker racine ne sont plus les liens à envoyer pour cette campagne.
+
+L'accueil est une aide à la prise en main. Il ne valide pas une invitation et ne remplace ni les contrôles d'API ni les droits de base. Le dispositif d'accès limité aux cinq testeuses reste à préparer avant l'envoi des accès.
 
 ## Parcours livré
 
-Depuis la présentation `/decouvrir`, le choix d’une offre ouvre `/connexion.html`. Après une inscription qui nécessite une confirmation, la page indique l’adresse saisie, les étapes à suivre et propose d’explorer la démonstration publique en attendant.
+Une connexion ou un retour de confirmation valide ouvre `/bienvenue.html`. La récupération de mot de passe reste sur `/connexion.html` jusqu'au changement de mot de passe. Le SDK vérifie l'identité avec `getUser()` ; un drapeau local, une session anonyme ou des métadonnées de profil ne donnent aucun droit.
 
-Après une connexion ou un retour de confirmation reconnu par Supabase, `auth.getUser()` valide l’utilisateur auprès du fournisseur. La page redirige sur la même origine vers `/bienvenue.html`. Cet accueil propose la vidéo tutorielle avec voix et sous-titres français, puis deux accès explicites : `/pro` pour le nouvel espace professionnel et `/familles` pour le parcours public des familles.
+Six étapes présentent une action, son résultat attendu et un accès direct :
 
-La récupération de mot de passe reste sur `/connexion.html` : l’état de récupération est distinct de la connexion ordinaire et ne redirige pas vers l’accueil avant le changement de mot de passe. Le formulaire vérifie l’utilisateur auprès de Supabase avant de permettre la modification.
+1. `/compte` : enregistrer le nom et l'activité, puis recharger.
+2. `/pro?section=offers` : créer un accompagnement, au départ gratuit ou réglé sur place.
+3. `/pro?section=disponibilites` : ouvrir directement l'onglet Disponibilités, cocher plusieurs jours et vérifier les horaires.
+4. `/pro?section=ateliers` : préparer et modifier un brouillon ; une publication expose les informations choisies par lien.
+5. `/pro?section=familles` puis `/pro?section=rendezvous` : famille fictive et rendez-vous manuel lié.
+6. `/pro?section=facturation` : réservation publique et paiement seulement après autorisation du compte ; vérifier notification, agenda, fiche familiale et facture de test.
 
-Le choix `fiche` ou `complet` est conservé dans une préférence locale limitée à sept jours pour retrouver le parcours après un email de confirmation. Cette préférence contient uniquement l’offre et sa date. Elle n’active aucun abonnement, paiement, droit d’accès ou période d’essai facturée. Sur un autre navigateur, l’offre peut être resélectionnée depuis la présentation.
+Le routeur accepte une rubrique connue uniquement sur `/pro`, sans fragment ni autre paramètre, et retire ensuite la query de l'historique courant. Il ne transmet aucun identifiant privé ou destination externe. Le lien disponibilités ouvre le bon sous-onglet, pas seulement la page Agenda.
 
-## Retour vers une ancienne version : ce qui est établi
+Le guide et le formulaire de retour sont accessibles depuis le menu professionnel et le menu mobile « Plus ». Ils s'ouvrent dans un nouvel onglet pour conserver un formulaire professionnel en cours.
 
-Avant la correction, le lien de la section de compte connecté pointait vers `/`. Il n’offrait aucun parcours de démarrage ni accès explicite au nouvel espace pro. Ce lien renvoie désormais vers le nouvel accueil, qui dirige vers `/pro` et `/familles`.
+## Ce qui est connecté et ce qui reste en démonstration
 
-Les appels existants d’inscription et de récupération utilisaient déjà l’origine de la page ouverte, suivie de `/connexion.html`. La correction conserve ce callback exact. Elle ne force ni l’ancien domaine de production ni un domaine de prévisualisation particulier dans le code. Aucun paramètre `next` fourni dans une URL ne peut choisir une destination externe.
+- Enregistrés : nom et activité du compte, ateliers, accompagnements, disponibilités, agenda, CRM, paiements et factures de test.
+- Réservations publiques, paiements Stripe de test et emails : comptes/offres/adresses autorisés uniquement. Les emails sont réellement envoyés lorsqu'ils sont activés. La fondatrice confirme maintenant la réception de la facture automatique.
+- Studio de communication et contenu de la fiche fictive : stockage local, sans synchronisation entre appareils. La fiche de démonstration `/familles` ne représente pas les données du compte ; le vrai lien d'offre se copie dans l'espace professionnel.
+- Google, réseaux sociaux connectés, SMS et communauté : non raccordés. Bons cadeaux : démonstration.
 
-Le README du dépôt documente encore `https://kidigital-connect-demo.vercel.app` comme **Site URL** Supabase et `https://kidigital-connect-demo.vercel.app/connexion.html` dans **Redirect URLs**. Il rappelle aussi que chaque prévisualisation doit avoir son URL de retour autorisée. Cela constitue une cause plausible du retour vers une ancienne production : lorsqu’une destination demandée n’est pas autorisée, Supabase peut utiliser la Site URL configurée. **Les réglages effectifs du projet Supabase et le contenu d’un vrai email de confirmation n’ont pas été consultés ni modifiés dans cette passe. Cette hypothèse n’est donc pas présentée comme une cause confirmée.**
+L'accueil demande des familles et coordonnées fictives, aucune donnée de santé ni dossier réel. Il donne l'adresse `contact@naitea.fr` pour les questions/suppressions. Ce rappel ne remplace pas une politique de confidentialité complète ni une validation juridique.
 
-## Vérifier la configuration sans créer de compte ni envoyer d’email
+La vidéo existante avec voix et sous-titres est conservée et explicitement décrite comme une présentation de l'interface de démonstration. Le guide écrit présente la bêta connectée actuelle.
 
-1. Dans le projet Supabase concerné, ouvrir **Authentication → URL Configuration**. Relever le domaine de **Site URL** et la liste **Redirect URLs**, sans recopier de clé ou de jeton.
-2. Comparer cette liste avec l’origine exacte de l’aperçu réellement partagé aux testeuses, suivie de `/connexion.html`. Le code transmet cette origine courante, aussi bien pour `emailRedirectTo` que pour `resetPasswordForEmail.redirectTo`.
-3. Si un email de confirmation existant est déjà disponible, inspecter la destination de son lien sans le publier. Vérifier sa valeur `redirect_to` et le domaine d’arrivée. Masquer les paramètres contenant des jetons dans toute capture. Il n’est pas nécessaire de déclencher un nouvel email pour cet audit.
-4. Vérifier les modèles d’emails d’authentification : le bouton doit utiliser le lien de confirmation généré par Supabase, tel que `{{ .ConfirmationURL }}`, plutôt qu’une ancienne URL codée en dur. Le modèle de récupération doit conserver le lien et le type de récupération.
-5. Pour une campagne de test, choisir un aperçu stable et ajouter son callback exact à la liste autorisée dans le cadre d’une intervention de configuration explicitement autorisée. Un changement de domaine d’aperçu nécessite de revérifier cette liste. Éviter un wildcard couvrant tous les domaines Vercel.
+## Retours des testeuses
 
-Ne pas remplacer la Site URL de production pour réparer un seul aperçu. Une migration du domaine de production et une modification des réglages Supabase restent des interventions distinctes. Aucune de ces modifications n’est incluse ici.
+Le formulaire demande rubrique, objectif, résultat observé, étapes facultatives et appareil. Il construit un texte local à relire, copier ou télécharger, avec un horodatage Europe/Paris. Le lien email prépare un brouillon vers `contact@naitea.fr` ; l'utilisatrice valide elle-même son envoi dans sa messagerie.
 
-## Limites de cette démonstration
+Aucune collecte automatique d'email de compte, URL, stockage local, fiche familiale, console ou jeton. Des formats usuels de clés et jetons sont masqués dans le texte saisi ; cette aide n'est pas une garantie d'anonymisation. Le formulaire demande explicitement des exemples fictifs. Sans JavaScript, ses contrôles sont désactivés pour empêcher une soumission accidentelle. Aucun service supplémentaire ou coût d'envoi n'est ajouté.
 
-L’accueil vérifie une session avec `getUser()` ; il ne considère aucun drapeau `localStorage` comme une preuve d’identité. La page d’accueil est une aide au démarrage et non une frontière de sécurité serveur. `/pro` et `/familles` restent les routes de démonstration publique. Les exemples métiers sont fictifs et les modifications métier restent dans le navigateur ; il n’existe pas encore de synchronisation multi-comptes entre cet espace de test et les données d’un compte Supabase.
+Les champs et l'aperçu sont effacés à la sortie de page et au changement de compte. Les réponses d'identification tardives sont ignorées ; une déconnexion externe masque le contenu connecté. Le retour depuis le cache de navigation revérifie l'identité. Le choix commercial `fiche`/`complet`, limité à sept jours, reste une préférence et n'active aucun abonnement.
 
-Les paiements et les emails de réservation sont simulés. Les emails d’authentification, lorsqu’une vraie inscription est effectuée par une testeuse, sont traités par Supabase existant. La livraison n’envoie aucun message pour vérifier ce parcours.
-
-## Vérifications reproductibles
-
-```sh
-node --test tests/tester-onboarding.test.cjs
-node tests/serve-demo.cjs
-```
-
-Dans un autre terminal :
+## Vérification
 
 ```sh
-BASE_URL=http://127.0.0.1:4182 node tests/browser-onboarding.cjs
+npm test
+npm run check:cloudflare
+npm run dev:cloudflare
 ```
 
-Le navigateur substitue entièrement le SDK Supabase et `/api/public-config` avec des fixtures locales. Il couvre inscription en attente, connexion, callback déjà authentifié, conservation de l’offre, inscription avec session immédiate, récupération de mot de passe valide/expirée, déconnexion et erreur de service. Aucun compte réel ni email n’est créé ; aucun appel vers le faux fournisseur d’authentification n’est autorisé. Un faux drapeau de session local ne permet pas d’afficher le contenu connecté.
+Sur l'origine locale du serveur :
 
-Le même scénario vérifie la lecture effective de la vidéo et de son audio, les sous-titres français actifs et l’absence de débordement à 1440, 390 et 320 pixels. Les captures et le rapport sont enregistrés dans `/workspace/artifacts/naitea-onboarding/`. Le test de configuration Supabase réelle et de délivrabilité des emails reste distinct de ces fixtures.
+```sh
+BASE_URL=http://127.0.0.1:4194 node tests/browser-onboarding.cjs
+BASE_URL=http://127.0.0.1:4194 node tests/browser-beta-guide.cjs
+```
 
-## URL stable de la branche de test
+Les scénarios navigateur utilisent le vrai front et des fournisseurs/données substitués, à 1440, 390 et 320 pixels. Inscription, confirmation, récupération, sessions expirées/anonymes, réponse tardive d'un ancien compte, déconnexion et retour local sont couverts. Les raccourcis sont vérifiés avec des données vides jusqu'au chargement effectif des modules. Aucun compte réel, email, invitation ou écriture fournisseur n'est créé. Les essais de facturation et la réception réelle confirmée par la fondatrice sont des validations distinctes.
 
-Alias Vercel confirmé : `https://kidigital-connect-demo-git-feature-naitea-sup-193988-montoitpro.vercel.app`. Les nouveaux aperçus de cette branche utilisent cet alias. Pour éviter de changer de callback à chaque commit, partager cet alias pendant les tests et vérifier l’autorisation exacte de `https://kidigital-connect-demo-git-feature-naitea-sup-193988-montoitpro.vercel.app/connexion.html` dans Redirect URLs Supabase. Cette URL est une valeur à configurer, pas une confirmation que l’allowlist a été modifiée. Ne pas autoriser tous les domaines Vercel.
-
-Après achat et raccordement autorisé du domaine, un sous-domaine `beta.naitea.fr` pourra remplacer cet alias. Les domaines et les réglages Supabase n’ont pas été modifiés.
+Les rapports de cette passe sont dans `/workspace/artifacts/naitea-beta-guide/`. Le contrôle public après déploiement n'utilise aucun compte privé.

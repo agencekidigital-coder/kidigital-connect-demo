@@ -1,5 +1,7 @@
 # Factures et emails automatiques de test, 30 novembre 2026
 
+Validation complémentaire de la fondatrice : **réception de l'email confirmée** après retour du webmail IONOS. Cela valide la réception de son essai ; l'état « Pris en charge par email » reste une acceptation fournisseur et n'est pas renommé en preuve de livraison générale. Les cinq destinataires de la future campagne ne sont pas encore autorisés.
+
 La fondatrice a validé la collecte de l'adresse pendant la réservation et demandé l'étape suivante. Cette passe raccorde la génération, l'archivage du PDF et son email pour les nouveaux règlements de test, après activation explicite dans Facturation. Les bons cadeaux serveur et l'émission fiscale restent hors de ce parcours.
 
 ## Activation professionnelle

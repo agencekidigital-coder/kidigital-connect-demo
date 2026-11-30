@@ -4,13 +4,13 @@ const { chromium } = require('playwright');
 const assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path');
 const BASE = process.env.BASE_URL || 'http://127.0.0.1:4182';
 const OUT = process.env.ARTIFACT_DIR || '/workspace/artifacts/naitea-onboarding';
-const fakeUser = { id: 'isolated-fixture', email: 'testeuse@example.test', user_metadata: { full_name: 'Camille Démonstration' } };
+const fakeUser = { id: 'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa', email: 'testeuse@example.test', user_metadata: { full_name: 'Camille Démonstration' } };
 const sdk = String.raw`
 const read=()=>JSON.parse(sessionStorage.getItem('onboarding-fixture'));
 const save=s=>sessionStorage.setItem('onboarding-fixture',JSON.stringify(s));
 export function createClient(){let listener;return {auth:{
-  getUser:async()=>{const s=read();s.verified=(s.verified||0)+1;save(s);return {data:{user:s.user||null},error:s.verificationError?{message:'Invalid session'}:null}},
-  onAuthStateChange:fn=>{listener=fn;if(new URLSearchParams(location.hash.slice(1)).get('type')==='recovery')setTimeout(()=>fn('PASSWORD_RECOVERY'),0);return {data:{subscription:{unsubscribe(){}}}}},
+  getUser:async()=>{const s=read();s.verified=(s.verified||0)+1;save(s);const value={data:{user:s.user||null},error:s.verificationError?{message:'Invalid session'}:null};if(s.holdVerification)await new Promise(resolve=>{window.__releaseWelcomeVerification=resolve;});return value},
+  onAuthStateChange:fn=>{listener=fn;window.__onboardingAuthEvent=(event,user)=>{const s=read();s.user=user;s.holdVerification=false;save(s);fn(event,user?{user}:null);};if(new URLSearchParams(location.hash.slice(1)).get('type')==='recovery')setTimeout(()=>fn('PASSWORD_RECOVERY'),0);return {data:{subscription:{unsubscribe(){}}}}},
   signInWithPassword:async input=>{const s=read();s.login=input;s.user=s.fixtureUser;save(s);listener?.('SIGNED_IN');return {data:{user:s.user},error:null}},
   signUp:async input=>{const s=read();s.signup=input;if(s.immediate)s.user=s.fixtureUser;save(s);return {data:{session:s.immediate?{fixture:true}:null},error:null}},
   resetPasswordForEmail:async(email,options)=>{const s=read();s.reset={email,options};save(s);return {error:null}},
@@ -57,7 +57,7 @@ export function createClient(){let listener;return {auth:{
     assert.match(await pending.locator('#welcomeOffer').innerText(), /Aucun abonnement ni prélèvement/);
     assert.equal(await pending.locator('#openProfessionalApp').getAttribute('href'), '/pro');
     assert.equal(await pending.locator('#openFamilyApp').getAttribute('href'), '/familles');
-    assert.match(await pending.locator('.tester-demo').innerText(), /exemples fictifs/);
+    assert.match(await pending.locator('.tester-demo').first().innerText(), /coordonnées fictives/);
     assert.equal(await pending.evaluate(() => location.hash), '');
     assert((await state(pending)).verified >= 2, 'provider validates both login and welcome');
 
@@ -101,7 +101,17 @@ export function createClient(){let listener;return {auth:{
     await guest.evaluate(() => { localStorage.setItem('naitea-auth', JSON.stringify({ session: true, access_token: 'FAKE' })); localStorage.setItem('naitea-tester-offer-v1', JSON.stringify({ session: true, offer: 'complet', savedAt: Date.now() })); });
     await guest.goto(BASE + '/bienvenue.html'); await guest.locator('#onboardingGuest').waitFor();
     assert.equal(await guest.locator('#onboardingContent').isVisible(), false);
-    assert.match(await guest.locator('#guestMessage').innerText(), /Connectez-vous/);
+    assert.match(await guest.locator('#guestMessage').innerText(), /Connecte-toi/);
+
+    // Anonymous or failed verification cannot reveal the guide or account label.
+    for(const flags of [{user:{...fakeUser,is_anonymous:true}},{user:fakeUser,verificationError:true}]){const p=await fixture(flags);await p.goto(BASE+'/bienvenue.html');await p.locator('#onboardingGuest').waitFor();assert.equal(await p.locator('#onboardingContent').isVisible(),false);assert.equal(await p.locator('#welcomeEmail').innerText(),'');}
+    // A delayed verification of the old account cannot replace a newer verified account.
+    const delayed=await fixture({user:fakeUser,holdVerification:true});await delayed.goto(BASE+'/bienvenue.html');await delayed.waitForFunction(()=>typeof __releaseWelcomeVerification==='function');
+    const other={id:'bbbbbbbb-bbbb-4bbb-bbbb-bbbbbbbbbbbb',email:'other@example.test',user_metadata:{full_name:'Alex Exemple'}};await delayed.evaluate(user=>__onboardingAuthEvent('SIGNED_IN',user),other);await welcome(delayed);assert.equal(await delayed.locator('#welcomeEmail').innerText(),other.email);await delayed.evaluate(()=>__releaseWelcomeVerification());assert.equal(await delayed.locator('#welcomeEmail').innerText(),other.email);
+    await delayed.locator('#betaFeedbackGoal').fill('Un brouillon local');await delayed.evaluate(()=>__onboardingAuthEvent('SIGNED_OUT',null));await delayed.locator('#onboardingGuest').waitFor();assert.equal(await delayed.locator('#welcomeEmail').innerText(),'');assert.equal(await delayed.locator('#betaFeedbackGoal').inputValue(),'');
+
+    // Returning from navigation cache revalidates the account and clears local drafts.
+    const cached=await fixture({user:fakeUser});await cached.goto(BASE+'/bienvenue.html');await welcome(cached);await cached.locator('#betaFeedbackGoal').fill('Un retour non partagé');await cached.evaluate(user=>{document.getElementById('welcomeLogout').disabled=true;dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true}));const s=JSON.parse(sessionStorage.getItem('onboarding-fixture'));s.user=user;sessionStorage.setItem('onboarding-fixture',JSON.stringify(s));dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}));},other);await welcome(cached);assert.equal(await cached.locator('#welcomeEmail').innerText(),other.email);assert.equal(await cached.locator('#betaFeedbackGoal').inputValue(),'');assert.equal(await cached.locator('#welcomeLogout').isEnabled(),true);
 
     // Recovery remains a separate verified state; mismatch never updates user.
     const reset = await fixture({ user: fakeUser });
@@ -126,7 +136,7 @@ export function createClient(){let listener;return {auth:{
     assert.equal(await offline.locator('#onboardingContent').isVisible(), false);
     assert.match(await offline.locator('#guestMessage').innerText(), /momentanément indisponible/);
     assert.deepEqual(forbidden, []); assert.deepEqual(errors, []);
-    const result = { signupAndLogin: 'pass', callbackCurrentOrigin: 'pass', offersPreserved: 'pass', recoveryAndExpiredLinks: 'pass', noLocalSessionTrust: 'pass', narratedTutorialAndCaptions: 'pass', responsiveWidths: [1440, 390, 320], logoutFailureAndRetry: 'pass', realAccountsCreated: 0, realEmailsSent: 0, realAuthRequests: forbidden.length, browserErrors: errors.length };
+    const result = { signupAndLogin: 'pass', callbackCurrentOrigin: 'pass', offersPreserved: 'pass', recoveryAndExpiredLinks: 'pass', noLocalSessionTrust: 'pass', anonymousDenied: 'pass', delayedAccountIsolation: 'pass', navigationCacheReverification: 'pass', narratedTutorialAndCaptions: 'pass', responsiveWidths: [1440, 390, 320], logoutFailureAndRetry: 'pass', realAccountsCreated: 0, realEmailsSent: 0, realAuthRequests: forbidden.length, browserErrors: errors.length };
     fs.writeFileSync(path.join(OUT, 'browser-results.json'), JSON.stringify(result, null, 2)); console.log(JSON.stringify(result));
   } finally { for (const context of contexts) await context.close(); await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

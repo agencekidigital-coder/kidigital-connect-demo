@@ -8,6 +8,7 @@
 #naiteaPrivateServices .naitea-family-heading,#naiteaPrivateWorkshops>h1{margin-bottom:8px}
 #naiteaPrivateServices .naitea-family-heading img{width:64px;height:64px;object-fit:contain}
 #naiteaPrivateServices h1,#naiteaPrivateWorkshops h1{font-size:32px;line-height:1.2}
+#naiteaPrivateServices .naitea-family-heading h1{min-width:0;overflow-wrap:anywhere}
 #naiteaPrivateWorkshops>button{margin:4px 8px 16px 0}
 .naitea-workspace-tabs{display:flex;gap:6px;margin:24px 0;padding:6px;border:1px solid #E9D9CA;border-radius:14px;background:#FEF8ED;overflow-x:auto}
 .naitea-workspace-tab{flex:none;border:0;border-radius:9px;background:transparent;color:#76525C;padding:12px 18px;font:inherit;font-size:15px;font-weight:600;line-height:1.3;cursor:pointer;white-space:nowrap;min-height:44px}
@@ -147,6 +148,7 @@
 .naitea-professional-ui #app .naitea-workshop-more .eventactions{margin:10px 0 0;gap:14px}
 .naitea-professional-ui #app .v8-toolbar{margin-bottom:20px}
 .naitea-professional-ui :is(#app,#modalHost) .modalfooter{gap:16px;flex-wrap:wrap;margin-top:24px}
+@media(max-width:360px){#naiteaPrivateServices .naitea-family-heading{flex-wrap:wrap;gap:12px}#naiteaPrivateServices .naitea-family-heading h1{flex-basis:100%}}
 @media(max-width:700px){
  .naitea-professional-ui #app :is(.naitea-page-actions,.naitea-family-actions,.eventactions,.v8-toolbar,.naitea-workshop-tools,.naitea-agenda-primary,.naitea-cancel-actions){column-gap:14px;row-gap:14px}
  .naitea-professional-ui #app .naitea-page-actions{justify-content:flex-start;width:100%}
