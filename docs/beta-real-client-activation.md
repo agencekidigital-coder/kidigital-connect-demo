@@ -1,0 +1,90 @@
+# Bêta fermée avec de vraies clientes
+
+## Objectif confirmé le 30 novembre 2026
+
+La fondatrice souhaite que les cinq professionnelles utilisent Naïtea pour leur activité et leurs propres familles. Le résultat attendu est un parcours réel : offre publiée, créneau ou place réservé, paiement encaissé par la professionnelle, notification, agenda, fiche familiale, emails et facture. Une répétition avec des familles fictives ne répond pas à cet objectif.
+
+L'aperçu actuel reste un environnement de test jusqu'à validation et activation du parcours réel. Son guide et ses avertissements sont donc conservés. Le changement de cible n'autorise pas à convertir les documents TEST, à débiter une carte, à migrer les données ou à modifier une configuration de production sans une livraison concrète vérifiée.
+
+## Audit effectué
+
+Lecture du code et des métadonnées Supabase du projet existant, sans données de familles ni clés secrètes. Aucun changement de base, de Stripe, d'email, de domaine ou de déploiement dans cette passe.
+
+- Projet Supabase actif, PostgreSQL 17 ; **58 migrations appliquées**. Ne pas rejouer les fondations.
+- **24 tables inspectées avec RLS activée**, dont les tables privées de facturation. Ce constat ne remplace pas les tests des politiques, des fonctions et de la révocation d'accès.
+- Aucun dispositif dédié d'invitation, de membre de cohorte ou d'accès d'assistance trouvé dans les tables inspectées. Les clients utilisent aussi directement Supabase : fermer une page web ne protège donc pas les données.
+- Avis de sécurité signalé : protection contre les mots de passe compromis désactivée. Évaluer une réponse adaptée et son éventuel coût ; ne pas activer un abonnement payant automatiquement.
+- Stripe Connect existe déjà : comptes professionnels avec Dashboard Stripe complet, frais et responsabilité des soldes négatifs gérés par Stripe, paiements directs sur le compte connecté, sans commission applicative. L'audit ne propose pas de changer ce modèle.
+- Les comptes connectés, sessions et événements traités sont **de test**. Le code rejette le mode réel ; les identifiants et secrets de test ne constituent pas une configuration de production.
+- Les réservations et envois sont limités à l'adresse pilote. Cette restriction existe à plusieurs niveaux, pas seulement dans un formulaire.
+- La facturation impose `is_test` et une numérotation `TEST-AAAA-NNNNNN`. Les emails et PDF précisent l'absence de valeur fiscale. Ces documents ne doivent jamais être réétiquetés comme des factures réelles.
+- Le catalogue public et certaines coordonnées/photos sont enregistrés au serveur. Le contenu complet de la fiche de démonstration et le studio local ne forment pas une fiche professionnelle synchronisée.
+
+## Parcours à livrer
+
+| Étape | Comportement attendu en bêta réelle | Point à compléter ou à vérifier |
+| --- | --- | --- |
+| Accès professionnel | Chaque testeuse active son compte autorisé et retrouve ses données sur un autre appareil. | Invitations, révocation, accès aux API et politiques des appels Supabase directs. |
+| Présentation et offres | La famille voit la bonne professionnelle, ses coordonnées, prix, modalités, lieux et conditions. | Projection publique cohérente, aucun prénom, portrait, avis ou contenu de démonstration hérité. |
+| Réservation | Les places/créneaux sont contrôlés, la bonne famille est liée au rendez-vous. | Ouverture aux emails des familles des seules professionnelles autorisées, quotas, adresse d'intervention à domicile distincte de la facturation. |
+| Paiement | La famille paie la professionnelle choisie, intégralement ou avec acompte selon l'offre. | Comptes Stripe réels vérifiés, clés serveur et webhooks réels distincts, contrôle du compte, montant, devise et mode. |
+| Confirmation | Agenda, fiche famille, notification et confirmation concordent. | Envoi transactionnel au destinataire de la réservation, réponse vers la bonne professionnelle et état d'envoi fiable. |
+| Rappels | La famille reçoit les informations utiles avant son atelier ou rendez-vous. | Couvrir les deux types d'événements, fuseau Paris, arrêt après annulation, absence de doublons et quota du fournisseur. SMS maintenu bloqué. |
+| Annulation et report | La professionnelle applique ses conditions sans perte de place, double réservation ou montant trompeur. | Replanification, conséquences sur acompte/solde, remboursement réel et avoir si nécessaire, notifications. Les corrections de test ne remboursent pas un paiement. |
+| Facture | Le bon document est émis au nom de la professionnelle et transmis à la famille. | Identité réelle et TVA, série chronologique tenant compte des factures déjà émises ailleurs, acompte/complément/avoir, PDF figé et archivage. |
+| Assistance | Laureen intervient dans le compte concerné pour résoudre un problème. | Rôle serveur protégé, authentification renforcée, motif, durée, périmètre et journal d'actions. Aucun mot de passe cliente partagé. |
+
+## Ordre de réalisation
+
+### 1. Accès des professionnelles et assistance
+
+Créer le registre serveur des professionnelles autorisées et le parcours d'invitation/activation/révocation. L'autorisation doit être vérifiée par les politiques de données et les opérations privilégiées, y compris les appels directs depuis le navigateur. Les rôles ne viennent ni du stockage local ni de `user_metadata`.
+
+Préparer l'assistance de la fondatrice avec une identité distincte, des droits contrôlés, un motif et une traçabilité. Les tests doivent couvrir compte A contre compte B, compte désactivé avec un ancien jeton, session expirée et tentative d'auto-attribution d'un rôle. Ce lot peut être développé sans connaître les cinq adresses ; leur association sera faite ensuite.
+
+### 2. Séparer l'environnement réel et la démonstration
+
+Choisir et vérifier l'isolation des données de travail réelles sans créer automatiquement une infrastructure payante. Conserver le pilote de test, son historique et ses archives. Ne pas transformer les réservations, règlements ou factures fictifs en données réelles.
+
+Fixer l'origine publique, ses callbacks d'authentification et son HTTPS. Le raccordement du domaine acheté doit préserver les enregistrements email IONOS. Préparer une procédure de sauvegarde/restauration vérifiée et un arrêt contrôlé des nouvelles réservations en cas d'incident, sans supprimer les réservations existantes.
+
+### 3. Fiabiliser le parcours public et les emails
+
+Servir les vraies coordonnées et offres depuis le compte canonique. Remplacer les limites à l'adresse pilote par une autorisation du compte professionnel, tout en conservant protection anti-robot, validation, quotas et idempotence. Vérifier la création/liaison familiale sans rapprochement hasardeux ni accès à une autre professionnelle.
+
+Collecter uniquement les informations nécessaires. Pour une séance à domicile, demander l'adresse d'intervention ; ne pas la déduire d'une adresse de facturation. Préparer les confirmations, annulations, reports et rappels pour les familles concernées. L'échec d'un email ne doit pas annuler une réservation validée ni suggérer de payer à nouveau.
+
+### 4. Encaissements et factures réels
+
+Conserver le modèle Connect existant : l'accompagnante est l'entreprise payée. Chaque compte réel doit être raccordé ou créé par un parcours pris en charge puis vérifié ; examiner aussi le cas des testeuses qui ont déjà un compte Stripe. Ne pas leur demander de transmettre une clé secrète. Les formalités Stripe et coordonnées bancaires se font dans le parcours sécurisé du fournisseur.
+
+Préparer une configuration serveur réelle distincte, des comptes/ressources de paiement séparés du test, et des événements Connect signés. La confirmation repose sur le paiement vérifié, jamais sur la seule page de retour. Réconcilier aussi paiement incertain, expiration, remboursement et doublon. Le statut d'acceptation des cartes ne garantit pas à lui seul un versement bancaire.
+
+Livrer la facturation réelle séparément des documents TEST : série, identité légale, régime de TVA validé par la professionnelle, dates, détail des acomptes/soldes, avoirs et archives. Prévoir la continuité avec sa numérotation existante ; ne pas repartir automatiquement à 1. Aucune conversion des documents historiques, aucun règlement réel déclenché par le développement.
+
+### 5. Données et conditions d'utilisation réelles
+
+Finaliser les notices et responsabilités Naïtea/professionnelle, sous-traitants, conservation, demandes d'accès/effacement et distinction des emails transactionnels et marketing. Les factures ont des obligations de conservation distinctes des données de prospection. Ne pas transformer la case d'information d'une réservation en accord publicitaire.
+
+Limiter ce premier service à l'organisation et à la réservation. Évaluer les informations réellement collectées dans ce contexte périnatal ; éviter diagnostics, dossiers médicaux et récits de santé dans les notes ou les échanges de support. Le bandeau cookies et l'activation de RLS ne constituent pas seuls une validation RGPD.
+
+### 6. Recette avant ouverture aux familles
+
+Faire le parcours complet sur un compte professionnel neuf autorisé : compte, autre appareil, offre, disponibilités, fiche publique, atelier et rendez-vous, coordonnées familiales, paiement intégral/acompte/sur place, notification, agenda, facture et réception email. Tester aussi simultanéité, place complète, abandon, annulation/report, remboursement/avoir, session expirée et isolation entre deux professionnelles.
+
+Les scénarios de développement restent dans un environnement isolé avec données de test. L'activation réelle et tout paiement réel de contrôle constituent une étape finale distincte avec la fondatrice ; pas de débit de développement ni de coordonnées familiales réelles introduites dans le pilote actuel.
+
+Après validation du lot réel, adapter le guide d'accueil : les instructions « familles fictives » et « paiement de test » ne disparaissent que dans l'environnement effectivement autorisé. Inviter les cinq professionnelles puis ouvrir leurs liens aux familles.
+
+## Fonctions qui peuvent conserver le cadenas
+
+Google, Meta, publication sociale automatique, SMS et communauté peuvent rester bloqués pendant cette bêta. Les bons cadeaux nécessitent leur propre parcours serveur d'achat, utilisation, solde, remboursement et facturation avant une ouverture réelle ; la démonstration actuelle ne suffit pas. Le studio peut conserver son export local si cette limite est clairement indiquée.
+
+## Sources et preuves
+
+- Métadonnées Supabase et migrations consultées le 30 novembre 2026 ; `docs/stripe-connect-beta.md` décrit la configuration existante.
+- Réservations : `server/bookings.mjs`, `server/public-appointments.mjs`, `server/booking-config.mjs`.
+- Paiements : `server/stripe-test-connect.mjs`, `server/workshop-checkout.mjs`, `server/appointment-checkout.mjs` et contraintes de périmètre pilote de la base.
+- Factures : `docs/sql/test_invoices.sql`, `server/test-invoice-model.mjs`, `server/invoice-delivery.mjs` et fonctions de `docs/sql/invoice_automation.sql`.
+- [Tests Connect Accounts v2](https://docs.stripe.com/connect/testing?accounts-namespace=v2), [préparation de la mise en service Stripe](https://docs.stripe.com/get-started/checklist/go-live), [webhooks Connect](https://docs.stripe.com/connect/webhooks).
+- [Protection des mots de passe Supabase](https://supabase.com/docs/guides/auth/password-security#password-strength-and-leaked-password-protection).

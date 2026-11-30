@@ -2,6 +2,8 @@
 
 État au 30 novembre 2026. La fondatrice recueille encore leurs adresses email. Aucun accès ni invitation n'a été envoyé par cette passe.
 
+**Objectif corrigé après clarification de la fondatrice : bêta en conditions réelles avec les propres clientes des professionnelles.** La liste ci-dessous décrit la préparation du pilote existant ; elle n'autorise pas encore ce parcours réel. Le plan prioritaire est désormais `docs/beta-real-client-activation.md`, notamment pour les encaissements, factures et données de vraies familles. Les avertissements de test restent applicables à l'aperçu tant que ce passage n'est pas livré et validé.
+
 ## Validé avec la fondatrice
 
 - Connexion et sauvegarde ; deux profils restent distincts.
@@ -28,6 +30,6 @@ Ces validations portent sur le pilote existant, pas encore sur cinq nouveaux com
 3. **Support de la fondatrice.** Préparer l'accès d'assistance authentifié, limité et journalisé demandé pour intervenir sur un compte. Aucun back-office d'accès global aux comptes n'est livré dans cette passe ; aucun partage de mot de passe cliente n'est prévu.
 4. **Données et exploitation.** Finaliser l'information de confidentialité de la bêta, conservation/suppression, procédure de sauvegarde et restauration, suivi des incidents et contact de support. Confirmer les dispositifs effectivement disponibles avant de les annoncer.
 5. **Recette d'un compte neuf autorisé.** Tester invitation/confirmation, récupération de mot de passe, rechargement, autre appareil, séparation entre deux professionnelles et impossibilité d'obtenir les données d'une autre. Refaire le parcours parent de test, facture et notification avec les destinataires autorisés ; vérifier la réception réelle. Les tests à fournisseurs simulés ne remplacent pas cette recette.
-6. **Envoi.** Après réception des cinq emails et validations précédentes, associer chaque adresse au bon compte, puis envoyer le lien stable et le parcours de démarrage. Aucun paiement réel ni donnée réelle de famille pendant cette première bêta.
+6. **Passage en conditions réelles puis envoi.** Appliquer la recette et les étapes de `docs/beta-real-client-activation.md`, puis associer les cinq emails aux bons comptes et envoyer le parcours de démarrage correspondant au service effectivement activé. Le pilote actuel conserve ses paiements/documents de test et ses familles fictives jusqu'à ce basculement.
 
 Les fonctionnalités Google, Meta, SMS, communauté et bons cadeaux serveur n'ont pas besoin d'être activées pour cette campagne. Le raccordement du domaine et la production restent des interventions distinctes.
