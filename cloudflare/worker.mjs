@@ -18,6 +18,7 @@ import {createCancellationHandler} from '../server/cancellations.mjs';
 import {bookingConfig} from '../server/booking-config.mjs';
 import {createStripeTestHandler} from '../server/stripe-test-connect.mjs';
 import { createAccountHandler } from '../server/account-profile.mjs';
+import { createAccessHandler, accessEnabled } from '../server/cohort-access.mjs';
 import fontHandler from '../api/font.js';
 import draftHandler from '../api/review-reply.js';
 import videoSizes from '../dist/video-sizes.json' with { type: 'json' };
@@ -33,6 +34,7 @@ const json = (body, status = 200, headers = {}) => new Response(JSON.stringify(b
 const unavailable = () => json({ error: 'Bientôt disponible. Cette fonction est désactivée dans cet aperçu.', code: 'FEATURE_UNAVAILABLE' }, 423);
 const invoiceAutomationHandler=createInvoiceAutomationHandler();
 const accountHandler = createAccountHandler();
+const accessHandler = createAccessHandler();
 const workshopsHandler = createWorkshopsHandler();
 const publicWorkshopHandler = createPublicWorkshopHandler();
 const publicCatalogHandler = createPublicCatalogHandler();
@@ -78,6 +80,7 @@ function guard(response, request, { embed = false, auth = false, account = false
     headers.set('X-Frame-Options','DENY');headers.set('Referrer-Policy','strict-origin');
   }
   if(['/reservation/paiement','/reservation/rendez-vous-paiement'].includes(new URL(request.url).pathname)){headers.set('Referrer-Policy','strict-origin');headers.set('X-Frame-Options','DENY');headers.set('Content-Security-Policy',"default-src 'none'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; style-src 'self'; font-src 'self'; img-src 'self'");}
+  if (['/administration','/administration.html','/invitation','/invitation.html'].includes(new URL(request.url).pathname)) {headers.set('Referrer-Policy','no-referrer');headers.set('Content-Security-Policy',"default-src 'none'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://*.supabase.co");}
   if (auth) headers.set('X-Frame-Options', 'DENY');
   if (headers.get('Content-Type')?.includes('text/html')) headers.set('Cache-Control', 'no-store');
   return new Response(request.method === 'HEAD' ? null : response.body, { status: response.status, statusText: response.statusText, headers });
@@ -187,6 +190,7 @@ async function route(request, env, ctx, pathname) {
   const url = new URL(request.url);
   if (!pathname) return json({ error: 'Adresse invalide.' }, 400);
   if (pathname === '/api/account') return accountHandler(request, env);
+  if (['/api/access','/api/admin','/api/admin/support'].includes(pathname)) return accessHandler(request,env);
   if (pathname === '/api/stripe-test-connect') return stripeTestHandler(request,env);
   if (pathname === '/api/workshops') return workshopsHandler(request, env);
   if (pathname === '/api/service-description') {
@@ -225,7 +229,7 @@ async function route(request, env, ctx, pathname) {
   const catalogMatch=/^\/ateliers\/([a-z0-9-]{1,180})$/.exec(pathname);
   if(catalogMatch)return publicCatalogHandler(request,env,catalogMatch[1]);
   if (!['GET', 'HEAD'].includes(request.method)) return json({ error: 'Méthode non autorisée.' }, 405, { Allow: 'GET, HEAD' });
-  if (pathname === '/api/deployment') return json({ ...capabilities, testInvoicesAvailable:checkoutEnabled(env)&&url.origin===bookingConfig(env)?.origin, testInvoicesConfigured:testInvoicesEnabled(env)&&url.origin===bookingConfig(env)?.origin, manualReceiptsConfigured:manualReceiptsEnabled(env)&&url.origin===bookingConfig(env)?.origin, workshopCheckoutConfigured:checkoutEnabled(env)&&new URL(request.url).origin===bookingConfig(env)?.origin, realBookings: !!bookingConfig(env) && new URL(request.url).origin===bookingConfig(env).origin, workshopPublication: env.NAITEA_PUBLICATION_ENABLED === 'true' && env.NAITEA_WORKSHOPS_ENABLED === 'true' && env.NAITEA_AUTH_ENABLED === 'true' && !!publicConfig.readPublicConfig(env), workshopPersistence: env.NAITEA_AUTH_ENABLED === 'true' && env.NAITEA_WORKSHOPS_ENABLED === 'true' && !!publicConfig.readPublicConfig(env), accountProfile: env.NAITEA_AUTH_ENABLED === 'true' && env.NAITEA_PROFILE_ENABLED === 'true' && !!publicConfig.readPublicConfig(env) });
+  if (pathname === '/api/deployment') return json({ ...capabilities, cohortAccess:accessEnabled(env), testInvoicesAvailable:checkoutEnabled(env)&&url.origin===bookingConfig(env)?.origin, testInvoicesConfigured:testInvoicesEnabled(env)&&url.origin===bookingConfig(env)?.origin, manualReceiptsConfigured:manualReceiptsEnabled(env)&&url.origin===bookingConfig(env)?.origin, workshopCheckoutConfigured:checkoutEnabled(env)&&new URL(request.url).origin===bookingConfig(env)?.origin, realBookings: !!bookingConfig(env) && new URL(request.url).origin===bookingConfig(env).origin, workshopPublication: env.NAITEA_PUBLICATION_ENABLED === 'true' && env.NAITEA_WORKSHOPS_ENABLED === 'true' && env.NAITEA_AUTH_ENABLED === 'true' && !!publicConfig.readPublicConfig(env), workshopPersistence: env.NAITEA_AUTH_ENABLED === 'true' && env.NAITEA_WORKSHOPS_ENABLED === 'true' && !!publicConfig.readPublicConfig(env), accountProfile: env.NAITEA_AUTH_ENABLED === 'true' && env.NAITEA_PROFILE_ENABLED === 'true' && !!publicConfig.readPublicConfig(env) });
   if (pathname === '/api/public-config') {
     const config = env.NAITEA_AUTH_ENABLED === 'true' ? publicConfig.readPublicConfig(env) : null;
     return config ? json(config) : json({ error: 'La connexion sera ouverte après validation de sa configuration.' }, 503);
@@ -248,6 +252,8 @@ async function route(request, env, ctx, pathname) {
   if (['/pro', '/pro/', '/index.html', '/familles', '/familles/', '/pro.html'].includes(pathname) || pathname === '/' && shared) return asset(env, request, '/pro.html');
   if (pathname === '/connexion.html') return asset(env, request, '/connexion.html');
   if (['/bienvenue', '/bienvenue.html'].includes(pathname)) return asset(env, request, '/bienvenue.html');
+  if (['/invitation', '/invitation.html'].includes(pathname)) return asset(env,request,'/invitation.html');
+  if (['/administration', '/administration.html'].includes(pathname)) return asset(env,request,'/administration.html');
   if (['/mes-ateliers', '/mes-ateliers.html'].includes(pathname)) return asset(env, request, '/mes-ateliers.html');
   if (['/compte', '/compte.html'].includes(pathname)) return asset(env, request, '/compte.html');
   if (pathname.startsWith('/assets/')) return asset(env, request, pathname);
@@ -262,8 +268,8 @@ export default {
     try { response = await route(request, env, ctx, pathname); }
     catch { response = json({ error: 'Le service est temporairement indisponible.' }, 503); }
     return guard(response, request, {
-      auth: ['/connexion.html', '/bienvenue', '/bienvenue.html', '/compte', '/compte.html', '/mes-ateliers', '/mes-ateliers.html'].includes(pathname),
-      account: ['/compte', '/compte.html', '/mes-ateliers', '/mes-ateliers.html'].includes(pathname),
+      auth: ['/connexion.html', '/bienvenue', '/bienvenue.html', '/compte', '/compte.html', '/mes-ateliers', '/mes-ateliers.html', '/administration', '/administration.html', '/invitation', '/invitation.html'].includes(pathname),
+      account: ['/compte', '/compte.html', '/mes-ateliers', '/mes-ateliers.html', '/administration', '/administration.html', '/invitation', '/invitation.html'].includes(pathname),
       embed: ['/', '/pro', '/pro/', '/familles', '/familles/', '/index.html', '/pro.html'].includes(pathname) && (url.searchParams.has('embed') || url.searchParams.get('boutique-cadeaux') === '1'),
     });
   },

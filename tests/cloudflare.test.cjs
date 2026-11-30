@@ -26,7 +26,7 @@ test('legacy fragment links retain their workshop without creating an open redir
 
 test('the Cloudflare build publishes only selected pages and resources, never repository internals', () => {
   for (const file of ['index.html', 'pro.html', 'connexion.html', 'bienvenue.html', 'compte.html', 'mes-ateliers.html', 'assets/pro-workspace.css', 'assets/landing/favicon-transparent.png', 'assets/landing/demo-pro.mp4', 'assets/berceau/transparent/naitea-logo.png']) assert(manifest.files.includes(file));
-  assert(manifest.files.every(f => f.startsWith('assets/') || ['index.html', 'pro.html', 'connexion.html', 'bienvenue.html', 'compte.html', 'mes-ateliers.html'].includes(f)));
+  assert(manifest.files.every(f => f.startsWith('assets/') || ['index.html', 'pro.html', 'connexion.html', 'bienvenue.html', 'compte.html', 'mes-ateliers.html', 'invitation.html', 'administration.html'].includes(f)));
   assert(!manifest.files.some(f => /(^|\/)(\.git|server|supabase|api|tests|docs|node_modules|\.env|\.dev.vars)(\/|$)/.test(f) || f.endsWith('.zip')));
   assert(!manifest.files.some(f => f.endsWith('.md') || f.startsWith('assets/landing/narration/')));
   const html = fs.readFileSync(path.join(OUTPUT, 'index.html'), 'utf8');
@@ -132,8 +132,8 @@ test('account routes remain inactive until both flags and public credentials are
   assert.equal((await (await request('/api/deployment', { ...enabled, SUPABASE_PUBLISHABLE_KEY: 'sb_secret_private' })).json()).accountProfile, false);
 });
 
-test('Google, AI, payment and admin routes stay blocked independently of their environment values', async () => {
-  for (const route of ['/api/google?action=connect', '/api/google-reviews', '/api/workshop-description', '/api/review-reply', '/api/admin', '/api/stripe', '/api/bookings']) {
+test('unconnected Google, AI and legacy payment routes stay blocked independently of environment values', async () => {
+  for (const route of ['/api/google?action=connect', '/api/google-reviews', '/api/workshop-description', '/api/review-reply', '/api/stripe', '/api/bookings']) {
     const response = await request(route, { GOOGLE_PLACES_API_KEY: 'fixture-only', AI_GATEWAY_API_KEY: 'fixture-only' });
     assert.equal(response.status, 423);
     assert.equal((await response.json()).code, 'FEATURE_UNAVAILABLE');
@@ -205,3 +205,6 @@ test('real workshop links are closed by default, distinct from fictional packed 
 test('invoice automation GET and POST reach the private gate before static method filtering',async()=>{for(const method of ['GET','POST'])assert.equal((await request('/api/invoice-automation',{},method)).status,423);assert(!manifest.files.includes('server/invoice-delivery.mjs'));assert(!manifest.files.includes('docs/sql/invoice_automation.sql'));const html=fs.readFileSync(path.join(OUTPUT,'pro.html'),'utf8');assert(html.includes('/assets/invoice-automation.js'));assert(html.indexOf('/assets/invoice-automation.js')<html.indexOf('/assets/pro-invoices.js'));});
 
 test('beta welcome reflects connected storage and guide sections are actual local pro links',async()=>{const welcome=await request('/bienvenue.html');const html=await welcome.text();assert(html.includes('/pro?section=disponibilites'));assert(html.includes('Les emails sont réellement envoyés'));assert(!html.includes('les paiements et emails de réservation sont simulés'));for(const name of ['assets/beta-guide.js','assets/beta-guide.css'])assert(manifest.files.includes(name));const pro=fs.readFileSync(path.join(OUTPUT,'pro.html'),'utf8');assert(pro.indexOf('/assets/beta-guide.js')<pro.indexOf('/assets/pro-workshops.js'));assert(pro.includes("guideSection==='disponibilites'"));assert.equal((await request('/pro?section=offers')).status,200);});
+
+
+test('cohort and founder routes have independent gates and frame-protected pages',async()=>{for(const route of ['/api/access','/api/admin','/api/admin/support']){const r=await request(route);assert.equal(r.status,423);assert.equal((await r.json()).code,'ACCESS_DISABLED');}for(const route of ['/invitation','/administration']){const r=await request(route);assert.equal(r.status,200);assert.equal(r.headers.get('X-Frame-Options'),'DENY');assert.equal(r.headers.get('Referrer-Policy'),'no-referrer');assert(r.headers.get('Content-Security-Policy').includes("default-src 'none'"));}for(const f of ['administration.html','invitation.html','assets/cohort-access.js','assets/cohort-access.css'])assert(manifest.files.includes(f));const flags=await(await request('/api/deployment')).json();assert.equal(flags.cohortAccess,false);});

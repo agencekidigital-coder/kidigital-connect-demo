@@ -1,0 +1,15 @@
+const {setup}=require('./access-database.cjs');
+const F='ffffffff-ffff-4fff-8fff-ffffffffffff',A='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',B='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+const session=id=>id.slice(0,8)+'-2222-4222-8222-'+id.slice(-12),factor='eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
+async function createFixture(){const db=await setup();let queue=Promise.resolve();const locked=fn=>{const task=queue.then(fn);queue=task.catch(()=>{});return task;};
+ const q=async(sql,args=[])=>(await db.query(sql,args)).rows;
+ for(const [id,email,name]of [[F,'founder@example.test','Laureen Exemple'],[A,'pro-a@example.test','Camille Exemple'],[B,'pro-b@example.test','Alex Exemple']]){await q('insert into auth.users(id,email,email_confirmed_at) values($1,$2,now())',[id,email]);await q('insert into auth.sessions(id,user_id) values($1,$2)',[session(id),id]);await q('insert into public.naitea_profiles(id,full_name,business_name) values($1,$2,$3)',[id,name,'Activité '+name]);}
+ await q("insert into naitea_access_private.founder_reservation(email,expires_at) values('founder@example.test',now()+interval '7 days')");
+ await q("insert into public.naitea_families(professional_id,first_name,last_name,email,phone) values($1,'Parent','Exemple','family@example.test','+33600000001')",[A]);
+ const identity=token=>token==='f2.f2.f2'?{id:F,aal:'aal2'}:token==='f1.f1.f1'?{id:F,aal:'aal1'}:token==='a1.a1.a1'?{id:A,aal:'aal1'}:token==='b1.b1.b1'?{id:B,aal:'aal1'}:null;
+ const fetchImpl=async(input,options)=>{const u=new URL(input),header=options.headers.Authorization||options.headers.authorization||'',who=identity(header.replace(/^Bearer /,''));if(u.pathname==='/auth/v1/user')return who?Response.json({id:who.id,email:who.id===F?'founder@example.test':who.id===A?'pro-a@example.test':'pro-b@example.test'}):Response.json({error:'Invalid'}, {status:401});
+ return locked(async()=>{try{if(!who)throw Error('AUTH_REQUIRED');await db.exec('reset role');await q("select set_config('request.jwt.claims',$1,false)",[JSON.stringify({sub:who.id,session_id:session(who.id),role:'authenticated',aal:who.aal,is_anonymous:false})]);await db.exec('set role authenticated');const args=JSON.parse(options.body),name=u.pathname.split('/').at(-1);if(!/^naitea_(?:access_|admin_)[a-z_]+$/.test(name))throw Error('Unexpected RPC');const keys=Object.keys(args);if(keys.some(x=>!/^p_[a-z_]+$/.test(x)))throw Error('Unexpected argument');const sql='select public.'+name+'('+keys.map((k,i)=>k+'=>$'+(i+1)).join(',')+') r';return Response.json((await q(sql,Object.values(args)))[0].r);}catch(e){return Response.json({message:e.message},{status:e.code==='42501'?403:400});}finally{await db.exec('reset role');}});
+ };
+ return{db,q,locked,fetchImpl,identity,F,A,B,factor,mfa:()=>locked(async()=>{await db.exec('reset role');await q("insert into auth.mfa_factors values($1,$2,'verified','totp') on conflict(id) do update set status='verified'",[factor,F]);await q("update auth.sessions set aal='aal2' where user_id=$1",[F]);}),close:()=>locked(()=>db.close())};
+}
+module.exports={createFixture,F,A,B,factor,session};

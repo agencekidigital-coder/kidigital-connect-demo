@@ -34,6 +34,10 @@ Lecture du code et des métadonnées Supabase du projet existant, sans données 
 | Facture | Le bon document est émis au nom de la professionnelle et transmis à la famille. | Identité réelle et TVA, série chronologique tenant compte des factures déjà émises ailleurs, acompte/complément/avoir, PDF figé et archivage. |
 | Assistance | Laureen intervient dans le compte concerné pour résoudre un problème. | Rôle serveur protégé, authentification renforcée, motif, durée, périmètre et journal d'actions. Aucun mot de passe cliente partagé. |
 
+## Premier lot préparé
+
+Les invitations et le back-office d’assistance sont développés et testés localement. Leur migration Supabase a été refusée par le contrôle automatique en attente d’une validation ciblée ; elle n’est pas appliquée. Les nouvelles fonctions restent désactivées sur l’aperçu. Voir `docs/cohort-access-beta.md` avant toute reprise.
+
 ## Ordre de réalisation
 
 ### 1. Accès des professionnelles et assistance
