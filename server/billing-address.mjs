@@ -35,7 +35,7 @@ export function createBillingAddressHandler({fetchImpl=globalThis.fetch}={}){
    if(!response.ok){const known={BILLING_ADDRESS_INVALID:400,BILLING_ADDRESS_UNAVAILABLE:404,BILLING_ADDRESS_CHANGED:409,AUTH_REQUIRED:401};return Object.hasOwn(known,data?.message||'')?reply(known[data.message],{error:data.message}):reply(503,{error:'BILLING_ADDRESS_UNAVAILABLE'});}
    if(!/^[a-f0-9]{32}$/.test(data?.revision||''))throw Error('Invalid revision');
    if(write){if(!['SAVED','ALREADY_SAVED'].includes(data.code))throw Error('Invalid result');return reply(200,{code:data.code,revision:data.revision,mode:'test'});}
-   if(data.familyId!==null&&!UUID.test(data.familyId||'')||args.p_kind==='family'&&data.familyId!==args.p_source||!['empty','family','invoice'].includes(data.source)||data.details!==null&&!validBuyerAddress(data.details)||data.updatedAt!==null&&!Number.isFinite(Date.parse(data.updatedAt)))throw Error('Invalid address');
+   if(data.familyId!==null&&!UUID.test(data.familyId||'')||args.p_kind==='family'&&data.familyId!==args.p_source||!['empty','family','invoice','reservation'].includes(data.source)||data.details!==null&&!validBuyerAddress(data.details)||data.updatedAt!==null&&!Number.isFinite(Date.parse(data.updatedAt)))throw Error('Invalid address');
    return reply(200,{ownerId:user.id,familyId:data.familyId,details:data.details,source:data.source,updatedAt:data.updatedAt,revision:data.revision,mode:'test'});
   }catch{return reply(503,{error:'BILLING_ADDRESS_UNAVAILABLE'});}
  };

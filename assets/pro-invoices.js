@@ -97,7 +97,7 @@ function create(deps){
   try{remembered=await request('/api/billing-address?'+new URLSearchParams({source_kind:kind,source_id:id}));if(!current(v)||dialog!==box)return;if(remembered.ownerId!==owner||remembered.details!==null&&typeof remembered.details!=='object')throw Error('Invalid');}
   catch{if(current(v)&&dialog===box)addressStatus.textContent='Les coordonnées de facturation n’ont pas pu être vérifiées. Réessaie avant de préparer la facture.';return;}
   lookupClose.remove();
-  addressStatus.textContent=remembered.source==='invoice'?'Adresse reprise de la dernière facture.':remembered.source==='family'?'Adresse reprise de la fiche famille.':'Cette adresse sera réutilisée pour les prochains documents de la famille.';
+  addressStatus.textContent=remembered.source==='reservation'?'Adresse renseignée lors de la réservation.':remembered.source==='invoice'?'Adresse reprise de la dernière facture.':remembered.source==='family'?'Adresse reprise de la fiche famille.':'Cette adresse sera réutilisée pour les prochains documents de la famille.';
   box.append(node('p',row.title),node('p',(row.familyName||'Famille')+' · '+money(row.amountCents)),node('p','Le montant et le destinataire proviennent du règlement enregistré. Le document sera conservé avec les coordonnées légales actuelles.','fine'));
   const saved=remembered.details||{street:'',postalCode:'',city:'',addressOpposed:false};
   const grid=node('div',undefined,'naitea-invoice-fields');form.append(grid);const street=field(grid,'Adresse de facturation de l’acheteur','street',saved.street),postal=field(grid,'Code postal','postalCode',saved.postalCode,{max:5}),city=field(grid,'Ville','city',saved.city);

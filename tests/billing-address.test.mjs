@@ -26,3 +26,5 @@ test('invalid or unrelated address responses and provider details do not leak',a
  for(const data of [{familyId:owner,details:address,revision,source:'family',updatedAt:null},{familyId:id,details:{...address,child:'private'},revision,source:'family',updatedAt:null}])assert.equal((await fixture({data}).run()).status,503);
  const e=await fixture({status:400,data:{message:'BILLING_ADDRESS_CHANGED',details:'must-not-leak'}}).run(request('',payload));assert.equal(e.status,409);assert.deepEqual(await e.json(),{error:'BILLING_ADDRESS_CHANGED'});const x=await fixture({status:500,data:{message:'secret',details:'private'}}).run();assert.equal(x.status,503);assert.deepEqual(await x.json(),{error:'BILLING_ADDRESS_UNAVAILABLE'});
 });
+
+test('Owned reservation address is returned privately with its source',async()=>{const r=await fixture({data:{familyId:id,details:address,revision,source:'reservation',updatedAt:'2026-11-30T10:00:00Z'}}).run(request('?source_kind=appointment&source_id='+id));assert.equal(r.status,200);assert.equal((await r.json()).source,'reservation');assert.match(r.headers.get('cache-control'),/private, no-store/);});

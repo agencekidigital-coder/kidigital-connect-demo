@@ -35,6 +35,12 @@ body.naitea-public-workshop{margin:0;background:#FEF8ED;color:#590425;min-height
 
 .naitea-public-appointment .naitea-public-cover{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:14px}.naitea-public-appointment .naitea-public-description{white-space:pre-wrap}.naitea-appointment-date{display:flex;gap:12px;align-items:end;flex-wrap:wrap;margin:16px 0}.naitea-appointment-date .field{flex:1;min-width:160px}.naitea-public-appointment-option{padding:16px;border:1px solid #E9D9CA;border-radius:14px;background:#FFFDF8;margin:0 0 12px;min-width:0}.naitea-public-appointment-option legend{font-weight:700;color:#590425;padding:0 6px}.naitea-public-appointment-times{display:flex;gap:8px;flex-wrap:wrap}.naitea-public-appointment-time{display:flex;align-items:center;gap:6px;border:1px solid #CAB1B8;border-radius:9px;padding:8px 12px;cursor:pointer;background:#FFFDF8;color:#590425}.naitea-public-appointment-time input{accent-color:#590425;width:16px;height:16px}.naitea-public-appointment-time:has(input:checked){background:#590425;color:#FFFDF8;border-color:#590425}.naitea-public-appointment-time:focus-within{outline:2px solid #BF5B45;outline-offset:2px}
 
+.naitea-reservation-billing{display:grid;gap:16px;margin-block:12px}
+.naitea-reservation-billing legend{font-size:18px;font-weight:700}
+.naitea-reservation-billing p{margin:0;line-height:1.5}
+.naitea-reservation-billing [data-billing-fields][hidden]{display:none}
+.naitea-reservation-billing .naitea-billing-street,.naitea-reservation-billing .fine{grid-column:1/-1}
+.naitea-reservation-billing .naitea-booking-consent{font-size:14px;line-height:1.5}
 .naitea-public-appointment.naitea-booking-panel{max-width:1100px;width:100%;margin-inline:auto}
 .naitea-service-price-banner{display:flex;gap:28px;align-items:center;flex-wrap:wrap;background:#FEF8ED;border:1px solid #E9D9CA;border-radius:14px;padding:20px 24px;margin:20px 0}
 .naitea-service-price-banner>div{display:grid;gap:4px}.naitea-service-price-banner>div+div{border-left:1px solid #E9D9CA;padding-left:28px}.naitea-service-price-banner span{color:#76525C;font-size:14px;font-weight:600}.naitea-service-price-banner strong{font-size:clamp(25px,4vw,36px);line-height:1.2;color:#590425}

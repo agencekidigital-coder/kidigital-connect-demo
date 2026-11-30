@@ -1,3 +1,4 @@
+import {reserveWithBilling} from './reservation-billing.mjs';
 import {checkoutEnabled,checkoutParams,paymentOutcome,stripe,rpc,readJSON} from './workshop-checkout.mjs';
 import {bookingConfig} from './booking-config.mjs';
 import {bytes,html,esc} from './public-workshop.mjs';
@@ -15,10 +16,11 @@ export function appointmentCheckoutParams(held,origin,t,email){
  p.set('success_url',back);p.set('cancel_url',back+'&cancel=1');p.delete('metadata[naitea_booking_id]');p.set('metadata[naitea_appointment_id]',held.booking_id);p.set('metadata[naitea_kind]',KIND);p.set('integration_identifier','naitea-appointment-vmptksrz');return p;
 }
 export function validAppointmentSession(s,h){return s?.livemode===false&&SESSION.test(s.id||'')&&s.mode==='payment'&&s.currency==='eur'&&s.amount_total===h.amount_cents&&s.client_reference_id===h.appointment_id&&s.metadata?.naitea_kind===KIND&&s.metadata?.naitea_appointment_id===h.appointment_id;}
-export async function startAppointmentCheckout({c,env,fetchImpl,args,mode,deposit}){
+export async function startAppointmentCheckout({c,env,fetchImpl,args,mode,deposit,billing=null}){
  if(!checkoutEnabled(env))return page(423,'Paiement indisponible','Le paiement en ligne de test n’est pas encore disponible.');
  const db=rpc(c,fetchImpl),t=hex(crypto.getRandomValues(new Uint8Array(32)));
- const h=await db('naitea_prepare_appointment_checkout',{...args,p_hash:await hash(t),p_expected_mode:mode,p_expected_deposit:deposit});
+ const prepare={...args,p_hash:await hash(t),p_expected_mode:mode,p_expected_deposit:deposit};
+ const h=billing?await reserveWithBilling(db,'appointment_checkout',prepare,billing):await db('naitea_prepare_appointment_checkout',prepare);
  if(h?.code!=='HELD'){const messages={FULL:'Ce créneau vient d’être occupé.',CHANGED:'Le tarif ou le mode de paiement a changé. Rouvrez la fiche.',RATE_LIMIT:'Limite de réservations de test atteinte.',STRIPE_NOT_CONNECTED:'La professionnelle doit configurer Stripe.',ALREADY_REQUESTED:'Une demande existe déjà.'};return page(409,'Rendez-vous non confirmé',messages[h?.code]||'Ce créneau ne peut plus être réservé en ligne.');}
  const abort=()=>db('naitea_abort_unstarted_appointment_checkout',{p_appointment_id:h.booking_id,p_account:h.account});
  let params;try{

@@ -1,3 +1,4 @@
+import {reserveWithBilling} from './reservation-billing.mjs';
 import {bookingConfig} from './booking-config.mjs';
 import {bytes,html,esc} from './public-workshop.mjs';
 import {workshopEmail} from './workshop-email.mjs';
@@ -37,10 +38,11 @@ export function checkoutParams(held,origin,returnToken,email){
  });
 }
 const validSession=(s,held)=>s?.livemode===false&&SESSION.test(s.id||'')&&s.mode==='payment'&&s.currency==='eur'&&s.amount_total===held.amount_cents&&s.client_reference_id===held.booking_id&&s.metadata?.naitea_kind==='workshop_test'&&s.metadata?.naitea_booking_id===held.booking_id;
-export async function startWorkshopCheckout({c,env,fetchImpl,w,email,seats,key,details}){
+export async function startWorkshopCheckout({c,env,fetchImpl,w,email,seats,key,details,billing=null}){
  if(!checkoutEnabled(env))return page(423,'Paiement indisponible','Le paiement de test n’est pas activé. Aucune inscription n’est confirmée.');
  const db=rpc(c,fetchImpl),token=hex(crypto.getRandomValues(new Uint8Array(32)));
- const held=await db('naitea_prepare_workshop_checkout',{p_workshop_id:w.id,p_parent_email:email,p_seats:seats,p_request_key:key,p_hash:await digest(token),p_details:details});
+ const args={p_workshop_id:w.id,p_parent_email:email,p_seats:seats,p_request_key:key,p_hash:await digest(token),p_details:details};
+ const held=billing?await reserveWithBilling(db,'workshop_checkout',args,billing):await db('naitea_prepare_workshop_checkout',args);
  if(held?.code!=='HELD'){
   const messages={FULL:'Il ne reste pas suffisamment de places.',ALREADY_REQUESTED:'Une demande existe déjà. Vérifiez votre email ou contactez la professionnelle.',RATE_LIMIT:'Limite de test atteinte.',STRIPE_NOT_CONNECTED:'La professionnelle doit configurer Stripe.',WORKSHOP_UNAVAILABLE:'Le paiement en ligne est indisponible pour cet atelier, notamment dans les 40 minutes précédant son début.'};
   return page(409,'Réservation non confirmée',messages[held?.code]||'La réservation n’a pas pu être préparée.');

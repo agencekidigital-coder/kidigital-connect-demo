@@ -65,3 +65,5 @@ Renseigner les informations légales privées, puis préparer le document d'un p
 ## Évolutions validées du 30 novembre
 
 La fondatrice confirme que le parcours fonctionne. Les [évolutions suivantes](billing-periods-addresses-beta.md) ajoutent les périodes de suivi, les références de TVA commentées, « facture de test » dans l'email, la date de paiement sous la date d'émission et une adresse familiale réutilisable depuis la fiche ou la dernière facture. Les documents existants conservent leurs coordonnées et montants enregistrés ; le rendu demandé évolue. La migration de coordonnées porte le registre à 56 migrations, sans nouvel email, paiement ou abonnement activé.
+
+Étape suivante : l'[adresse est aussi recueillie lors des nouvelles réservations payantes](reservation-billing-beta.md), sans copie de l'adresse de visite ni écrasement de la fiche familiale. La migration additive porte le registre à 57 migrations. Sa reprise dans la préparation du document est automatique ; la génération et l'envoi de la facture restent manuels/non envoyés.
