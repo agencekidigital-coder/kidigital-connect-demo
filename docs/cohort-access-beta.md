@@ -45,7 +45,7 @@ Les réglages publics du fournisseur ont été vérifiés : email activé, confi
 2. **Fait** : contrôles des règles, droits et avis par métadonnées ; réservation fondatrice privée pour l'adresse confirmée, sans création d'utilisateur ni attribution anticipée de rôle.
 3. **Fait** : `NAITEA_COHORT_ACCESS_ENABLED` activé sur le seul aperçu autorisé, pages/API contrôlées sans compte sur ordinateur/mobile ; les API privées renvoient 401 sans identité. Aucune fusion principale ou activation de production.
 4. **Fait** : Laureen a créé son compte `contact@naitea.fr`, confirmé l'email et activé son accès. La présence du rôle fondatrice et du membre actif a été vérifiée. Le rôle est lié à l'identifiant canonique du compte vérifié, jamais à `user_metadata` ou à un champ navigateur.
-5. Dans `/administration`, elle se reconnecte, configure son application TOTP puis vérifie son code. Les comptes existants peuvent être consultés en assistance ; autoriser les comptes à conserver avant de fermer les autres accès.
+5. **Fait** : application TOTP vérifiée, session AAL2 et ouverture effective de l'administration confirmées. Laureen valide ensuite le parcours d'assistance ; le journal confirme les consultations puis `support_ended`. Autoriser les comptes à conserver avant de fermer les autres accès.
 6. Préparer les cinq invitations quand leurs emails sont disponibles ; les professionnelles créent ou utilisent leur compte correspondant, confirment l'email et activent l'accès. Le partage du lien reste manuel et volontaire.
 7. Activer explicitement les restrictions de cohorte après revue des comptes. Cette action ne remplace pas les lots restant pour les familles, encaissements et factures réels.
 
@@ -68,6 +68,16 @@ Laureen signale ensuite `MFA_QR_INVALID`. La version de son service Auth, lue su
 Le contrôle accepte maintenant les déclarations XML et commentaires valides avant la racine SVG. Une image indisponible ne bloque plus une configuration valide : la clé est accessible dans la page pour une saisie manuelle dans l'application d'authentification. Un échec de décodage de l'image dans le navigateur ouvre aussi cette solution. Le même facteur et le même code TOTP restent obligatoires ; aucune autorisation serveur n'est abaissée. La clé reste en mémoire de page et est effacée à la sortie/changement de compte.
 
 La régression utilise le vrai SDK 2.119.2 et le préambule SVGo : rendu en 1440/390/320 px, format image non reconnu et erreur de décodage image en mobile, vérification invalide/valide et prochaine connexion avec facteur vérifié. **371 tests automatisés** et compilation ; aucun compte/facteur fournisseur réel n'est modifié par la recette. La validation de l'application personnelle de Laureen reste à recueillir après publication.
+
+## Validation réelle et revue des accès, 1er décembre 2026
+
+Laureen confirme la réussite de la MFA puis de l'assistance. Les lectures ciblées confirment le facteur TOTP vérifié, une session AAL2, une consultation effective de l'administration et la fin d'intervention après les consultations du compte. Aucun code TOTP, secret ou jeton demandé ou lu.
+
+La fermeture globale reste **désactivée**, avec un seul membre actif (fondatrice), aucune invitation en attente et sept autres anciens comptes confirmés. La lecture minimale destinée à préparer la revue relève que **`ldeman.poupischool@gmail.com`** possède les ateliers/accompagnements et le compte Stripe **de test** ; le nouveau compte fondatrice n'en possède pas. Ne pas déplacer ni convertir ces données et ne pas fermer ce compte avant d'avoir choisi comment poursuivre la recette.
+
+Étape accompagnée suivante : préparer, depuis l'administration et sa session MFA, une invitation pour ce compte historique ; l'accepter dans une fenêtre privée avec sa connexion existante, puis vérifier son état « Accès autorisé ». Aucun email n'est envoyé automatiquement. Ce compte utilise temporairement une des cinq places hors fondatrice ; libérer sa place avant d'inviter les cinq testeuses. La suspension conserve les données et archives. Cette préparation ne donne pas accès aux nouvelles familles réelles et ne modifie pas les restrictions du pilote.
+
+La fermeture globale viendra après cette revue par l'action fondatrice prévue dans l'interface ; elle n'a pas été activée par SQL. Le travail de séparation test/réel, sauvegarde/restauration, emails, paiements et factures réels reste à effectuer avant l'ouverture aux clientes.
 
 ## Recette réalisée localement
 

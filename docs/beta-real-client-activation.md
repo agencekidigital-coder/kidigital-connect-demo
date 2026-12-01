@@ -36,7 +36,7 @@ Lecture du code et des métadonnées Supabase du projet existant, sans données 
 
 ## Premier lot préparé
 
-Les invitations et le back-office d’assistance sont développés et testés. Après son premier refus automatique, la migration Supabase a reçu l'autorisation ciblée de la fondatrice et a été appliquée le 1er décembre 2026 : **59 migrations**. Le compte `contact@naitea.fr` est créé, confirmé et actif comme fondatrice. Les interfaces sont activées sur le seul aperçu ; la fermeture globale des anciens comptes attend leur revue et l'action explicite de la fondatrice avec MFA. La configuration MFA interrompue peut désormais être reprise depuis l'interface ; sa vérification réelle par Laureen reste à confirmer. Voir `docs/cohort-access-beta.md` avant toute reprise.
+Les invitations et le back-office d’assistance sont développés et testés. Après son premier refus automatique, la migration Supabase a reçu l'autorisation ciblée de la fondatrice et a été appliquée le 1er décembre 2026 : **59 migrations**. Le compte `contact@naitea.fr` est créé, confirmé et actif comme fondatrice. **MFA et assistance validées réellement par Laureen**, avec vérification ciblée de la session renforcée et du journal de fin d'intervention. Les interfaces sont activées sur le seul aperçu ; la fermeture globale des anciens comptes attend leur revue et l'action explicite de la fondatrice avec MFA. Le compte historique `ldeman.poupischool@gmail.com` porte le pilote Stripe et les offres de test : prévoir son accès temporaire avant la fermeture, sans déplacer ses données. Il occupera une place à libérer avant les cinq invitations. Voir `docs/cohort-access-beta.md` avant toute reprise.
 
 ## Ordre de réalisation
 
