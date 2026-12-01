@@ -83,7 +83,7 @@ La fermeture globale a ensuite été activée par l'action fondatrice prévue da
 
 L'invitation de `ldeman.poupischool@gmail.com` est acceptée et le membre actif. Laureen active ensuite les restrictions depuis son administration MFA. Lecture ciblée : `settings.enforced=true`, journal `admission_enforced` daté du 1er décembre à 12:50:52 UTC, deux membres autorisés (fondatrice et pilote), zéro invitation en attente. `owner_allowed` renvoie false pour l'ancien compte non invité `contact@kidigital.fr`, true pour le pilote conservé. Aucune donnée déplacée/supprimée, aucun paiement ni email déclenché par cette vérification.
 
-La prochaine vérification accompagnée est la connexion, dans une nouvelle session privée, à un ancien compte non invité et l'affichage « Accès à la bêta fermé ». La lecture SQL confirme la décision du garde ; elle ne se substitue pas à cet essai de connexion dans le navigateur. Après ce contrôle des accès, poursuivre les lots de séparation test/réel et sauvegarde/restauration.
+**Vérification accompagnée validée par Laureen** : connexion dans une nouvelle session privée à un ancien compte non invité et affichage « Accès à la bêta fermé ». La lecture SQL confirmait déjà la décision du garde ; le parcours utilisateur est maintenant confirmé. Poursuivre les lots de séparation test/réel et sauvegarde/restauration.
 
 ## Recette réalisée localement
 
