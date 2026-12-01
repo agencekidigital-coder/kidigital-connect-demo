@@ -43,11 +43,23 @@ Les réglages publics du fournisseur ont été vérifiés : email activé, confi
 
 1. **Fait** : migration gérée appliquée, identifiant serveur `20261201080724`. La CLI 3.4.0 ne peut créer son dossier global dans le répertoire personnel en lecture seule ; le registre géré conserve l'identifiant réel.
 2. **Fait** : contrôles des règles, droits et avis par métadonnées ; réservation fondatrice privée pour l'adresse confirmée, sans création d'utilisateur ni attribution anticipée de rôle.
-3. Activer `NAITEA_COHORT_ACCESS_ENABLED` sur le seul aperçu autorisé puis vérifier les pages et API sans compte. Aucune fusion principale ou activation de production.
-4. Laureen crée son compte depuis `/invitation`, confirme l'email et active son accès. Le rôle fondatrice est lié à l'identifiant canonique du compte vérifié, jamais à `user_metadata` ou à un champ navigateur.
+3. **Fait** : `NAITEA_COHORT_ACCESS_ENABLED` activé sur le seul aperçu autorisé, pages/API contrôlées sans compte sur ordinateur/mobile ; les API privées renvoient 401 sans identité. Aucune fusion principale ou activation de production.
+4. **Fait** : Laureen a créé son compte `contact@naitea.fr`, confirmé l'email et activé son accès. La présence du rôle fondatrice et du membre actif a été vérifiée. Le rôle est lié à l'identifiant canonique du compte vérifié, jamais à `user_metadata` ou à un champ navigateur.
 5. Dans `/administration`, elle se reconnecte, configure son application TOTP puis vérifie son code. Les comptes existants peuvent être consultés en assistance ; autoriser les comptes à conserver avant de fermer les autres accès.
 6. Préparer les cinq invitations quand leurs emails sont disponibles ; les professionnelles créent ou utilisent leur compte correspondant, confirment l'email et activent l'accès. Le partage du lien reste manuel et volontaire.
 7. Activer explicitement les restrictions de cohorte après revue des comptes. Cette action ne remplace pas les lots restant pour les familles, encaissements et factures réels.
+
+## Reprise de la configuration MFA, 1er décembre 2026
+
+La configuration initiale a été interrompue. Le diagnostic distant confirme un seul facteur TOTP **non vérifié**, nommé « Administration Naïtea » ; les tentatives suivantes échouent avec `mfa_factor_name_conflict` (422). Aucun secret, QR réel, mot de passe ou jeton n'a été lu. Aucune suppression manuelle de facteur ni désactivation MFA n'a été effectuée dans Supabase.
+
+Le bouton « Configurer mon application » vérifie de nouveau l'identité et les facteurs via le SDK utilisateur. Il reprend uniquement les configurations TOTP non vérifiées portant le nom exact de cette interface, puis prépare un nouveau QR. Un facteur vérifié est conservé et conduit directement à la saisie de son code ; les autres applications ne sont pas supprimées. Chaque attente vérifie que le compte/session de page est toujours courant. Les erreurs fournisseur sont traduites en messages contrôlés.
+
+Le SDK 2.119.2 préfixe du SVG littéral par `data:image/svg+xml;utf-8,`. Le rendu échappe maintenant les caractères `#`, `%`, Unicode et sauts de ligne avant l'affectation à un `<img>`, sans insertion de SVG dans le document. La limite arbitraire de 20 Ko est remplacée par une borne de 512 Ko ; le QR de régression de 36 Ko est réellement décodé par le navigateur. La vérification périodique des accès conserve le QR pendant sa configuration, tout en fermant l'administration si la MFA d'une session déjà privilégiée est perdue.
+
+Recette : **369 tests automatisés**, compilation Wrangler, navigateur avec le **vrai SDK 2.119.2** et Auth entièrement synthétique en 1440/390/320 px. Reprise d'un facteur abandonné, préservation d'un facteur étranger, QR SVG littéral supérieur à 20 Ko, maintien après contrôle périodique, code invalide/valide, connexion suivante avec le facteur vérifié et effacement du secret testés. Aucun compte réel, facteur réel ou email n'est créé/modifié/envoyé par ces tests. Rapport : `/workspace/artifacts/naitea-access/mfa-regression/report.json`.
+
+La validation réelle reste à faire par Laureen : actualiser `/administration`, se reconnecter si nécessaire, cliquer sur « Configurer mon application », scanner le nouveau QR puis vérifier son code. Les anciennes installations non terminées ne sont pas des facteurs déjà actifs. La fermeture globale sur invitation reste désactivée.
 
 ## Recette réalisée localement
 
