@@ -2,9 +2,11 @@
 
 ## État de cette livraison
 
-Code préparé sur `feature/naitea-workshops-persistence`, tests locaux réussis. **Migration non appliquée : une validation ciblée de la fondatrice est requise.** Le contrôle automatique d'autorisation a refusé la mutation persistante large de Supabase, malgré les validations locales. Ne pas contourner ce refus par des requêtes SQL découpées ou un autre outil.
+Code préparé sur `feature/naitea-workshops-persistence`, tests locaux réussis. **Migration appliquée le 1er décembre 2026 après autorisation ciblée de la fondatrice (« Oui je t'autorise »).** Le premier refus automatique a été respecté ; l'application n'a été reprise qu'après cette autorisation explicite, avec le même SQL validé.
 
-Les **58 migrations existantes** ont été vérifiées après le refus ; `naitea_closed_beta_access` n'apparaît pas au registre. L'indicateur `NAITEA_COHORT_ACCESS_ENABLED` reste **false** en base et en prévisualisation. Les nouvelles API répondent 423 et les pages indiquent « Accès en préparation ». Les anciens parcours de test restent disponibles.
+Le registre contient désormais **59 migrations**, dont `20261201080724_naitea_closed_beta_access`. Source SHA-256 : `1fe94cd86a8b4cfa21aa1844af5b916640a28c110235cb1006d80b69a47a5acd`. Ne pas rejouer ce SQL. L'indicateur `NAITEA_COHORT_ACCESS_ENABLED` est **true uniquement en prévisualisation**, **false dans la configuration de base**. La fermeture globale sur invitation reste **désactivée en base** (`settings.enforced=false`) jusqu'à la revue des comptes existants par la fondatrice.
+
+Contrôle distant après application : neuf tables privées avec RLS forcée, vingt politiques restrictives, 62 définitions historiques sauvegardées/protégées, sept entrées publiques invoker réservées au rôle authentifié, aucun droit direct sur les tables internes pour `anon`, `authenticated`, `service_role` ou `PUBLIC`. Aucune nouvelle alerte de sécurité de niveau avertissement ; les avis informatifs sur les tables internes sans politique directe correspondent à leur fermeture volontaire.
 
 Le contrôle d'intégrité par empreintes des données clientes a également été refusé automatiquement. Il n'a pas été exécuté ; les contrôles distants de cette passe portent sur métadonnées, paramètres publics d'authentification et droits. Aucun enregistrement de famille, réservation, paiement ou facture n'a été lu/exporté par ces vérifications.
 
@@ -18,7 +20,7 @@ Le contrôle d'intégrité par empreintes des données clientes a également ét
 - Corrections du nom/coordonnées publiques du profil, coordonnées des familles et titres/descriptions des offres. Vérification de la version système de la ligne avant écriture, sans empreinte du contenu familial ; aucun changement de propriétaire, consentement marketing, note privée, réservation, tarif, paiement ou document financier. Normalisation des téléphones français/internationaux.
 - Journal d'actions sans copie des valeurs personnelles corrigées. Les tables internes sont sans accès direct des rôles navigateur et serveur ; les autorisations sont contrôlées dans les fonctions privées.
 
-## Proposition de migration à approuver
+## Migration appliquée
 
 Source : `docs/sql/cohort_access.sql`. La migration :
 
@@ -29,18 +31,18 @@ Source : `docs/sql/cohort_access.sql`. La migration :
 
 Les données métier et champs Stripe ne sont ni modifiés, ni supprimés, ni convertis. Aucun argent réel, invitation email ou document fiscal n'est activé par ce SQL. Les fonctions de préparation du support contiennent leurs propres mises à jour autorisées, exécutées uniquement à la demande ultérieure de l'administratrice vérifiée.
 
-Le risque principal concerne la compatibilité des nouvelles règles avec les anciennes sessions et fonctions. Le contrôle automatique demande donc une autorisation explicite portant sur **cette migration et ce projet Supabase bêta**, pas une nouvelle approbation générale de la feuille de route.
+Le risque principal concerne la compatibilité des nouvelles règles avec les anciennes sessions et fonctions. L'autorisation explicite pour **cette migration et ce projet Supabase bêta** a été obtenue avant l'application ; le retour arrière reste disponible et testé localement.
 
 ## Fondatrice et activation après accord
 
-L'adresse demandée et confirmée par Laureen est `contact@naitea.fr`. Aucun compte Supabase ne correspondait à cette adresse lors du contrôle ; elle a choisi de créer un nouveau compte. Aucun compte n'a été créé à sa place et aucun mot de passe n'est demandé dans la conversation.
+L'adresse demandée et confirmée par Laureen est `contact@naitea.fr`. Aucun compte Supabase ne correspondait à cette adresse lors du contrôle ; elle a choisi de créer un nouveau compte. Une réservation nominative privée a été créée, valable jusqu'au **8 décembre 2026 à 09:08, heure de Paris**. Elle n'attribue aucun droit à un compte non vérifié. Aucun compte n'a été créé à sa place et aucun mot de passe n'est demandé dans la conversation.
 
 Les réglages publics du fournisseur ont été vérifiés : email activé, confirmation obligatoire (`mailer_autoconfirm=false`), connexions anonymes et téléphone désactivés. Ne pas désactiver la confirmation : l'invitation nominative repose sur l'identité email vérifiée par le fournisseur.
 
-Après autorisation ciblée :
+État et prochaines étapes :
 
-1. Appliquer le SQL via une migration gérée ; relever l'identifiant généré. Ne pas inventer d'identifiant ni rejouer les fondations. La CLI 3.4.0 a été essayée mais ne peut créer son dossier global dans le répertoire personnel en lecture seule ; utiliser le registre géré pour produire l'identifiant réel à conserver.
-2. Vérifier les règles, les droits et les avis de sécurité par métadonnées. Préparer une seule réservation fondatrice privée pour `contact@naitea.fr`, valable sept jours, sans attribuer de rôle à un compte non vérifié. Cette réservation n'est pas encore créée.
+1. **Fait** : migration gérée appliquée, identifiant serveur `20261201080724`. La CLI 3.4.0 ne peut créer son dossier global dans le répertoire personnel en lecture seule ; le registre géré conserve l'identifiant réel.
+2. **Fait** : contrôles des règles, droits et avis par métadonnées ; réservation fondatrice privée pour l'adresse confirmée, sans création d'utilisateur ni attribution anticipée de rôle.
 3. Activer `NAITEA_COHORT_ACCESS_ENABLED` sur le seul aperçu autorisé puis vérifier les pages et API sans compte. Aucune fusion principale ou activation de production.
 4. Laureen crée son compte depuis `/invitation`, confirme l'email et active son accès. Le rôle fondatrice est lié à l'identifiant canonique du compte vérifié, jamais à `user_metadata` ou à un champ navigateur.
 5. Dans `/administration`, elle se reconnecte, configure son application TOTP puis vérifie son code. Les comptes existants peuvent être consultés en assistance ; autoriser les comptes à conserver avant de fermer les autres accès.
@@ -69,4 +71,4 @@ Les tests PostgreSQL manuels utilisent PGlite 0.6.1 déjà installé dans `/tmp/
 
 `docs/sql/cohort_access_rollback.sql` désactive le filtre et restitue les définitions originales ainsi que les seules politiques précédentes, sans suppression des données et journaux. Désactiver l'indicateur de l'aperçu avant son utilisation. Le scénario de retour arrière est testé dans la base isolée ; il n'a pas été exécuté à distance.
 
-La protection contre les mots de passe compromis reste l'avertissement de sécurité antérieur à ce lot. Aucun abonnement Supabase ou service payant supplémentaire n'a été activé.
+La [protection contre les mots de passe compromis](https://supabase.com/docs/guides/auth/password-security#password-strength-and-leaked-password-protection) reste l'avertissement de sécurité antérieur à ce lot. Aucun abonnement Supabase ou service payant supplémentaire n'a été activé.

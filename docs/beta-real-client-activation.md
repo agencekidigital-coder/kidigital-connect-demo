@@ -36,7 +36,7 @@ Lecture du code et des métadonnées Supabase du projet existant, sans données 
 
 ## Premier lot préparé
 
-Les invitations et le back-office d’assistance sont développés et testés localement. Leur migration Supabase a été refusée par le contrôle automatique en attente d’une validation ciblée ; elle n’est pas appliquée. Les nouvelles fonctions restent désactivées sur l’aperçu. Voir `docs/cohort-access-beta.md` avant toute reprise.
+Les invitations et le back-office d’assistance sont développés et testés. Après son premier refus automatique, la migration Supabase a reçu l'autorisation ciblée de la fondatrice et a été appliquée le 1er décembre 2026 : **59 migrations**, accès fondatrice réservé à `contact@naitea.fr`. Les interfaces sont activées sur le seul aperçu ; la fermeture globale des anciens comptes attend leur revue et l'action explicite de la fondatrice avec MFA. L'inscription/confirmation de son nouveau compte reste à faire. Voir `docs/cohort-access-beta.md` avant toute reprise.
 
 ## Ordre de réalisation
 
