@@ -5,7 +5,7 @@
 })(globalThis,function(){
 'use strict';
 const AREAS=Object.freeze({compte:'Connexion et compte',offers:'Accompagnements',disponibilites:'Disponibilités',rendezvous:'Agenda et rendez-vous',ateliers:'Ateliers',familles:'Familles',facturation:'Facturation',communication:'Communication et studio',autre:'Autre'});
-const SECTIONS=Object.freeze(['dashboard','offers','disponibilites','rendezvous','ateliers','familles','facturation','communication']);
+const SECTIONS=Object.freeze(['dashboard','personnaliser','offers','disponibilites','rendezvous','ateliers','familles','facturation','communication']);
 const DEVICES=Object.freeze({ordinateur:'Ordinateur',telephone:'Téléphone',tablette:'Tablette'});
 function sectionFromURL(value){try{const u=new URL(value);if(!(u.protocol==='https:'||u.protocol==='http:'&&['localhost','127.0.0.1'].includes(u.hostname))||u.username||u.password||u.hash)return '';return /^\/pro\/?$/.test(u.pathname)&&[...u.searchParams.keys()].length===1&&u.searchParams.getAll('section').length===1&&SECTIONS.includes(u.searchParams.get('section'))?u.searchParams.get('section'):'';}catch{return '';}}
 function redact(value){return value.replace(/\b(?:sb_secret_|sk_live_|sk_test_|whsec_)[A-Za-z0-9_-]+/gi,'[accès masqué]').replace(/\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b/g,'[jeton masqué]').replace(/((?:access_token|refresh_token|token|password|code)\s*[=:]\s*)[^\s&#]+/gi,'$1[masqué]');}

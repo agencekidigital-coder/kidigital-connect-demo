@@ -56,8 +56,8 @@ export function createClient(){let listener;return {auth:{
     assert.match(await pending.locator('#welcomeTitle').innerText(), /Bienvenue Camille/);
     assert.match(await pending.locator('#welcomeOffer').innerText(), /Aucun abonnement ni prélèvement/);
     assert.equal(await pending.locator('#openProfessionalApp').getAttribute('href'), '/pro');
-    assert.equal(await pending.locator('#openFamilyApp').getAttribute('href'), '/familles');
-    assert.match(await pending.locator('.tester-demo').first().innerText(), /coordonnées fictives/);
+    assert.equal(await pending.locator('#openFamilyApp').getAttribute('href'), '/decouvrir#demo-familles');
+    assert.match(await pending.locator('.tester-demo').first().innerText(), /bêta de configuration/);
     assert.equal(await pending.evaluate(() => location.hash), '');
     assert((await state(pending)).verified >= 2, 'provider validates both login and welcome');
 

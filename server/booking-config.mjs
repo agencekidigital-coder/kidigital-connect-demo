@@ -1,5 +1,7 @@
 import publicConfig from './public-config.cjs';
+import {preparationOnly} from './beta-preparation.mjs';
 export function bookingConfig(env={}){
+ if(preparationOnly(env))return null;
  if(env.NAITEA_BOOKINGS_ENABLED!=='true'||env.NAITEA_AUTH_ENABLED!=='true'||env.NAITEA_WORKSHOPS_ENABLED!=='true'||env.NAITEA_PUBLICATION_ENABLED!=='true')return null;
  const config=publicConfig.readPublicConfig(env);
  const service=env.NAITEA_BOOKING_SUPABASE_SECRET,site=env.NAITEA_TURNSTILE_SITE_KEY,secret=env.NAITEA_TURNSTILE_SECRET_KEY,brevo=env.NAITEA_BOOKING_BREVO_KEY,sender=env.NAITEA_BOOKING_SENDER,origin=env.NAITEA_BOOKING_ORIGIN;

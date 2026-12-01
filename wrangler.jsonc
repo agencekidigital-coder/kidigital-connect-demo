@@ -35,6 +35,7 @@
   },
   "previews": {
     "vars": {
+      "NAITEA_BETA_SETUP_ONLY": "true",
       "NAITEA_AUTH_ENABLED": "true",
       "NAITEA_PROFILE_ENABLED": "true",
       "NAITEA_COHORT_ACCESS_ENABLED": "true",

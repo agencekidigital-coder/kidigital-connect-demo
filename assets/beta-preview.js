@@ -61,7 +61,7 @@
       status.timer = browser.setTimeout(() => { status.hidden = true; }, 8000);
     };
     function decorate() {
-      const message = doc.body.classList.contains('naitea-finance-workspace') ? 'Bêta : suivi financier synchronisé avec ton compte. Paiements de test uniquement, sans encaissement réel.' : (doc.body.classList.contains('naitea-private-workspace') || doc.body.classList.contains('naitea-family-workspace') || doc.body.classList.contains('naitea-service-workspace')) ? 'Bêta : ateliers, familles, accompagnements et disponibilités synchronisés avec ton compte. Les autres fonctions restent en démonstration.' : 'Démonstration : données fictives uniquement. Les modifications restent dans ce navigateur.';
+      const message = doc.body.dataset.naiteaPreparation==='true' ? (doc.body.classList.contains('naitea-private-workspace')||doc.body.classList.contains('naitea-service-workspace')?'Bêta de configuration : tes coordonnées, ateliers, accompagnements et disponibilités sont enregistrés dans ton compte. Les réservations des familles et les paiements ouvriront à la prochaine étape.':'Bêta de configuration : le studio et les créations de communication restent sur cet appareil. Télécharge les visuels que tu souhaites conserver.') : doc.body.classList.contains('naitea-finance-workspace') ? 'Bêta : suivi financier synchronisé avec ton compte. Paiements de test uniquement, sans encaissement réel.' : (doc.body.classList.contains('naitea-private-workspace') || doc.body.classList.contains('naitea-family-workspace') || doc.body.classList.contains('naitea-service-workspace')) ? 'Bêta : ateliers, familles, accompagnements et disponibilités synchronisés avec ton compte. Les autres fonctions restent en démonstration.' : 'Démonstration : données fictives uniquement. Les modifications restent dans ce navigateur.';
       if (notice.textContent !== message) notice.textContent = message;
       // The account page and its API belong to the Cloudflare beta only.
       for (const link of doc.querySelectorAll('a.naitea-login-link, .nav a[href="/connexion.html"]')) {
@@ -105,6 +105,7 @@
       browser.queueMicrotask(() => { pending = false; decorate(); });
     });
     observer.observe(doc.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+    doc.addEventListener('naitea:beta-stage',decorate);
     decorate();
   }
   return Object.freeze({ features, selectors, featureFor, start });

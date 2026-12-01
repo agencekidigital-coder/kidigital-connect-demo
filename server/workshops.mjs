@@ -1,5 +1,6 @@
 import publicConfig from './public-config.cjs';
 import {checkoutEnabled} from './workshop-checkout.mjs';
+import {preparationOnly} from './beta-preparation.mjs';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const EXTRA = ['category','duration_label','timezone_name','modality','venue_name','venue_street','venue_postal_code','venue_city','video_platform','target_audiences','child_age_min','child_age_max','child_age_unit'];
 const FIELDS = ['id','professional_id','title','description','starts_at','capacity','price_cents','status','created_at','public_slug','pricing_unit','payment_mode','deposit_cents','cancellation_reason','cancelled_at','reminder_hours','reminder_instructions',...EXTRA].join(',');
@@ -90,6 +91,7 @@ export function createWorkshopsHandler({fetchImpl=globalThis.fetch}={}) {
       try {
         input=await bounded(request.body,32768);
         if(method==='PATCH'&&input&&Object.hasOwn(input,'status')){
+          if(preparationOnly(env)&&input.status==='published')return fail(423,'BETA_PREPARATION_ONLY');
           if(env.NAITEA_PUBLICATION_ENABLED!=='true')return fail(423,'PUBLICATION_DISABLED');
           if(Object.keys(input).length!==2||typeof input.id!=='string'||!UUID.test(input.id)||!['draft','published'].includes(input.status))throw Error('transition');
           transition=true;payload={status:input.status};

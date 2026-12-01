@@ -23,7 +23,7 @@ function audienceOptions(value){const saved=String(value||'').split(' · ').map(
 function visibleServices(services,status='active'){return services.filter(s=>s.status===status);}
 function absenceLabel(r){const format=s=>s.split('-').reverse().join('/');return r.closed_date===(r.end_date||r.closed_date)?format(r.closed_date):'Du '+format(r.closed_date)+' au '+format(r.end_date);}
 function create(d){
- let client=null,owner=null,enabled=false,checkoutConfigured=false,checked=false,active=false,view='',generation=0,loading=false,loaded=false,busy=false,notice='',failed=false,services=[],rules=[],closed=[],edit=null,chosen='',ruleEdit=null,allPlanning=false,parentPreview=false,offerFilter='active',detailId=null,agendaDay=null,agendaTab='calendar',calendarView=null,agendaMount=null;
+ let client=null,owner=null,enabled=false,preparationOnly=false,checkoutConfigured=false,checked=false,active=false,view='',generation=0,loading=false,loaded=false,busy=false,notice='',failed=false,services=[],rules=[],closed=[],edit=null,chosen='',ruleEdit=null,allPlanning=false,parentPreview=false,offerFilter='active',detailId=null,agendaDay=null,agendaTab='calendar',calendarView=null,agendaMount=null;
  const node=(tag,cls)=>{const e=document.createElement(tag);if(cls)e.className=cls;return e;};
  const text=(tag,v)=>{const e=node(tag);e.textContent=v;return e;};
  const button=(label,fn,primary=false)=>{const b=text('button',label);b.type='button';b.className=primary?'btn':'btn secondary';b.addEventListener('click',fn);return b;};
@@ -102,7 +102,7 @@ function create(d){
   const footer=form.querySelector('.modalfooter');const more=node('div','naitea-family-fields');
   more.append(field('Pause entre deux séances (minutes)','buffer','number',s?.buffer_minutes??15,{required:true,min:0,max:120,step:5}),selectField('Statut','status',Object.entries(STATES).filter(([k])=>k!=='archived'||s?.status==='archived'),s?.status??'draft'));footer.before(more);
   const pilotAllowed=checkoutConfigured&&s?.id===PAYMENT_PILOT_ID;
-  const paymentPanel=node('fieldset','naitea-service-audience naitea-service-choice-panel naitea-service-payment-panel');paymentPanel.append(text('legend','Modalités de règlement'),text('p',pilotAllowed?'Paiement en ligne disponible en mode test pour cet accompagnement. Aucun argent réel ne sera débité.':'Le paiement en ligne est réservé aux accompagnements autorisés en mode test. Enregistre les autres réglages en brouillon.'));
+  const paymentPanel=node('fieldset','naitea-service-audience naitea-service-choice-panel naitea-service-payment-panel');paymentPanel.append(text('legend','Modalités de règlement'),text('p',preparationOnly?'Les encaissements ouvriront à la prochaine étape. Prépare ton tarif et conserve ton accompagnement en brouillon si tu souhaites un paiement en ligne.':pilotAllowed?'Paiement en ligne disponible en mode test pour cet accompagnement. Aucun argent réel ne sera débité.':'Le paiement en ligne est réservé aux accompagnements autorisés en mode test. Enregistre les autres réglages en brouillon.'));
   const savedMode=s?.price_cents===0?'free':s?.payment_mode||'onsite';
   for(const [value,label] of Object.entries(PAYMENT_MODES)){const l=node('label','checkline naitea-service-choice'),r=node('input');r.type='radio';r.name='payment_mode';r.value=value;r.checked=value===savedMode;r.required=true;l.append(r,text('span',label));paymentPanel.append(l);}
   const depositField=field('Acompte par rendez-vous (€)','deposit_amount','number',s?.deposit_cents!=null?s.deposit_cents/100:'',{min:'0.50',step:'0.01'});paymentPanel.append(depositField);const depositInput=depositField.querySelector('input');
@@ -199,7 +199,7 @@ function create(d){
   const modes=node('div','naitea-service-grid'),detail=s.modality_details||{};
   for(const k of modesOf(s)){const card=node('section','naitea-family-detail');card.append(text('h3',MODES[k]));if(k==='practice'&&detail.office?.address)card.append(text('p',detail.office.address));if(k==='home'){if(detail.home?.zone)card.append(text('p',detail.home.zone));const f=detail.home?.fees;if(f?.enabled)card.append(text('p','Frais de déplacement : '+[f.perKm?money(Math.round(f.perKm*100))+'/km':'',f.fixed?money(Math.round(f.fixed*100))+' forfait':'',f.includedKm?f.includedKm+' km inclus':''].filter(Boolean).join(' · ')));}if(k==='video'&&detail.video?.platform)card.append(text('p',detail.video.other||detail.video.platform));if(k==='phone'&&detail.phone?.number)card.append(text('p',detail.phone.number));modes.append(card);}
   panel.append(modes,text('p','Pause entre séances : '+s.buffer_minutes+' min · '+rules.filter(r=>r.service_id===s.id).length+' plage(s) hebdomadaire(s)'));
-  if(s.status==='active'){
+  if(s.status==='active'&&!preparationOnly){
    const share=node('section','naitea-family-detail naitea-service-share');share.append(text('h3','Réservation en ligne'));
    const info=statusLine();share.append(text('p',s.booking_link?'Ce lien est accessible aux personnes à qui tu le transmets. En bêta, seules les coordonnées de test sont acceptées.':'Active ton lien pour permettre aux familles de choisir un créneau. Vérifie que les informations et les lieux de cet accompagnement peuvent être publiés.'));
    const changeLink=async link=>{const r=await client.from('naitea_services').update({booking_link:link}).eq('id',s.id).eq('professional_id',owner).select('id').single();return {...r,nextFilter:'active'};};
@@ -240,7 +240,7 @@ function create(d){
   }const bar=node('div','naitea-planning-topbar'),actions=node('div');bar.append(tabs,actions);panel.append(bar);
   if(agendaTab==='calendar'){
    const v=generation,uid=owner;
-   agendaMount=root.NaiteaAppointments.mount({client,services,isCurrent:()=>safe(v,uid),mutate,goFamilies:()=>d.go('familles'),goWorkshop:()=>d.createWorkshop?.(),openWorkshop:id=>d.openWorkshop?.(id),actionsHost:actions,initialView:calendarView,onPeriodChange:(day,view)=>{agendaDay=day;calendarView=view;},initialDay:agendaDay});panel.append(agendaMount);
+   agendaMount=root.NaiteaAppointments.mount({client,services,preparationOnly,isCurrent:()=>safe(v,uid),mutate,goFamilies:()=>d.go('familles'),goWorkshop:()=>d.createWorkshop?.(),openWorkshop:id=>d.openWorkshop?.(id),actionsHost:actions,initialView:calendarView,onPeriodChange:(day,view)=>{agendaDay=day;calendarView=view;},initialDay:agendaDay});panel.append(agendaMount);
   }else if(agendaTab==='availability')weekAvailability(panel);
   else absences(panel);
  }
@@ -345,7 +345,7 @@ function create(d){
   if(!d.isPage()){leave();return;}document.body.classList.add('naitea-service-workspace');
   const next=d.page();if(!active||view!==next){generation++;loading=busy=false;active=true;view=next;edit=null;ruleEdit=null;detailId=null;if(next==='offers')offerFilter='active';paint();if(enabled&&!loaded)load();}else if(!document.getElementById('naiteaPrivateServices'))paint();
  }
- async function start(){try{const r=await fetch('/api/deployment',{cache:'no-store',credentials:'omit'});if(r.ok){const flags=await r.json();enabled=flags.realBookings===true;checkoutConfigured=flags.workshopCheckoutConfigured===true;}else{enabled=false;checkoutConfigured=false;}}catch{}finally{checked=true;if(d.isPage()){decorate();paint();if(enabled&&!loaded&&!loading)load();}}}
+ async function start(){try{const r=await fetch('/api/deployment',{cache:'no-store',credentials:'omit'});if(r.ok){const flags=await r.json();enabled=flags.servicePersistence===true||flags.realBookings===true;preparationOnly=flags.preparationOnly===true;checkoutConfigured=!preparationOnly&&flags.workshopCheckoutConfigured===true;}else{enabled=false;checkoutConfigured=false;}}catch{}finally{checked=true;if(d.isPage()){decorate();paint();if(enabled&&!loaded&&!loading)load();}}}
  window.addEventListener('pagehide',leave);window.addEventListener('pageshow',e=>{if(e.persisted){decorate();if(enabled&&!loaded&&!loading)load();}});
  function openAgenda(day){agendaTab='calendar';agendaDay=day;d.go('rendezvous');if(current()&&loaded)paint();}
  function openAvailability(id){if(id)chosen=id;agendaTab='availability';d.go('rendezvous');if(current()&&loaded)paint();}

@@ -5,6 +5,7 @@ import {PDF_RENDER_VERSION,decodeArchive,digest} from './invoice-archive.mjs';
 import {invoiceEmail} from './workshop-email.mjs';
 const PROJECT='https://eedbpqawsrkopoonqpbx.supabase.co',EMAIL='contact@naitea.fr';
 export function invoiceDeliveryConfig(env={}){
+ if(env.NAITEA_BETA_SETUP_ONLY==='true')return null;
  if(env.NAITEA_INVOICE_AUTOMATION_ENABLED!=='true'||env.SUPABASE_URL!==PROJECT||env.NAITEA_BOOKING_TEST_EMAIL!==EMAIL||env.NAITEA_BOOKING_SENDER!==EMAIL||!/^sb_secret_[A-Za-z0-9_-]{20,200}$/.test(env.NAITEA_BOOKING_SUPABASE_SECRET||'')||typeof env.NAITEA_BOOKING_BREVO_KEY!=='string'||env.NAITEA_BOOKING_BREVO_KEY.length<10)return null;
  return {url:PROJECT,service:env.NAITEA_BOOKING_SUPABASE_SECRET,brevo:env.NAITEA_BOOKING_BREVO_KEY,email:EMAIL};
 }

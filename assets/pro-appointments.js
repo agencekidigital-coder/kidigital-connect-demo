@@ -53,7 +53,7 @@ function mount(d){
  const alive=()=>!disposed&&section.isConnected&&d.isCurrent();
  const head=node('div','naitea-appointment-head');
  const primary=node('div','naitea-agenda-primary');
- primary.append(button('Nouveau rendez-vous',()=>openForm(selectedDay),true));
+ if(!d.preparationOnly)primary.append(button('Nouveau rendez-vous',()=>openForm(selectedDay),true));
  if(d.goWorkshop)primary.append(button('Créer un atelier',()=>d.goWorkshop()));
  if(d.actionsHost)d.actionsHost.append(primary);else head.append(primary);
  const toolbar=node('div','naitea-agenda-toolbar'),navigation=node('div','naitea-agenda-navigation');

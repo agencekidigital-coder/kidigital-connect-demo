@@ -17,6 +17,20 @@ function environment(extra = {}) {
 }
 const request = (p, env, method = 'GET') => worker.fetch(new Request('https://naitea-beta.example' + p, { method }), environment(env), { waitUntil() {} });
 
+test('configuration beta closes family and financial routes before handlers even with pilot flags present',async()=>{
+  const env={NAITEA_BETA_SETUP_ONLY:'true',NAITEA_AUTH_ENABLED:'true',NAITEA_PROFILE_ENABLED:'true',NAITEA_WORKSHOPS_ENABLED:'true',NAITEA_COHORT_ACCESS_ENABLED:'true',NAITEA_PUBLICATION_ENABLED:'true',NAITEA_BOOKINGS_ENABLED:'true',NAITEA_STRIPE_TEST_ENABLED:'true',NAITEA_WORKSHOP_CHECKOUT_TEST_ENABLED:'true',SUPABASE_URL:'https://exampleproject.supabase.co',SUPABASE_PUBLISHABLE_KEY:'sb_publishable_'+'p'.repeat(30)};
+  const flags=await(await request('/api/deployment',env)).json();
+  for(const key of ['professionalSetup','servicePersistence','publicProfilePersistence','workshopPersistence','accountProfile'])assert.equal(flags[key],true,key);
+  for(const key of ['realBookings','workshopPublication','workshopCheckoutConfigured','testInvoicesAvailable','testInvoicesConfigured','manualReceiptsConfigured'])assert.equal(flags[key],false,key);
+  for(const path of ['/api/stripe-test-connect','/api/stripe-test-webhook','/api/workshop-payment-sync','/api/appointment-payment-sync','/api/billing-profile','/api/test-invoices','/api/manual-bookings','/api/billing-address','/api/invoice-automation','/api/cancellations']){
+    for(const method of ['GET','POST']){const result=await request(path,env,method);assert.equal(result.status,423,path);assert.equal((await result.json()).code,'BETA_PREPARATION_ONLY',path);}
+  }
+  for(const path of ['/atelier/massage-bebe','/atelier/massage-bebe/reserver','/ateliers/mon-catalogue','/accompagnement/aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa','/accompagnement-sommeil-lille','/reservation/confirmer','/familles','/?atelier=e1','/pro?embed=e1']){
+    const result=await request(path,env);assert.equal(result.status,423,path);assert.match(await result.text(),/Les réservations ouvrent bientôt/);assert.match(result.headers.get('Cache-Control'),/no-store/);
+  }
+  assert.equal((await request('/pro',env)).status,200);assert.equal((await request('/bienvenue.html',env)).status,200);assert.equal((await request('/api/workshops',env)).status,401);assert.equal((await request('/api/account',env)).status,401);
+});
+
 test('legacy fragment links retain their workshop without creating an open redirect or carrying private query fields', () => {
   const location = { origin: 'https://naitea-beta.example', pathname: '/', hash: '#atelier=abc_12', search: '?access_token=private&event=public-payload' };
   assert.equal(legacyDestination(location), 'https://naitea-beta.example/familles?atelier=abc_12&event=public-payload');
@@ -190,7 +204,7 @@ test('workshop preview page is frame protected and API is closed by default', as
 test('private dashboard bridge is injected into pro without modifying the source demo state',()=>{
   const html=fs.readFileSync(path.join(OUTPUT,'pro.html'),'utf8');
   assert(html.includes('/assets/pro-workshops.js'));
-  assert(html.includes("['ateliers','dashboard'].includes(page)"));
+  assert(html.includes("['ateliers','dashboard','personnaliser','profil'].includes(page)"));
   assert(html.includes('calendarState: () => ({date:v8CalDate,view:v8CalView})'));
   assert(manifest.files.includes('assets/pro-workshops.js'));
 });
@@ -204,7 +218,7 @@ test('real workshop links are closed by default, distinct from fictional packed 
 
 test('invoice automation GET and POST reach the private gate before static method filtering',async()=>{for(const method of ['GET','POST'])assert.equal((await request('/api/invoice-automation',{},method)).status,423);assert(!manifest.files.includes('server/invoice-delivery.mjs'));assert(!manifest.files.includes('docs/sql/invoice_automation.sql'));const html=fs.readFileSync(path.join(OUTPUT,'pro.html'),'utf8');assert(html.includes('/assets/invoice-automation.js'));assert(html.indexOf('/assets/invoice-automation.js')<html.indexOf('/assets/pro-invoices.js'));});
 
-test('beta welcome reflects connected storage and guide sections are actual local pro links',async()=>{const welcome=await request('/bienvenue.html');const html=await welcome.text();assert(html.includes('/pro?section=disponibilites'));assert(html.includes('Les emails sont réellement envoyés'));assert(!html.includes('les paiements et emails de réservation sont simulés'));for(const name of ['assets/beta-guide.js','assets/beta-guide.css'])assert(manifest.files.includes(name));const pro=fs.readFileSync(path.join(OUTPUT,'pro.html'),'utf8');assert(pro.indexOf('/assets/beta-guide.js')<pro.indexOf('/assets/pro-workshops.js'));assert(pro.includes("guideSection==='disponibilites'"));assert.equal((await request('/pro?section=offers')).status,200);});
+test('beta welcome reflects connected storage and guide sections are actual local pro links',async()=>{const welcome=await request('/bienvenue.html');const html=await welcome.text();assert(html.includes('/pro?section=disponibilites'));assert(html.includes('Bienvenue dans la bêta de configuration'));assert(html.includes('/pro?section=personnaliser'));assert(html.includes('Les créations restent sur cet appareil'));assert(!html.includes('les paiements et emails de réservation sont simulés'));for(const name of ['assets/beta-guide.js','assets/beta-guide.css'])assert(manifest.files.includes(name));const pro=fs.readFileSync(path.join(OUTPUT,'pro.html'),'utf8');assert(pro.indexOf('/assets/beta-guide.js')<pro.indexOf('/assets/pro-workshops.js'));assert(pro.includes("guideSection==='disponibilites'"));assert.equal((await request('/pro?section=offers')).status,200);});
 
 
 test('cohort and founder routes have independent gates and frame-protected pages',async()=>{for(const route of ['/api/access','/api/admin','/api/admin/support']){const r=await request(route);assert.equal(r.status,423);assert.equal((await r.json()).code,'ACCESS_DISABLED');}for(const route of ['/invitation','/administration']){const r=await request(route);assert.equal(r.status,200);assert.equal(r.headers.get('X-Frame-Options'),'DENY');assert.equal(r.headers.get('Referrer-Policy'),'no-referrer');assert(r.headers.get('Content-Security-Policy').includes("default-src 'none'"));}for(const f of ['administration.html','invitation.html','assets/cohort-access.js','assets/cohort-access.css'])assert(manifest.files.includes(f));const flags=await(await request('/api/deployment')).json();assert.equal(flags.cohortAccess,false);});
