@@ -6,6 +6,14 @@ La fondatrice souhaite que les cinq professionnelles utilisent Naïtea pour leur
 
 L'aperçu actuel reste un environnement de test jusqu'à validation et activation du parcours réel. Son guide et ses avertissements sont donc conservés. Le changement de cible n'autorise pas à convertir les documents TEST, à débiter une carte, à migrer les données ou à modifier une configuration de production sans une livraison concrète vérifiée.
 
+## Priorité d'ouverture précisée le 1er décembre
+
+La fondatrice demande le chemin le plus rapide et sûr vers une utilisation par ses cinq testeuses et leurs familles. Conserver les comptes, invitations, MFA et réglages de connexion validés ; concentrer le développement sur réservation, confirmation, agenda/famille et règlement. Le projet de recette est un outil technique, pas un nouveau parcours d'installation à imposer à la fondatrice ou aux testeuses.
+
+Une ouverture avec règlement direct auprès de la professionnelle a été proposée pour réduire le délai. **Cette réduction de périmètre n'est pas acceptée à ce stade** : la fondatrice demande combien de temps prendrait le paiement en ligne. L'estimation communiquée est de **3 à 5 jours de travail technique et vérification** pour le parcours réel avec paiements/factures, à confirmer selon le raccordement des comptes et la recette. Ce n'est pas une date garantie ; les vérifications Stripe de la plateforme et des professionnelles ont leur propre délai. Ne pas traiter la question de délai comme un accord pour des paiements hors plateforme.
+
+La base réutilisable est Checkout/Connect Accounts v2, paiement direct sur le compte de la professionnelle, signatures et rapprochement des montants/devise/mode, idempotence, abandon et notification. Travaux restants identifiés dans le code : gardes email/projet/pilote, comptes et événements live distincts, factures actuellement forcées TEST, remboursements réels non implémentés. Ne pas présenter ces points comme déjà activés ni demander des clés live dans le chat. Les autres intégrations peuvent garder leur cadenas.
+
 ## Audit effectué
 
 Lecture du code et des métadonnées Supabase du projet existant, sans données de familles ni clés secrètes. Aucun changement de base, de Stripe, d'email, de domaine ou de déploiement dans cette passe.
