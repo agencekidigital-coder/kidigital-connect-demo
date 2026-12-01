@@ -4,7 +4,7 @@
 
 Code préparé sur `feature/naitea-workshops-persistence`, tests locaux réussis. **Migration appliquée le 1er décembre 2026 après autorisation ciblée de la fondatrice (« Oui je t'autorise »).** Le premier refus automatique a été respecté ; l'application n'a été reprise qu'après cette autorisation explicite, avec le même SQL validé.
 
-Le registre contient désormais **59 migrations**, dont `20261201080724_naitea_closed_beta_access`. Source SHA-256 : `1fe94cd86a8b4cfa21aa1844af5b916640a28c110235cb1006d80b69a47a5acd`. Ne pas rejouer ce SQL. L'indicateur `NAITEA_COHORT_ACCESS_ENABLED` est **true uniquement en prévisualisation**, **false dans la configuration de base**. La fermeture globale sur invitation reste **désactivée en base** (`settings.enforced=false`) jusqu'à la revue des comptes existants par la fondatrice.
+Le registre contient désormais **59 migrations**, dont `20261201080724_naitea_closed_beta_access`. Source SHA-256 : `1fe94cd86a8b4cfa21aa1844af5b916640a28c110235cb1006d80b69a47a5acd`. Ne pas rejouer ce SQL. L'indicateur `NAITEA_COHORT_ACCESS_ENABLED` est **true uniquement en prévisualisation**, **false dans la configuration de base**. **La fermeture globale sur invitation est activée en base** (`settings.enforced=true`), par la fondatrice dans l'interface MFA le 1er décembre à 13:50, heure de Paris. Les deux comptes autorisés sont `contact@naitea.fr` et `ldeman.poupischool@gmail.com` ; les six autres anciens comptes sont conservés sans accès métier/public.
 
 Contrôle distant après application : neuf tables privées avec RLS forcée, vingt politiques restrictives, 62 définitions historiques sauvegardées/protégées, sept entrées publiques invoker réservées au rôle authentifié, aucun droit direct sur les tables internes pour `anon`, `authenticated`, `service_role` ou `PUBLIC`. Aucune nouvelle alerte de sécurité de niveau avertissement ; les avis informatifs sur les tables internes sans politique directe correspondent à leur fermeture volontaire.
 
@@ -46,8 +46,8 @@ Les réglages publics du fournisseur ont été vérifiés : email activé, confi
 3. **Fait** : `NAITEA_COHORT_ACCESS_ENABLED` activé sur le seul aperçu autorisé, pages/API contrôlées sans compte sur ordinateur/mobile ; les API privées renvoient 401 sans identité. Aucune fusion principale ou activation de production.
 4. **Fait** : Laureen a créé son compte `contact@naitea.fr`, confirmé l'email et activé son accès. La présence du rôle fondatrice et du membre actif a été vérifiée. Le rôle est lié à l'identifiant canonique du compte vérifié, jamais à `user_metadata` ou à un champ navigateur.
 5. **Fait** : application TOTP vérifiée, session AAL2 et ouverture effective de l'administration confirmées. Laureen valide ensuite le parcours d'assistance ; le journal confirme les consultations puis `support_ended`. Autoriser les comptes à conserver avant de fermer les autres accès.
-6. Préparer les cinq invitations quand leurs emails sont disponibles ; les professionnelles créent ou utilisent leur compte correspondant, confirment l'email et activent l'accès. Le partage du lien reste manuel et volontaire.
-7. Activer explicitement les restrictions de cohorte après revue des comptes. Cette action ne remplace pas les lots restant pour les familles, encaissements et factures réels.
+6. **Compte pilote autorisé** : son invitation nominative a été acceptée. Préparer les cinq invitations externes quand leurs emails sont disponibles et le parcours réel validé ; libérer d'abord la place temporaire du pilote. Le partage du lien reste manuel et volontaire.
+7. **Fait** : restrictions de cohorte activées par la fondatrice après revue des comptes. Cette action ne remplace pas les lots restant pour les familles, encaissements et factures réels.
 
 ## Reprise de la configuration MFA, 1er décembre 2026
 
@@ -69,15 +69,21 @@ Le contrôle accepte maintenant les déclarations XML et commentaires valides av
 
 La régression utilise le vrai SDK 2.119.2 et le préambule SVGo : rendu en 1440/390/320 px, format image non reconnu et erreur de décodage image en mobile, vérification invalide/valide et prochaine connexion avec facteur vérifié. **371 tests automatisés** et compilation ; aucun compte/facteur fournisseur réel n'est modifié par la recette. La validation de l'application personnelle de Laureen reste à recueillir après publication.
 
-## Validation réelle et revue des accès, 1er décembre 2026
+## Validation réelle et revue avant activation, 1er décembre 2026
 
 Laureen confirme la réussite de la MFA puis de l'assistance. Les lectures ciblées confirment le facteur TOTP vérifié, une session AAL2, une consultation effective de l'administration et la fin d'intervention après les consultations du compte. Aucun code TOTP, secret ou jeton demandé ou lu.
 
-La fermeture globale reste **désactivée**, avec un seul membre actif (fondatrice), aucune invitation en attente et sept autres anciens comptes confirmés. La lecture minimale destinée à préparer la revue relève que **`ldeman.poupischool@gmail.com`** possède les ateliers/accompagnements et le compte Stripe **de test** ; le nouveau compte fondatrice n'en possède pas. Ne pas déplacer ni convertir ces données et ne pas fermer ce compte avant d'avoir choisi comment poursuivre la recette.
+Lors de cette revue, la fermeture globale était **désactivée**, avec un seul membre actif (fondatrice), aucune invitation en attente et sept autres anciens comptes confirmés. La lecture minimale destinée à préparer la revue relève que **`ldeman.poupischool@gmail.com`** possède les ateliers/accompagnements et le compte Stripe **de test** ; le nouveau compte fondatrice n'en possède pas. Ne pas déplacer ni convertir ces données.
 
 Étape accompagnée suivante : préparer, depuis l'administration et sa session MFA, une invitation pour ce compte historique ; l'accepter dans une fenêtre privée avec sa connexion existante, puis vérifier son état « Accès autorisé ». Aucun email n'est envoyé automatiquement. Ce compte utilise temporairement une des cinq places hors fondatrice ; libérer sa place avant d'inviter les cinq testeuses. La suspension conserve les données et archives. Cette préparation ne donne pas accès aux nouvelles familles réelles et ne modifie pas les restrictions du pilote.
 
-La fermeture globale viendra après cette revue par l'action fondatrice prévue dans l'interface ; elle n'a pas été activée par SQL. Le travail de séparation test/réel, sauvegarde/restauration, emails, paiements et factures réels reste à effectuer avant l'ouverture aux clientes.
+La fermeture globale a ensuite été activée par l'action fondatrice prévue dans l'interface ; elle n'a pas été activée par SQL. Le travail de séparation test/réel, sauvegarde/restauration, emails, paiements et factures réels reste à effectuer avant l'ouverture aux clientes.
+
+## Restrictions activées et vérifiées, 1er décembre 2026
+
+L'invitation de `ldeman.poupischool@gmail.com` est acceptée et le membre actif. Laureen active ensuite les restrictions depuis son administration MFA. Lecture ciblée : `settings.enforced=true`, journal `admission_enforced` daté du 1er décembre à 12:50:52 UTC, deux membres autorisés (fondatrice et pilote), zéro invitation en attente. `owner_allowed` renvoie false pour l'ancien compte non invité `contact@kidigital.fr`, true pour le pilote conservé. Aucune donnée déplacée/supprimée, aucun paiement ni email déclenché par cette vérification.
+
+La prochaine vérification accompagnée est la connexion, dans une nouvelle session privée, à un ancien compte non invité et l'affichage « Accès à la bêta fermé ». La lecture SQL confirme la décision du garde ; elle ne se substitue pas à cet essai de connexion dans le navigateur. Après ce contrôle des accès, poursuivre les lots de séparation test/réel et sauvegarde/restauration.
 
 ## Recette réalisée localement
 
