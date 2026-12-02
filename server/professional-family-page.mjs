@@ -8,6 +8,7 @@ const SERVICE='id,title,description,duration_minutes,price_cents,status,modaliti
 const WORKSHOP='id,title,description,starts_at,price_cents,pricing_unit,status,category,duration_label,timezone_name,modality,venue_name,venue_street,venue_postal_code,venue_city,video_platform,target_audiences';
 const buckets={portrait:'naitea-professional-portraits',services:'naitea-service-covers',workshops:'naitea-workshop-covers'};
 export const familyProfileEnabled=env=>env.NAITEA_FAMILY_PROFILE_ENABLED==='true'&&env.NAITEA_AUTH_ENABLED==='true'&&env.NAITEA_WORKSHOPS_ENABLED==='true'&&!!publicConfig.readPublicConfig(env);
+export const publicFamilyProfileConfigured=env=>familyProfileEnabled(env)&&typeof env.NAITEA_BOOKING_SUPABASE_SECRET==='string'&&/^sb_secret_[A-Za-z0-9_-]{20,200}$/.test(env.NAITEA_BOOKING_SUPABASE_SECRET);
 export function createProfessionalFamilyHandler({fetchImpl=globalThis.fetch}={}){return async(request,env={})=>{
  const url=new URL(request.url),own=url.pathname==='/api/family-preview';
  const headers={'Cache-Control':own?'private, no-store':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Robots-Tag':'noindex, nofollow',...(own?{Vary:'Authorization'}:{})};
@@ -61,7 +62,7 @@ export function createProfessionalFamilyHandler({fetchImpl=globalThis.fetch}={})
    const match=/^\/professionnelle\/([a-z0-9-]{1,180})(?:\/photo\/(portrait|services|workshops)(?:\/([a-f0-9-]{36}))?)?$/.exec(url.pathname);
    if(!match||!SLUG.test(match[1])||url.search||match[2]&&((match[2]==='portrait')===!!match[3])||match[3]&&!UUID.test(match[3]))return fail(404);
    const service=env.NAITEA_BOOKING_SUPABASE_SECRET;
-   if(typeof service!=='string'||!/^sb_secret_[A-Za-z0-9_-]{20,200}$/.test(service))return fail(503);
+   if(!publicFamilyProfileConfigured(env))return fail(503);
    providerHeaders={apikey:service,Accept:'application/json'};
    model=await read('/rest/v1/rpc/naitea_professional_family_page',providerHeaders,2*1024*1024,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({p_slug:match[1]})});
    if(!model||!UUID.test(model.owner_id)||model.profile?.public_details_enabled!==true||model.profile.workshop_catalog_slug!==match[1]||!Array.isArray(model.services)||!Array.isArray(model.workshops)||model.services.some(s=>!UUID.test(s.id)||s.status!=='active')||model.workshops.some(w=>!UUID.test(w.id)||w.status!=='published'))return fail(404);

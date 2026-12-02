@@ -52,6 +52,8 @@ test('the official domain serves the current app and canonical landing with setu
  for(const p of ['/','/pro','/connexion.html','/apercu-familles','/bienvenue.html'])assert.equal((await get(p)).status,200,p);
  const landing=await(await get('/')).text();assert(landing.includes('rel="canonical" href="https://naitea.fr/"'));assert(!landing.includes('naitea-render.invalid'));
  const flags=await(await get('/api/deployment')).json();assert.equal(flags.professionalSetup,true);assert.equal(flags.familyProfile,true);assert.equal(flags.cohortAccess,true);assert.equal(flags.realBookings,false);assert.equal(flags.payments,false);assert.equal(flags.invoices,false);
+ assert.equal(flags.publicFamilyProfileConfigured,false);assert(!JSON.stringify(flags).includes('sb_secret_'));
+ const serverKey='sb_secret_'+'s'.repeat(30);const configured=await(await worker.fetch(new Request('https://naitea.fr/api/deployment'),{...env,NAITEA_BOOKING_SUPABASE_SECRET:serverKey},{})).json();assert.equal(configured.publicFamilyProfileConfigured,true);assert.equal(configured.realBookings,false);assert(!JSON.stringify(configured).includes(serverKey));
  for(const p of ['/api/stripe-test-connect','/api/manual-bookings','/reservation/confirmer'])assert.equal((await get(p)).status,423,p);
 });
 

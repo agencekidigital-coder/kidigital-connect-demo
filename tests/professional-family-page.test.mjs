@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createProfessionalFamilyHandler,familyProfileEnabled} from '../server/professional-family-page.mjs';
+import {createProfessionalFamilyHandler,familyProfileEnabled,publicFamilyProfileConfigured} from '../server/professional-family-page.mjs';
 import core from '../assets/professional-page.js';
 const A='aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa',B='bbbbbbbb-bbbb-4bbb-bbbb-bbbbbbbbbbbb';
 const env={NAITEA_AUTH_ENABLED:'true',NAITEA_WORKSHOPS_ENABLED:'true',NAITEA_FAMILY_PROFILE_ENABLED:'true',SUPABASE_URL:'https://fixtureproject.supabase.co',SUPABASE_PUBLISHABLE_KEY:'sb_publishable_'+'p'.repeat(30),NAITEA_BOOKING_SUPABASE_SECRET:'sb_secret_'+'s'.repeat(30)};
-function fixture(){const calls=[],data={owner_id:A,has_portrait:true,profile:{business_name:'Cabinet A',public_details_enabled:true,workshop_catalog_slug:'cabinet-a',profile_details:{job:'Accompagnante',hours:'Lundi : 9 h à 17 h'}},services:[{id:A,title:'Accompagnement A',status:'active',has_cover:true,price_cents:4500,duration_minutes:60}],workshops:[]};let authOwner=A;
+function fixture(configuration=env){const calls=[],data={owner_id:A,has_portrait:true,profile:{business_name:'Cabinet A',public_details_enabled:true,workshop_catalog_slug:'cabinet-a',profile_details:{job:'Accompagnante',hours:'Lundi : 9 h à 17 h'}},services:[{id:A,title:'Accompagnement A',status:'active',has_cover:true,price_cents:4500,duration_minutes:60}],workshops:[]};let authOwner=A;
  const handler=createProfessionalFamilyHandler({fetchImpl:async(input,options={})=>{
   const u=new URL(input);calls.push({u,options});
   if(u.pathname==='/auth/v1/user')return Response.json(authOwner?{id:authOwner}:null,{status:authOwner?200:401});
@@ -15,10 +15,18 @@ function fixture(){const calls=[],data={owner_id:A,has_portrait:true,profile:{bu
   const rows=u.pathname.endsWith('naitea_services')?data.services:data.workshops;
   return Response.json(rows.map(x=>({...x,professional_id:A})));
  }});
- const req=(path,options={})=>handler(new Request('https://beta.example'+path,options),env);
+ const req=(path,options={})=>handler(new Request('https://beta.example'+path,options),configuration);
  return{req,calls,data,setAuth:x=>{authOwner=x;}};
 }
 const headers={Authorization:'Bearer a.a.a'};
+test('a missing or browser key cannot read a public profile or photo, while private owner preview remains a separate capability',async()=>{
+ let calls=0;const handler=createProfessionalFamilyHandler({fetchImpl:async()=>{calls++;throw Error('Must not contact provider');}});
+ for(const key of [undefined,'',env.SUPABASE_PUBLISHABLE_KEY,'sb_secret_incomplete']){
+  const config={...env,NAITEA_BOOKING_SUPABASE_SECRET:key};assert.equal(familyProfileEnabled(config),true);assert.equal(publicFamilyProfileConfigured(config),false);
+  for(const path of ['/professionnelle/cabinet-a','/professionnelle/cabinet-a/photo/portrait']){const r=await handler(new Request('https://beta.example'+path),config);assert.equal(r.status,503);assert.equal(await r.text(),'Cette fiche n’est pas disponible pour le moment.');}
+ }
+ assert.equal(calls,0);const own=fixture({...env,NAITEA_BOOKING_SUPABASE_SECRET:undefined});assert.equal((await own.req('/api/family-preview',{headers})).status,200);assert.equal(publicFamilyProfileConfigured(env),true);assert.equal(publicFamilyProfileConfigured({...env,NAITEA_FAMILY_PROFILE_ENABLED:'false'}),false);
+});
 test('family view is opt-in and read-only; disabled and malformed requests stop before provider access',async()=>{
  let calls=0;const handler=createProfessionalFamilyHandler({fetchImpl:async()=>{calls++;throw Error();}});
  assert.equal(familyProfileEnabled({}),false);
