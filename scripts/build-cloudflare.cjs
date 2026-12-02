@@ -1,6 +1,7 @@
 /* Build an explicit public directory. Never upload the repository as assets. */
 const fs = require('node:fs');
 const path = require('node:path');
+const { execFileSync } = require('node:child_process');
 const { createHandler } = require('../api/landing.js');
 const ROOT = path.resolve(__dirname, '..');
 const OUTPUT = path.join(ROOT, 'dist', 'public');
@@ -109,6 +110,10 @@ naiteaLoadAuth();`);
   // The asset binding may omit Content-Length; the Worker needs exact lengths for seeking.
   const videos = Object.fromEntries(files.filter(f => f.endsWith('.mp4')).map(f => ['/' + f, fs.statSync(path.join(OUTPUT, f)).size]));
   fs.writeFileSync(path.join(ROOT, 'dist', 'video-sizes.json'), JSON.stringify(videos) + '\n');
+  // Public repository revision only. Keep the generated file outside the asset directory.
+  let commit=null;
+  try{const value=execFileSync('git',['rev-parse','--verify','HEAD'],{cwd:ROOT,encoding:'utf8',stdio:['ignore','pipe','ignore']}).trim();if(/^[a-f0-9]{40}$/.test(value))commit=value;}catch{}
+  fs.writeFileSync(path.join(ROOT,'dist','build-info.json'),JSON.stringify({commit})+'\n');
   return manifest;
 }
 if (require.main === module) {

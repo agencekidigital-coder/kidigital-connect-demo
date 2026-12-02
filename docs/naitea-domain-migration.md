@@ -29,6 +29,7 @@ Dans Workers & Pages → `naitea-beta` → Settings → Builds :
 - Build command : `npm run build:cloudflare` ; deploy command : `npx wrangler deploy` ; répertoire racine `/`.
 - Vérifier les variables/secrets du déploiement stable : `SUPABASE_PUBLISHABLE_KEY` du projet actuel et `NAITEA_BOOKING_SUPABASE_SECRET` déjà utilisé pour les photos/fiches publiques. La seconde reste un secret serveur. Aucun secret Stripe/Brevo n’est nécessaire pour ouvrir cette phase de configuration.
 - Déployer le commit préparé, vérifier `/api/deployment` sur le Worker stable : `preparationOnly`, `professionalSetup`, `familyProfile`, `cohortAccess`, `servicePersistence` et `publicProfilePersistence` vrais ; `realBookings`, `payments` et `invoices` faux.
+- Changer le champ Production branch n’a pas valeur de confirmation du déploiement. Un « Retry » sur un ancien build peut reprendre son ancien commit. Vérifier la branche et le SHA du **nouveau** build, son succès, puis le déploiement Production correspondant. Un nouveau push sur la branche configurée déclenche un nouveau build. L’API de diagnostic expose désormais `commit`, issu du dépôt lors du build, pour distinguer précisément les versions ; il ne s’agit pas d’un secret ou d’un changement de droits.
 
 ## 3. Activer le DNS et les domaines personnalisés
 

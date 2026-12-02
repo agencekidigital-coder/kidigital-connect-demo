@@ -69,6 +69,7 @@ test('the Cloudflare build publishes only selected pages and resources, never re
   assert(manifest.files.every(f => f.startsWith('assets/') || ['index.html', 'pro.html', 'connexion.html', 'bienvenue.html', 'compte.html', 'mes-ateliers.html', 'invitation.html', 'administration.html', 'apercu-familles.html'].includes(f)));
   assert(!manifest.files.some(f => /(^|\/)(\.git|server|supabase|api|tests|docs|node_modules|\.env|\.dev.vars)(\/|$)/.test(f) || f.endsWith('.zip')));
   assert(!manifest.files.some(f => f.endsWith('.md') || f.startsWith('assets/landing/narration/')));
+  assert(!manifest.files.includes('build-info.json'));
   const html = fs.readFileSync(path.join(OUTPUT, 'index.html'), 'utf8');
   assert(!html.includes('{{') && !html.includes('data-preview-testimonials'));
   assert(html.includes('name="robots" content="noindex, nofollow"'));
@@ -180,6 +181,7 @@ test('unconnected Google, AI and legacy payment routes stay blocked independentl
     assert.equal((await request(route, {}, 'POST')).status, 405);
   }
   const policy = await (await request('/api/deployment')).json();
+  assert(policy.commit===null||/^[a-f0-9]{40}$/.test(policy.commit));
   for (const flag of ['realBookings', 'payments', 'admin', 'sms', 'remoteAI', 'google', 'meta']) assert.equal(policy[flag], false);
 });
 
