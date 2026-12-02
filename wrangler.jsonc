@@ -18,11 +18,15 @@
     "command": "npm test && npm run build:cloudflare"
   },
   "vars": {
+    "NAITEA_BETA_SETUP_ONLY": "true",
+    "NAITEA_FAMILY_PROFILE_ENABLED": "true",
     "NAITEA_AUTH_ENABLED": "true",
     "NAITEA_PROFILE_ENABLED": "true",
-    "NAITEA_COHORT_ACCESS_ENABLED": "false",
-    "NAITEA_WORKSHOPS_ENABLED": "false",
-    "NAITEA_PUBLICATION_ENABLED": "false",
+    "NAITEA_COHORT_ACCESS_ENABLED": "true",
+    "NAITEA_WORKSHOPS_ENABLED": "true",
+    "NAITEA_PUBLICATION_ENABLED": "true",
+    "SUPABASE_URL": "https://eedbpqawsrkopoonqpbx.supabase.co",
+    "NAITEA_BOOKING_ORIGIN": "https://naitea.fr",
     "NAITEA_BOOKINGS_ENABLED": "false",
     "NAITEA_MANUAL_RECEIPTS_ENABLED": "false",
     "NAITEA_TEST_INVOICES_ENABLED": "false",

@@ -46,6 +46,24 @@ test('synced family pages unlock read-only presentation while all booking and fi
  for(const path of ['/api/manual-bookings','/api/stripe-test-connect','/reservation/confirmer','/atelier/exemple/reserver','/accompagnement-sommeil-lille'])assert.equal((await request(path,env)).status,423,path);
 });
 
+test('the official domain serves the current app and canonical landing with setup controls before DNS attachment',async()=>{
+ const config=JSON.parse(fs.readFileSync(path.resolve(__dirname,'../wrangler.jsonc'))),env=environment({...config.vars,SUPABASE_PUBLISHABLE_KEY:'sb_publishable_'+'p'.repeat(30)});
+ const get=p=>worker.fetch(new Request('https://naitea.fr'+p),env,{});
+ for(const p of ['/','/pro','/connexion.html','/apercu-familles','/bienvenue.html'])assert.equal((await get(p)).status,200,p);
+ const landing=await(await get('/')).text();assert(landing.includes('rel="canonical" href="https://naitea.fr/"'));assert(!landing.includes('naitea-render.invalid'));
+ const flags=await(await get('/api/deployment')).json();assert.equal(flags.professionalSetup,true);assert.equal(flags.familyProfile,true);assert.equal(flags.cohortAccess,true);assert.equal(flags.realBookings,false);assert.equal(flags.payments,false);assert.equal(flags.invoices,false);
+ for(const p of ['/api/stripe-test-connect','/api/manual-bookings','/reservation/confirmer'])assert.equal((await get(p)).status,423,p);
+});
+
+test('www and HTTP redirect before rendering, retain the exact auth path and never replay submitted forms',async()=>{
+ const env={ASSETS:{fetch(){throw Error('No assets/provider calls are allowed before canonical redirect');}}};
+ for(const origin of ['https://www.naitea.fr','http://naitea.fr','http://www.naitea.fr']){
+  const r=await worker.fetch(new Request(origin+'/connexion.html?mode=login'),env,{});assert.equal(r.status,308);assert.equal(r.headers.get('Location'),'https://naitea.fr/connexion.html?mode=login');assert.equal(r.headers.get('Referrer-Policy'),'no-referrer');
+ }
+ const submitted=await worker.fetch(new Request('https://www.naitea.fr/api/account',{method:'PATCH',body:'private'}),env,{});assert.equal(submitted.status,421);assert.equal(submitted.headers.get('Location'),null);
+ const malformed=await worker.fetch(new Request('https://www.naitea.fr/%00'),env,{});assert.equal(malformed.status,400);assert.equal(malformed.headers.get('Location'),null);
+});
+
 test('the Cloudflare build publishes only selected pages and resources, never repository internals', () => {
   for (const file of ['index.html', 'pro.html', 'connexion.html', 'bienvenue.html', 'compte.html', 'mes-ateliers.html', 'assets/pro-workspace.css', 'assets/landing/favicon-transparent.png', 'assets/landing/demo-pro.mp4', 'assets/berceau/transparent/naitea-logo.png']) assert(manifest.files.includes(file));
   assert(manifest.files.every(f => f.startsWith('assets/') || ['index.html', 'pro.html', 'connexion.html', 'bienvenue.html', 'compte.html', 'mes-ateliers.html', 'invitation.html', 'administration.html', 'apercu-familles.html'].includes(f)));

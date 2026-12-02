@@ -21,6 +21,7 @@ import { createAccountHandler } from '../server/account-profile.mjs';
 import { createAccessHandler, accessEnabled } from '../server/cohort-access.mjs';
 import { preparationOnly, preparationBlocked, preparationResponse } from '../server/beta-preparation.mjs';
 import {createProfessionalFamilyHandler,familyProfileEnabled} from '../server/professional-family-page.mjs';
+import {domainRedirect} from '../server/domain-routing.mjs';
 import fontHandler from '../api/font.js';
 import draftHandler from '../api/review-reply.js';
 import videoSizes from '../dist/video-sizes.json' with { type: 'json' };
@@ -58,7 +59,7 @@ const stripeTestHandler = createStripeTestHandler();
 function guard(response, request, { embed = false, auth = false, account = false } = {}) {
   const headers = new Headers(response.headers);
   headers.set('X-Content-Type-Options', 'nosniff');
-  headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+  if(!headers.has('Referrer-Policy'))headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
   headers.set('X-Robots-Tag', 'noindex, nofollow');
   headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=()');
   // Compatible with the existing inline editor. This is not a complete XSS policy.
@@ -277,7 +278,7 @@ export default {
     let response;
     const url = new URL(request.url);
     const pathname = validPath(url.pathname);
-    try { response = await route(request, env, ctx, pathname); }
+    try { response = pathname?domainRedirect(request):null;response??=await route(request, env, ctx, pathname); }
     catch { response = json({ error: 'Le service est temporairement indisponible.' }, 503); }
     return guard(response, request, {
       auth: ['/connexion.html', '/bienvenue', '/bienvenue.html', '/compte', '/compte.html', '/mes-ateliers', '/mes-ateliers.html', '/administration', '/administration.html', '/invitation', '/invitation.html'].includes(pathname),
