@@ -63,7 +63,7 @@ function create(d){
    const result=await action(uid);if(!safe(v,uid))return;
    if(result.error){const code=result.error.code;throw Error(result.appointmentConflict?'Ce créneau vient d’être occupé. Clique sur Voir les créneaux disponibles pour actualiser.':code==='23P01'?'Cette plage chevauche une disponibilité existante.':code==='23505'?'Cette plage ou date existe déjà.':code==='23514'?'Vérifie les horaires et la durée de la séance.':'Enregistrement non confirmé. Actualise avant de réessayer.');}
    if(!result.data||Array.isArray(result.data)&&result.data.length!==1)throw Error('Modification non confirmée. Actualise la page.');
-   edit=null;ruleEdit=null;detailId=null;if(result.nextFilter)offerFilter=result.nextFilter;if(result.appointmentDay)agendaDay=result.appointmentDay;busy=false;await load();if(current()&&owner===uid&&loaded){notice=success+(result.coverWarning?' '+result.coverWarning:'');paint();}
+   root.NaiteaProfileEditor?.changed();edit=null;ruleEdit=null;detailId=null;if(result.nextFilter)offerFilter=result.nextFilter;if(result.appointmentDay)agendaDay=result.appointmentDay;busy=false;await load();if(current()&&owner===uid&&loaded){notice=success+(result.coverWarning?' '+result.coverWarning:'');paint();}
   }catch(e){if(safe(v,uid))status.textContent=e.message||'Action non confirmée.';}
   finally{if(safe(v,uid)){busy=false;controls.forEach((e,i)=>e.disabled=prev[i]);}}
  }
@@ -253,7 +253,7 @@ function create(d){
    const selected=available.find(s=>s.id===sel.value)||available[0];chosen=selected.id;
    panel.append(text('p','Durée : '+selected.duration_minutes+' min · pause entre séances : '+selected.buffer_minutes+' min'));
    const toolbar=node('div','naitea-family-actions');
-   toolbar.append(button(allPlanning?'Voir cet accompagnement':'Voir tous mes accompagnements',()=>{allPlanning=!allPlanning;paint();}),button(parentPreview?'Masquer l’aperçu familles':'Aperçu côté familles',()=>{parentPreview=!parentPreview;paint();}));
+   toolbar.append(button(allPlanning?'Voir cet accompagnement':'Voir tous mes accompagnements',()=>{allPlanning=!allPlanning;paint();}),button(parentPreview?'Masquer l’aperçu familles':'Aperçu côté familles',()=>{if(preparationOnly){root.open('/apercu-familles','_blank','noopener');return;}parentPreview=!parentPreview;paint();}));
    toolbar.append(button('Ajouter des disponibilités',()=>{ruleEdit={weekday:1};paint();document.getElementById('naiteaPlanningForm')?.scrollIntoView({block:'nearest',behavior:'smooth'});},true));panel.append(toolbar);
    const legend=node('div','naitea-planning-legend');
    for(const k of Object.keys(MODES)){const tag=text('span',MODES[k]);tag.className='naitea-planning-tag mode-'+k;legend.append(tag);}panel.append(legend);

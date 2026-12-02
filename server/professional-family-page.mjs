@@ -1,0 +1,84 @@
+import publicConfig from './public-config.cjs';
+import page from '../assets/professional-page.js';
+import {bytes} from './public-workshop.mjs';
+const UUID=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
+const SLUG=/^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const PROFILE='business_name,public_details_enabled,public_email,public_phone,public_website,public_google_url,google_reviews_visible,google_rating,google_review_count,google_reviews_updated_at,workshop_catalog_slug,profile_details,profile_revision';
+const SERVICE='id,title,description,duration_minutes,price_cents,status,modalities,modality,audience,location,booking_city';
+const WORKSHOP='id,title,description,starts_at,price_cents,pricing_unit,status,category,duration_label,timezone_name,modality,venue_name,venue_street,venue_postal_code,venue_city,video_platform,target_audiences';
+const buckets={portrait:'naitea-professional-portraits',services:'naitea-service-covers',workshops:'naitea-workshop-covers'};
+export const familyProfileEnabled=env=>env.NAITEA_FAMILY_PROFILE_ENABLED==='true'&&env.NAITEA_AUTH_ENABLED==='true'&&env.NAITEA_WORKSHOPS_ENABLED==='true'&&!!publicConfig.readPublicConfig(env);
+export function createProfessionalFamilyHandler({fetchImpl=globalThis.fetch}={}){return async(request,env={})=>{
+ const url=new URL(request.url),own=url.pathname==='/api/family-preview';
+ const headers={'Cache-Control':own?'private, no-store':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Robots-Tag':'noindex, nofollow',...(own?{Vary:'Authorization'}:{})};
+ const json=(status,value)=>new Response(request.method==='HEAD'?null:JSON.stringify(value),{status,headers:{...headers,'Content-Type':'application/json; charset=utf-8'}});
+ const fail=(status)=>own?json(status,{error:status===401?'Reconnecte-toi pour ouvrir ton aperçu.':status===403?'Ton accès à la bêta doit être actif.':'Cette fiche n’est pas disponible pour le moment.'}):new Response(request.method==='HEAD'?null:'Cette fiche n’est pas disponible pour le moment.',{status,headers:{...headers,'Content-Type':'text/plain; charset=utf-8'}});
+ if(!familyProfileEnabled(env))return fail(423);
+ if(!['GET','HEAD'].includes(request.method))return new Response(null,{status:405,headers:{...headers,Allow:'GET, HEAD'}});
+ if(request.headers.get('sec-fetch-site')==='cross-site'&&own||request.headers.get('origin')&&request.headers.get('origin')!==url.origin&&own)return fail(403);
+ const config=publicConfig.readPublicConfig(env);
+ const call=(path,options={})=>fetchImpl(new URL(path,config.url).href,{redirect:'manual',signal:AbortSignal.timeout(10000),...options});
+ async function read(path,h,max=2*1024*1024,options={}){
+  const response=await call(path,{...options,headers:{...h,...options.headers}});
+  if(!response.ok){response.body?.cancel().catch(()=>{});throw Error('Provider unavailable');}
+  return JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await bytes(response,max)));
+ }
+ function rows(value,owner){if(!Array.isArray(value)||value.some(x=>x.professional_id!==owner||!UUID.test(x.id)))throw Error('Invalid projection');return value;}
+ let model,providerHeaders,photoKind,photoId;
+ try{
+  if(own){
+   const keys=[...url.searchParams.keys()];photoKind=url.searchParams.get('photo');photoId=url.searchParams.get('id');
+   if(keys.length&&(keys.length!==(photoKind==='portrait'?1:2)||keys.some(k=>!['photo','id'].includes(k))||!Object.hasOwn(buckets,photoKind)||photoKind!=='portrait'&&!UUID.test(photoId)))return fail(400);
+   const token=request.headers.get('authorization')||'';
+   if(!/^Bearer [A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(token)||token.length>8200)return fail(401);
+   providerHeaders={apikey:config.publishableKey,Authorization:token,Accept:'application/json'};
+   const response=await call('/auth/v1/user',{headers:providerHeaders});
+   if(!response.ok){response.body?.cancel().catch(()=>{});return fail([401,403].includes(response.status)?401:503);}
+   const user=JSON.parse(new TextDecoder().decode(await bytes(response,65536)));
+   if(!UUID.test(user?.id)||user.is_anonymous===true)return fail(401);
+   const owner=user.id.toLowerCase(),profileRows=await read('/rest/v1/naitea_profiles?id=eq.'+owner+'&select=id,'+PROFILE+'&limit=1',providerHeaders,65536);
+   if(!Array.isArray(profileRows)||profileRows.length!==1||profileRows[0].id!==owner)return fail(403);
+   if(photoKind&&photoKind!=='portrait'){
+    const table=photoKind==='services'?'naitea_services':'naitea_workshops';
+    const found=rows(await read('/rest/v1/'+table+'?professional_id=eq.'+owner+'&id=eq.'+photoId+'&select=id,professional_id&limit=1',providerHeaders,4096),owner);
+    if(found.length!==1)return fail(404);
+   }
+   model={owner_id:owner,profile:Object.fromEntries(PROFILE.split(',').map(k=>[k,profileRows[0][k]]))};
+   if(!photoKind){
+    const [services,workshops,portraits,servicePhotos,workshopPhotos]=await Promise.all([
+     read('/rest/v1/naitea_services?professional_id=eq.'+owner+'&select=professional_id,'+SERVICE+'&order=created_at.asc,id.asc&limit=101',providerHeaders),
+     read('/rest/v1/naitea_workshops?professional_id=eq.'+owner+'&select=professional_id,'+WORKSHOP+'&order=created_at.asc,id.asc&limit=101',providerHeaders),
+     ...Object.values(buckets).map(bucket=>read('/storage/v1/object/list/'+bucket,providerHeaders,128000,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prefix:owner+'/',limit:1000,offset:0,sortBy:{column:'name',order:'asc'}})}))
+    ]);
+    const names=value=>{if(!Array.isArray(value))throw Error('Invalid images');return new Set(value.map(x=>x.name));};
+    const portraitNames=names(portraits),serviceNames=names(servicePhotos),workshopNames=names(workshopPhotos);
+    model.has_portrait=portraitNames.has('profile.jpg');
+    model.services=rows(services,owner).slice(0,100).map(s=>({...Object.fromEntries(SERVICE.split(',').map(k=>[k,s[k]])),has_cover:serviceNames.has(s.id+'.jpg')}));
+    model.workshops=rows(workshops,owner).slice(0,100).map(w=>({...Object.fromEntries(WORKSHOP.split(',').map(k=>[k,w[k]])),has_cover:workshopNames.has(w.id+'.jpg')}));
+    model.truncated=services.length>100||workshops.length>100;
+   }
+  }else{
+   const match=/^\/professionnelle\/([a-z0-9-]{1,180})(?:\/photo\/(portrait|services|workshops)(?:\/([a-f0-9-]{36}))?)?$/.exec(url.pathname);
+   if(!match||!SLUG.test(match[1])||url.search||match[2]&&((match[2]==='portrait')===!!match[3])||match[3]&&!UUID.test(match[3]))return fail(404);
+   const service=env.NAITEA_BOOKING_SUPABASE_SECRET;
+   if(typeof service!=='string'||!/^sb_secret_[A-Za-z0-9_-]{20,200}$/.test(service))return fail(503);
+   providerHeaders={apikey:service,Accept:'application/json'};
+   model=await read('/rest/v1/rpc/naitea_professional_family_page',providerHeaders,2*1024*1024,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({p_slug:match[1]})});
+   if(!model||!UUID.test(model.owner_id)||model.profile?.public_details_enabled!==true||model.profile.workshop_catalog_slug!==match[1]||!Array.isArray(model.services)||!Array.isArray(model.workshops)||model.services.some(s=>!UUID.test(s.id)||s.status!=='active')||model.workshops.some(w=>!UUID.test(w.id)||w.status!=='published'))return fail(404);
+   photoKind=match[2];photoId=match[3];
+   if(photoKind&&(photoKind==='portrait'?!model.has_portrait:!model[photoKind]?.some(x=>x.id===photoId&&x.has_cover)))return fail(404);
+   const base='/professionnelle/'+match[1]+'/photo/';
+   if(!photoKind){model.portrait_url=model.has_portrait?base+'portrait':'';for(const kind of ['services','workshops'])model[kind]=model[kind].map(x=>({...x,photo_url:x.has_cover?base+kind+'/'+x.id:''}));}
+  }
+  if(photoKind){
+   const response=await call('/storage/v1/object/authenticated/'+buckets[photoKind]+'/'+model.owner_id+'/'+(photoKind==='portrait'?'profile':photoId)+'.jpg',{headers:providerHeaders});
+   if(!response.ok||response.headers.get('content-type')?.split(';')[0]!=='image/jpeg'){response.body?.cancel().catch(()=>{});return fail(404);}
+   const content=await bytes(response,2*1024*1024);
+   if(content.length<3||content[0]!==255||content[1]!==216||content[2]!==255)return fail(404);
+   return new Response(request.method==='HEAD'?null:content,{headers:{...headers,'Content-Type':'image/jpeg'}});
+  }
+  if(own){delete model.owner_id;return json(200,model);}
+  const html='<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>'+page.esc(model.profile.business_name||'Fiche professionnelle')+' | Naïtea</title><link rel="icon" href="/assets/landing/favicon-transparent.png"><link rel="stylesheet" href="/assets/professional-page.css"></head><body><header class="family-header"><a href="/decouvrir"><img src="/assets/berceau/transparent/naitea-logo.png" alt="Naïtea" width="150" height="50"></a></header><main class="family-main">'+page.render(model)+'</main><footer class="family-footer">Fiche mise à jour par la professionnelle sur Naïtea.</footer></body></html>';
+  return new Response(request.method==='HEAD'?null:html,{headers:{...headers,'Content-Type':'text/html; charset=utf-8'}});
+ }catch{return fail(503);}
+};}

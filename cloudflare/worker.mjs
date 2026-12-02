@@ -20,6 +20,7 @@ import {createStripeTestHandler} from '../server/stripe-test-connect.mjs';
 import { createAccountHandler } from '../server/account-profile.mjs';
 import { createAccessHandler, accessEnabled } from '../server/cohort-access.mjs';
 import { preparationOnly, preparationBlocked, preparationResponse } from '../server/beta-preparation.mjs';
+import {createProfessionalFamilyHandler,familyProfileEnabled} from '../server/professional-family-page.mjs';
 import fontHandler from '../api/font.js';
 import draftHandler from '../api/review-reply.js';
 import videoSizes from '../dist/video-sizes.json' with { type: 'json' };
@@ -35,6 +36,7 @@ const json = (body, status = 200, headers = {}) => new Response(JSON.stringify(b
 const unavailable = () => json({ error: 'Bientôt disponible. Cette fonction est désactivée dans cet aperçu.', code: 'FEATURE_UNAVAILABLE' }, 423);
 const invoiceAutomationHandler=createInvoiceAutomationHandler();
 const accountHandler = createAccountHandler();
+const professionalFamilyHandler=createProfessionalFamilyHandler();
 const accessHandler = createAccessHandler();
 const workshopsHandler = createWorkshopsHandler();
 const publicWorkshopHandler = createPublicWorkshopHandler();
@@ -62,6 +64,8 @@ function guard(response, request, { embed = false, auth = false, account = false
   // Compatible with the existing inline editor. This is not a complete XSS policy.
   headers.set('Content-Security-Policy', "base-uri 'self'; object-src 'none'" + (embed ? '' : "; frame-ancestors " + (auth ? "'none'" : "'self'")));
   if (account) headers.set('Content-Security-Policy', "default-src 'none'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self' https://*.supabase.co");
+  if(['/apercu-familles','/apercu-familles.html'].includes(new URL(request.url).pathname))headers.set('Content-Security-Policy',"default-src 'none'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'none'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self'; font-src 'self'; img-src 'self' blob:; connect-src 'self' https://*.supabase.co");
+  if(new URL(request.url).pathname.startsWith('/professionnelle/')){headers.set('Content-Security-Policy',"default-src 'none'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'none'; style-src 'self'; font-src 'self'; img-src 'self'");headers.set('Referrer-Policy','no-referrer');}
   if (/^\/ateliers?\//.test(new URL(request.url).pathname)) {
     const u=new URL(request.url);
     const publicEmbed=u.searchParams.get('embed')==='1'&&/^\/ateliers?\/[a-zA-Z0-9-]{1,180}$/.test(u.pathname);
@@ -192,6 +196,7 @@ async function route(request, env, ctx, pathname) {
   if (!pathname) return json({ error: 'Adresse invalide.' }, 400);
   if (preparationOnly(env) && preparationBlocked(pathname, url.searchParams)) return preparationResponse(pathname);
   if (pathname === '/api/account') return accountHandler(request, env);
+  if(pathname==='/api/family-preview'||pathname.startsWith('/professionnelle/'))return professionalFamilyHandler(request,env);
   if (['/api/access','/api/admin','/api/admin/support'].includes(pathname)) return accessHandler(request,env);
   if (pathname === '/api/stripe-test-connect') return stripeTestHandler(request,env);
   if (pathname === '/api/workshops') return workshopsHandler(request, env);
@@ -233,8 +238,8 @@ async function route(request, env, ctx, pathname) {
   if (!['GET', 'HEAD'].includes(request.method)) return json({ error: 'Méthode non autorisée.' }, 405, { Allow: 'GET, HEAD' });
   if (pathname === '/api/deployment') {
     const persistence = env.NAITEA_AUTH_ENABLED === 'true' && env.NAITEA_WORKSHOPS_ENABLED === 'true' && !!publicConfig.readPublicConfig(env);
-    return json({ ...capabilities, preparationOnly: preparationOnly(env), professionalSetup: preparationOnly(env) && persistence && accessEnabled(env), servicePersistence: persistence, publicProfilePersistence: persistence,
-      cohortAccess:accessEnabled(env), testInvoicesAvailable:checkoutEnabled(env)&&url.origin===bookingConfig(env)?.origin, testInvoicesConfigured:testInvoicesEnabled(env)&&url.origin===bookingConfig(env)?.origin, manualReceiptsConfigured:manualReceiptsEnabled(env)&&url.origin===bookingConfig(env)?.origin, workshopCheckoutConfigured:checkoutEnabled(env)&&url.origin===bookingConfig(env)?.origin, realBookings: !!bookingConfig(env) && url.origin===bookingConfig(env).origin, workshopPublication: !preparationOnly(env) && env.NAITEA_PUBLICATION_ENABLED === 'true' && persistence, workshopPersistence: persistence, accountProfile: env.NAITEA_AUTH_ENABLED === 'true' && env.NAITEA_PROFILE_ENABLED === 'true' && !!publicConfig.readPublicConfig(env) });
+    return json({ ...capabilities, businessData:persistence?'account-business-data':'fictional-browser-only', preparationOnly: preparationOnly(env), professionalSetup: preparationOnly(env) && persistence && accessEnabled(env), servicePersistence: persistence, publicProfilePersistence: persistence, familyProfile:familyProfileEnabled(env), familyProfileReadOnly:familyProfileEnabled(env),
+      cohortAccess:accessEnabled(env), testInvoicesAvailable:checkoutEnabled(env)&&url.origin===bookingConfig(env)?.origin, testInvoicesConfigured:testInvoicesEnabled(env)&&url.origin===bookingConfig(env)?.origin, manualReceiptsConfigured:manualReceiptsEnabled(env)&&url.origin===bookingConfig(env)?.origin, workshopCheckoutConfigured:checkoutEnabled(env)&&url.origin===bookingConfig(env)?.origin, realBookings: !!bookingConfig(env) && url.origin===bookingConfig(env).origin, workshopPublication: (!preparationOnly(env)||familyProfileEnabled(env)) && env.NAITEA_PUBLICATION_ENABLED === 'true' && persistence, workshopPersistence: persistence, accountProfile: env.NAITEA_AUTH_ENABLED === 'true' && env.NAITEA_PROFILE_ENABLED === 'true' && !!publicConfig.readPublicConfig(env) });
   }
   if (pathname === '/api/public-config') {
     const config = env.NAITEA_AUTH_ENABLED === 'true' ? publicConfig.readPublicConfig(env) : null;
@@ -257,6 +262,7 @@ async function route(request, env, ctx, pathname) {
   if ((pathname === '/' || pathname === '/decouvrir' || pathname === '/decouvrir/') && !(pathname === '/' && shared)) return landing(env, request);
   if (['/pro', '/pro/', '/index.html', '/familles', '/familles/', '/pro.html'].includes(pathname) || pathname === '/' && shared) return asset(env, request, '/pro.html');
   if (pathname === '/connexion.html') return asset(env, request, '/connexion.html');
+  if(['/apercu-familles','/apercu-familles.html'].includes(pathname))return asset(env,request,'/apercu-familles.html');
   if (['/bienvenue', '/bienvenue.html'].includes(pathname)) return asset(env, request, '/bienvenue.html');
   if (['/invitation', '/invitation.html'].includes(pathname)) return asset(env,request,'/invitation.html');
   if (['/administration', '/administration.html'].includes(pathname)) return asset(env,request,'/administration.html');

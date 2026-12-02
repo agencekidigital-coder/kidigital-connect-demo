@@ -1,7 +1,7 @@
 // A configuration-only beta: authenticated business setup remains available,
 // while all family entrypoints and financial operations stop before any fetch.
 export const preparationOnly = (env = {}) => env.NAITEA_BETA_SETUP_ONLY === 'true';
-const SETUP_APIS = new Set(['/api/account', '/api/access', '/api/admin', '/api/admin/support', '/api/workshops', '/api/deployment', '/api/public-config', '/api/font']);
+const SETUP_APIS = new Set(['/api/account', '/api/access', '/api/admin', '/api/admin/support', '/api/workshops', '/api/deployment', '/api/public-config', '/api/font', '/api/family-preview']);
 export function preparationBlocked(pathname, searchParams) {
   if (pathname === '/api' || pathname.startsWith('/api/')) return !SETUP_APIS.has(pathname);
   if (/^\/(?:reservation|atelier|ateliers|accompagnement)(?:\/|$)/.test(pathname) || /^\/accompagnement-/.test(pathname)) return true;

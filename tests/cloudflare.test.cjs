@@ -38,9 +38,17 @@ test('legacy fragment links retain their workshop without creating an open redir
   assert.equal(legacyDestination({ ...location, pathname: '/familles' }), '');
 });
 
+test('synced family pages unlock read-only presentation while all booking and financial endpoints remain closed',async()=>{
+ const env={NAITEA_BETA_SETUP_ONLY:'true',NAITEA_FAMILY_PROFILE_ENABLED:'true',NAITEA_AUTH_ENABLED:'true',NAITEA_WORKSHOPS_ENABLED:'true',NAITEA_PUBLICATION_ENABLED:'true',SUPABASE_URL:'https://exampleproject.supabase.co',SUPABASE_PUBLISHABLE_KEY:'sb_publishable_'+'p'.repeat(30)};
+ const flags=await(await request('/api/deployment',env)).json();assert.equal(flags.familyProfile,true);assert.equal(flags.familyProfileReadOnly,true);assert.equal(flags.workshopPublication,true);assert.equal(flags.realBookings,false);assert.equal(flags.payments,false);
+ const preview=await request('/apercu-familles',env);assert.equal(preview.status,200);assert.match(preview.headers.get('Content-Security-Policy'),/img-src 'self' blob:/);assert.match(preview.headers.get('Cache-Control'),/no-store/);
+ assert.equal((await request('/api/family-preview',env)).status,401);
+ for(const path of ['/api/manual-bookings','/api/stripe-test-connect','/reservation/confirmer','/atelier/exemple/reserver','/accompagnement-sommeil-lille'])assert.equal((await request(path,env)).status,423,path);
+});
+
 test('the Cloudflare build publishes only selected pages and resources, never repository internals', () => {
   for (const file of ['index.html', 'pro.html', 'connexion.html', 'bienvenue.html', 'compte.html', 'mes-ateliers.html', 'assets/pro-workspace.css', 'assets/landing/favicon-transparent.png', 'assets/landing/demo-pro.mp4', 'assets/berceau/transparent/naitea-logo.png']) assert(manifest.files.includes(file));
-  assert(manifest.files.every(f => f.startsWith('assets/') || ['index.html', 'pro.html', 'connexion.html', 'bienvenue.html', 'compte.html', 'mes-ateliers.html', 'invitation.html', 'administration.html'].includes(f)));
+  assert(manifest.files.every(f => f.startsWith('assets/') || ['index.html', 'pro.html', 'connexion.html', 'bienvenue.html', 'compte.html', 'mes-ateliers.html', 'invitation.html', 'administration.html', 'apercu-familles.html'].includes(f)));
   assert(!manifest.files.some(f => /(^|\/)(\.git|server|supabase|api|tests|docs|node_modules|\.env|\.dev.vars)(\/|$)/.test(f) || f.endsWith('.zip')));
   assert(!manifest.files.some(f => f.endsWith('.md') || f.startsWith('assets/landing/narration/')));
   const html = fs.readFileSync(path.join(OUTPUT, 'index.html'), 'utf8');

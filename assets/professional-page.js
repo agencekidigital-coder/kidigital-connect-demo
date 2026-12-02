@@ -1,0 +1,56 @@
+/* One presentation for the authenticated preview and the read-only public page. */
+(function(root,factory){'use strict';const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.NaiteaProfessionalPage=api;})(globalThis,function(){
+ 'use strict';
+ const fields={job:160,city:160,headline:200,approach:3000,hours:2000,areas:1000,qualifications:3000,accessibility:1000,cancellation:2000,cancellationURL:1000,instagram:1000,facebook:1000,tiktok:1000,linkedin:1000,whatsapp:30};
+ const lists=['specialties','audiences','languages'];
+ const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ function safeURL(value){try{const u=new URL(value);return u.protocol==='https:'&&!u.username&&!u.password&&u.href.length<=1200?u.href:'';}catch{return '';}}
+ function details(input){
+  if(!input||typeof input!=='object'||Array.isArray(input))throw Error('Vérifie le contenu de ta fiche.');
+  const out={};
+  for(const [k,v]of Object.entries(input)){
+   if(Object.hasOwn(fields,k)){
+    if(typeof v!=='string'||v.length>fields[k]||/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]/.test(v))throw Error('Vérifie les champs de ta fiche.');
+    const clean=v.normalize('NFC').trim();
+    if(['cancellationURL','instagram','facebook','tiktok','linkedin'].includes(k)&&clean&&!safeURL(clean))throw Error('Les liens doivent commencer par https://.');
+    if(k==='whatsapp'&&clean&&!/^\+?[0-9 ()-]{6,30}$/.test(clean))throw Error('Vérifie le numéro WhatsApp avec son indicatif pays.');
+    out[k]=clean;
+   }else if(lists.includes(k)){
+    if(!Array.isArray(v)||v.length>30||v.some(x=>typeof x!=='string'||x.length>100||/[\u0000-\u001f\u007f-\u009f]/.test(x)))throw Error('Limite chaque liste à 30 mots clés de 100 caractères.');
+    out[k]=[...new Set(v.map(x=>x.normalize('NFC').trim()).filter(Boolean))];
+   }else throw Error('Champ de fiche inconnu.');
+  }
+  return out;
+ }
+ const para=value=>esc(value).replace(/\r?\n/g,'<br>');
+ const chips=values=>Array.isArray(values)&&values.length?'<ul class="family-tags">'+values.map(v=>'<li>'+esc(v)+'</li>').join('')+'</ul>':'';
+ const modes={practice:'En cabinet',home:'À domicile',video:'En visio',phone:'Par téléphone'};
+ const money=cents=>Number.isSafeInteger(cents)&&cents>=0?new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}).format(cents/100):'';
+ function link(url,label,cls=''){const href=safeURL(url);return href?'<a class="'+cls+'" href="'+esc(href)+'" target="_blank" rel="noopener noreferrer">'+esc(label)+'</a>':'';}
+ function render(model,{privatePreview=false}={}){
+  const p=model.profile||{},d=p.profile_details||{},name=p.business_name||'Ma fiche professionnelle';
+  const services=(model.services||[]).filter(s=>privatePreview?s.status!=='archived':s.status==='active');
+  const workshops=(model.workshops||[]).filter(w=>privatePreview?w.status!=='cancelled':w.status==='published');
+  const photo=(src,alt,cls)=>src?'<img class="'+cls+'" src="'+esc(src)+'" alt="'+esc(alt)+'" loading="lazy">':'';
+  const socials=['instagram','facebook','tiktok','linkedin'].map(k=>link(d[k],{instagram:'Instagram',facebook:'Facebook',tiktok:'TikTok',linkedin:'LinkedIn'}[k])).join('');
+  const digits=typeof d.whatsapp==='string'?d.whatsapp.replace(/\D/g,''):'';
+  const whatsapp=/^[1-9][0-9]{6,14}$/.test(digits)?link('https://wa.me/'+digits+'?text='+encodeURIComponent('Bonjour '+name+', je souhaite en savoir plus sur vos accompagnements.'),'WhatsApp'):'';
+  const contact=(p.public_phone&&/^[+0-9 ().-]{3,40}$/.test(p.public_phone)?'<a href="tel:'+esc(p.public_phone.replace(/[^\d+]/g,''))+'">☎ '+esc(p.public_phone)+'</a>':'')+(p.public_email&&/^[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+$/.test(p.public_email)?'<a href="mailto:'+esc(encodeURIComponent(p.public_email))+'">Écrire un email</a>':'');
+  const serviceCards=services.map(s=>'<article class="family-offer">'+photo(s.photo_url,s.title,'family-cover')+'<div class="family-offer-content">'+(privatePreview?'<p class="family-state">'+(s.status==='draft'?'Brouillon privé':'Accompagnement actif')+'</p>':'')+'<h3>'+esc(s.title)+'</h3><p class="family-offer-meta">'+esc(s.duration_minutes)+' min · '+esc(money(s.price_cents))+'</p>'+chips((s.modalities?.length?s.modalities:[s.modality]).map(m=>modes[m]||'').filter(Boolean))+(s.description?'<p>'+para(s.description)+'</p>':'')+(s.audience?'<p>Pour : '+esc(s.audience)+'</p>':'')+(s.booking_city||s.location?'<p>'+esc(s.booking_city||s.location)+'</p>':'')+'</div></article>').join('');
+  const workshopCards=workshops.map(w=>{
+   let date='Date à préciser';try{if(w.starts_at)date=new Intl.DateTimeFormat('fr-FR',{dateStyle:'full',timeStyle:'short',timeZone:w.timezone_name||'Europe/Paris'}).format(new Date(w.starts_at));}catch{}
+   const location=w.modality==='video'?'En visio'+(w.video_platform?' · '+w.video_platform:''):[w.venue_name,w.venue_street,[w.venue_postal_code,w.venue_city].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+   return '<article class="family-offer">'+photo(w.photo_url,w.title,'family-cover')+'<div class="family-offer-content">'+(privatePreview?'<p class="family-state">'+(w.status==='draft'?'Brouillon privé':'Atelier publié')+'</p>':'')+'<h3>'+esc(w.title)+'</h3><p class="family-offer-meta">'+esc(date)+'</p><p class="family-offer-meta">'+esc([w.duration_label,money(w.price_cents)+(w.pricing_unit==='duo'?' / duo':'')].filter(Boolean).join(' · '))+'</p>'+(location?'<p>'+esc(location)+'</p>':'')+(w.description?'<p>'+para(w.description)+'</p>':'')+chips(w.target_audiences)+'</div></article>';
+  }).join('');
+  let review='';if(p.google_reviews_visible&&safeURL(p.public_google_url)&&Number.isFinite(Number(p.google_rating))&&p.google_rating>=1&&p.google_rating<=5&&Number.isInteger(p.google_review_count)&&p.google_review_count>0){review='<div class="family-reviews"><p><span aria-hidden="true">'+'★'.repeat(Math.round(p.google_rating))+'☆'.repeat(5-Math.round(p.google_rating))+'</span> '+esc(p.google_rating)+'/5 · '+esc(p.google_review_count)+' avis</p>'+link(p.public_google_url,'Consulter les avis Google')+'<p class="family-note">Note déclarée par la professionnelle, non vérifiée par Naïtea.</p></div>';}
+  const section=(title,value)=>value?'<section class="family-section"><h2>'+title+'</h2><p>'+para(value)+'</p></section>':'';
+  return '<header class="family-hero">'+(photo(model.portrait_url,'Portrait de '+name,'family-portrait')||'<div class="family-portrait family-avatar" aria-hidden="true">'+esc(name.slice(0,1))+'</div>')+'<div><h1>'+esc(name)+'</h1>'+(d.job?'<p class="family-profession">'+esc(d.job)+'</p>':'')+(d.city?'<p class="family-location">'+esc(d.city)+'</p>':'')+(d.headline?'<p>'+esc(d.headline)+'</p>':'')+'<div class="family-socials">'+contact+socials+whatsapp+link(p.public_website,'Découvrir mon site')+'</div>'+review+'</div></header>'+
+   '<nav class="family-section-nav" aria-label="Contenu de la fiche"><a href="#presentation">Présentation</a><a href="#accompagnements">Accompagnements</a><a href="#ateliers">Ateliers</a><a href="#pratique">Horaires et lieux</a></nav>'+
+   '<section id="presentation" class="family-section"><h2>Mon approche</h2>'+(d.approach?'<p>'+para(d.approach)+'</p>':'<p>La professionnelle prépare sa présentation.</p>')+chips(d.specialties)+chips(d.audiences)+'</section>'+
+   '<section id="accompagnements" class="family-section"><h2>Les accompagnements individuels</h2><div class="family-offers">'+(serviceCards||'<p>Les accompagnements seront présentés ici prochainement.</p>')+'</div></section>'+
+   '<section id="ateliers" class="family-section"><h2>Les ateliers collectifs</h2><div class="family-offers">'+(workshopCards||'<p>Les prochains ateliers seront annoncés ici.</p>')+'</div></section>'+
+   '<section id="pratique" class="family-section"><h2>Horaires et lieux</h2>'+(d.hours?'<p>'+para(d.hours)+'</p>':'')+(d.areas?'<p>'+para(d.areas)+'</p>':'')+chips(d.languages)+(d.accessibility?'<p>'+para(d.accessibility)+'</p>':'')+(!d.hours&&!d.areas?'<p>Les informations pratiques sont en cours de préparation.</p>':'')+'</section>'+section('Formations et spécialisations',d.qualifications)+section('Annulation et report',d.cancellation)+link(d.cancellationURL,'Consulter la politique d’annulation')+
+   '<aside class="family-opening"><img src="/assets/berceau/transparent/creneaux-disponibles.png" alt="" width="64" height="64"><div><h2>Les réservations ouvrent bientôt.</h2><p>Cette fiche présente les offres. La prise de rendez-vous, les inscriptions et les paiements seront ouverts à une prochaine étape.</p></div></aside>';
+ }
+ return{fields,lists,details,esc,safeURL,render};
+});

@@ -29,6 +29,10 @@
         const badge=text('span','Bientôt disponible');badge.className='naitea-beta-lock-badge';
         const icon=doc.createElementNS('http://www.w3.org/2000/svg','svg');icon.setAttribute('viewBox','0 0 24 24');icon.setAttribute('aria-hidden','true');icon.innerHTML='<rect x="5" y="10" width="14" height="11" rx="2"></rect><path d="M8 10V7a4 4 0 0 1 8 0v3"></path>';badge.prepend(icon);element.append(badge);
       }
+      if(flags.familyProfile===true){
+        for(const element of doc.querySelectorAll('[data-mode="parent"],[data-nav="parent"]')){element.dataset.naiteaFamilyPreview='true';element.title='Voir ma fiche et mes offres enregistrées côté familles';}
+        for(const link of doc.querySelectorAll('a[href="/familles"]'))link.href='/apercu-familles';
+      }
       const current=doc.querySelector('.sidebar [data-nav].active');
       const app=doc.getElementById('app');
       if(app&&current&&locked.has(current.dataset.nav)&&!doc.getElementById('naiteaSetupLockedPage')){
@@ -39,7 +43,7 @@
       const intro=doc.querySelector('.account-intro');if(intro&&intro.textContent!=='Ces informations sont enregistrées dans ton compte professionnel.')intro.textContent='Ces informations sont enregistrées dans ton compte professionnel.';
       const headerLink=doc.querySelector('.tester-header a[href="/pro"]');if(headerLink&&headerLink.textContent!=='Mon espace professionnel')headerLink.textContent='Mon espace professionnel';
     }
-    root.addEventListener('click',event=>{const target=event.target?.closest?.('[data-naitea-setup-lock]');if(!target)return;event.preventDefault();event.stopImmediatePropagation();showStatus();},true);
+    root.addEventListener('click',event=>{if(event.target?.closest?.('[data-naitea-family-preview]')){event.preventDefault();event.stopImmediatePropagation();root.open('/apercu-familles','_blank','noopener');return;}const target=event.target?.closest?.('[data-naitea-setup-lock]');if(!target)return;event.preventDefault();event.stopImmediatePropagation();showStatus();},true);
     root.addEventListener('keydown',event=>{if(!['Enter',' '].includes(event.key)||!event.target?.closest?.('[data-naitea-setup-lock]'))return;event.preventDefault();event.stopImmediatePropagation();showStatus();},true);
     const observer=new root.MutationObserver(()=>{if(pending)return;pending=true;root.queueMicrotask(()=>{pending=false;decorate();});});
     observer.observe(doc.body,{subtree:true,childList:true,attributes:true,attributeFilter:['class','hidden']});

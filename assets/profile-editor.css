@@ -1,0 +1,6 @@
+.naitea-profile-details{margin:28px 0;padding:24px;border:1px solid #e8d8c8;border-radius:16px;min-width:0}
+.naitea-profile-details legend{font-weight:700;padding:0 8px}
+.naitea-profile-details label{display:block;margin-bottom:20px}
+.naitea-profile-details input,.naitea-profile-details textarea{display:block;width:100%;margin-top:8px;box-sizing:border-box}
+.naitea-profile-details textarea{min-height:100px}
+@media(max-width:680px){.naitea-profile-details{padding:16px}}
