@@ -22,10 +22,11 @@ test('redirects never replay a login/password form to another origin or accept H
  assert.equal(domainRedirect(new Request('https://naitea.fr/pro',{headers:{Host:'www.naitea.fr'}})),null);
  for(const host of ['naitea.fr.example.test','www.naitea.fr.example.test','naitea-beta.agence-kidigital.workers.dev','127.0.0.1'])assert.equal(domainRedirect(new Request('http://'+host+'/')),null);
 });
-test('the stable domain deployment keeps setup, invitation controls and the existing Supabase project, with financial flags closed',()=>{
+test('the stable domain deployment enables voluntary family bookings with invitation controls and financial flags closed',()=>{
  const config=JSON.parse(readFileSync(new URL('../wrangler.jsonc',import.meta.url))),env=config.vars;
- for(const flag of ['NAITEA_BETA_SETUP_ONLY','NAITEA_FAMILY_PROFILE_ENABLED','NAITEA_AUTH_ENABLED','NAITEA_PROFILE_ENABLED','NAITEA_COHORT_ACCESS_ENABLED','NAITEA_WORKSHOPS_ENABLED','NAITEA_PUBLICATION_ENABLED'])assert.equal(env[flag],'true',flag);
- for(const flag of ['NAITEA_BOOKINGS_ENABLED','NAITEA_MANUAL_RECEIPTS_ENABLED','NAITEA_TEST_INVOICES_ENABLED','NAITEA_BOOKING_BILLING_ENABLED','NAITEA_INVOICE_AUTOMATION_ENABLED','NAITEA_INVOICE_ARCHIVE_ENABLED'])assert.equal(env[flag],'false',flag);
+ for(const flag of ['NAITEA_FAMILY_PROFILE_ENABLED','NAITEA_AUTH_ENABLED','NAITEA_PROFILE_ENABLED','NAITEA_COHORT_ACCESS_ENABLED','NAITEA_WORKSHOPS_ENABLED','NAITEA_PUBLICATION_ENABLED','NAITEA_BOOKINGS_ENABLED','NAITEA_FAMILY_BOOKINGS_ENABLED','NAITEA_FAMILY_BOOKING_SETTINGS_ENABLED'])assert.equal(env[flag],'true',flag);
+ for(const flag of ['NAITEA_BETA_SETUP_ONLY','NAITEA_MANUAL_RECEIPTS_ENABLED','NAITEA_TEST_INVOICES_ENABLED','NAITEA_BOOKING_BILLING_ENABLED','NAITEA_INVOICE_AUTOMATION_ENABLED','NAITEA_INVOICE_ARCHIVE_ENABLED'])assert.equal(env[flag],'false',flag);
+ assert.equal(env.NAITEA_FAMILY_TERMS_VERSION,'family-beta-2026-12-03');assert.equal(config.previews.vars.NAITEA_BETA_SETUP_ONLY,'true');
  assert.equal(env.SUPABASE_URL,config.previews.vars.SUPABASE_URL);assert.equal(env.NAITEA_BOOKING_ORIGIN,'https://naitea.fr');assert.equal(bookingConfig(env),null);assert.equal(invoiceDeliveryConfig(env),null);
  assert(!config.routes,'DNS attachment is a separate, reviewed step after zone import');
  for(const path of ['/api/stripe-test-connect','/api/workshop-payment-sync','/api/manual-bookings','/reservation/confirmer'])assert.equal(preparationBlocked(path,new URLSearchParams()),true);

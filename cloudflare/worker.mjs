@@ -19,7 +19,8 @@ import {bookingConfig} from '../server/booking-config.mjs';
 import {createStripeTestHandler} from '../server/stripe-test-connect.mjs';
 import { createAccountHandler } from '../server/account-profile.mjs';
 import { createAccessHandler, accessEnabled } from '../server/cohort-access.mjs';
-import { preparationOnly, preparationBlocked, preparationResponse } from '../server/beta-preparation.mjs';
+import { preparationOnly, preparationBlocked, preparationResponse,legacyFamilyEntryBlocked } from '../server/beta-preparation.mjs';
+import {familyModeRequested} from '../server/family-mode.mjs';
 import {createProfessionalFamilyHandler,familyProfileEnabled,publicFamilyProfileConfigured} from '../server/professional-family-page.mjs';
 import {domainRedirect} from '../server/domain-routing.mjs';
 import {legalResponse,PRIVACY_VERSION} from '../server/privacy-notice.mjs';
@@ -211,6 +212,7 @@ async function route(request, env, ctx, pathname) {
   const url = new URL(request.url);
   if (!pathname) return json({ error: 'Adresse invalide.' }, 400);
   if (preparationOnly(env) && preparationBlocked(pathname, url.searchParams)) return preparationResponse(pathname);
+  if(familyModeRequested(env)&&legacyFamilyEntryBlocked(pathname,url.searchParams))return preparationResponse(pathname);
   if (/^\/(?:confidentialite|informations-legales)(?:\/|\.html)?$/.test(pathname)) return legalResponse(request,{familyOpen:bookingConfig(env)?.mode==='family'});
   if(pathname==='/conditions-beta-familles'||/^\/professionnelle\/[a-z0-9-]+\/confidentialite$/.test(pathname))return familyNoticeHandler(request,env);
   if(pathname==='/api/family-booking-settings')return familyBookingSettingsHandler(request,env);

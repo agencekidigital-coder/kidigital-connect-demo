@@ -48,14 +48,23 @@ test('synced family pages unlock read-only presentation while all booking and fi
  for(const path of ['/api/manual-bookings','/api/stripe-test-connect','/reservation/confirmer','/atelier/exemple/reserver','/accompagnement-sommeil-lille'])assert.equal((await request(path,env)).status,423,path);
 });
 
-test('the official domain serves the current app and canonical landing with setup controls before DNS attachment',async()=>{
+test('the official domain requires all runtime connections before enabling voluntary family reservations',async()=>{
  const config=JSON.parse(fs.readFileSync(path.resolve(__dirname,'../wrangler.jsonc'))),env=environment({...config.vars,SUPABASE_PUBLISHABLE_KEY:'sb_publishable_'+'p'.repeat(30)});
  const get=p=>worker.fetch(new Request('https://naitea.fr'+p),env,{});
  for(const p of ['/','/pro','/connexion.html','/apercu-familles','/bienvenue.html'])assert.equal((await get(p)).status,200,p);
  const landing=await(await get('/')).text();assert(landing.includes('rel="canonical" href="https://naitea.fr/"'));assert(!landing.includes('naitea-render.invalid'));
- const flags=await(await get('/api/deployment')).json();assert.equal(flags.professionalSetup,true);assert.equal(flags.familyProfile,true);assert.equal(flags.cohortAccess,true);assert.equal(flags.realBookings,false);assert.equal(flags.payments,false);assert.equal(flags.invoices,false);
+ const flags=await(await get('/api/deployment')).json();assert.equal(flags.preparationOnly,false);assert.equal(flags.professionalSetup,false);assert.equal(flags.familyProfile,true);assert.equal(flags.cohortAccess,true);assert.equal(flags.familyBookingSetup,true);assert.equal(flags.familyBeta,false);assert.equal(flags.realBookings,false);assert.equal(flags.payments,false);assert.equal(flags.invoices,false);
  assert.equal(flags.publicFamilyProfileConfigured,false);assert(!JSON.stringify(flags).includes('sb_secret_'));
  const serverKey='sb_secret_'+'s'.repeat(30);const configured=await(await worker.fetch(new Request('https://naitea.fr/api/deployment'),{...env,NAITEA_BOOKING_SUPABASE_SECRET:serverKey},{})).json();assert.equal(configured.publicFamilyProfileConfigured,true);assert.equal(configured.realBookings,false);assert(!JSON.stringify(configured).includes(serverKey));
+ const complete={...env,NAITEA_BOOKING_SUPABASE_SECRET:serverKey,NAITEA_TURNSTILE_SECRET_KEY:'synthetic-turnstile-secret',NAITEA_BOOKING_BREVO_KEY:'synthetic-brevo-key'};
+ const family=await(await worker.fetch(new Request('https://naitea.fr/api/deployment'),complete,{})).json();assert.equal(family.familyBeta,true);assert.equal(family.realBookings,true);assert.equal(family.familyProfileReadOnly,false);assert.equal(family.familyBookingSetup,true);
+ for(const key of ['payments','invoices','testInvoicesAvailable','testInvoicesConfigured','manualReceiptsConfigured','workshopCheckoutConfigured'])assert.equal(family[key],false,key);
+ for(const secret of [serverKey,complete.NAITEA_TURNSTILE_SECRET_KEY,complete.NAITEA_BOOKING_BREVO_KEY])assert(!JSON.stringify(family).includes(secret));
+ for(const [p,method] of [['/api/stripe-test-connect','GET'],['/api/stripe-test-webhook','POST'],['/api/manual-bookings','POST'],['/api/manual-receipts','POST'],['/api/test-invoices','POST'],['/api/workshop-payment-sync','POST'],['/api/appointment-payment-sync','POST']])assert.equal((await worker.fetch(new Request('https://naitea.fr'+p,{method}),complete,{})).status,423,p);
+ for(const p of ['/familles','/familles/','/?vue=parents','/?atelier=demo','/pro?embed=demo','/pro.html?boutique-cadeaux=1','/index.html?gift-preview=demo']){const legacy=await worker.fetch(new Request('https://naitea.fr'+p),complete,{});assert.equal(legacy.status,423,p);assert.match(legacy.headers.get('Cache-Control'),/no-store/);}
+ const wrongOrigin=await(await worker.fetch(new Request('https://naitea-beta.example/api/deployment'),complete,{})).json();assert.equal(wrongOrigin.familyBeta,false);assert.equal(wrongOrigin.realBookings,false);
+ for(const change of [{NAITEA_FAMILY_TERMS_VERSION:'outdated'},{NAITEA_FAMILY_BOOKING_SETTINGS_ENABLED:'false'},{NAITEA_COHORT_ACCESS_ENABLED:'false'},{NAITEA_BETA_SETUP_ONLY:'true'},{NAITEA_BOOKING_BREVO_KEY:''}])assert.equal((await(await worker.fetch(new Request('https://naitea.fr/api/deployment'),{...complete,...change},{})).json()).realBookings,false);
+ assert.equal(config.previews.vars.NAITEA_BETA_SETUP_ONLY,'true','the branch preview remains in configuration mode');
  for(const p of ['/api/stripe-test-connect','/api/manual-bookings','/reservation/confirmer'])assert.equal((await get(p)).status,423,p);
 });
 

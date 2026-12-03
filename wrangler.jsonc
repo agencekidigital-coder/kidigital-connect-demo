@@ -19,7 +19,7 @@
     "command": "npm test && npm run build:cloudflare"
   },
   "vars": {
-    "NAITEA_BETA_SETUP_ONLY": "true",
+    "NAITEA_BETA_SETUP_ONLY": "false",
     "NAITEA_FAMILY_PROFILE_ENABLED": "true",
     "NAITEA_AUTH_ENABLED": "true",
     "NAITEA_PROFILE_ENABLED": "true",
@@ -30,8 +30,9 @@
     "NAITEA_BOOKING_ORIGIN": "https://naitea.fr",
     "NAITEA_TURNSTILE_SITE_KEY": "0x4AAAAAAGTHf55e8Mb1ah3c",
     "NAITEA_BOOKING_SENDER": "contact@naitea.fr",
-    "NAITEA_BOOKINGS_ENABLED": "false",
-    "NAITEA_FAMILY_BOOKINGS_ENABLED": "false",
+    "NAITEA_BOOKINGS_ENABLED": "true",
+    "NAITEA_FAMILY_BOOKINGS_ENABLED": "true",
+    "NAITEA_FAMILY_TERMS_VERSION": "family-beta-2026-12-03",
     "NAITEA_FAMILY_BOOKING_SETTINGS_ENABLED": "true",
     "NAITEA_MANUAL_RECEIPTS_ENABLED": "false",
     "NAITEA_TEST_INVOICES_ENABLED": "false",
