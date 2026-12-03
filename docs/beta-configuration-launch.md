@@ -49,7 +49,7 @@ Bienvenue dans la bêta de Naïtea 🌿
 Merci de m’aider à construire un outil adapté à votre quotidien de professionnelle de la périnatalité et de la parentalité !
 
 Pour accéder à votre espace :
-https://feature-naitea-workshops-persistence-naitea-beta.agence-kidigital.workers.dev/connexion.html?mode=signup
+https://naitea.fr/invitation
 
 Utilisez l’adresse email que vous m’avez communiquée, choisissez votre mot de passe, confirmez votre email puis activez votre invitation. Si vous avez déjà créé votre compte avec cette adresse, connectez-vous simplement.
 
@@ -65,7 +65,7 @@ Je vous laisse volontairement explorer seules au début pour voir si la platefor
 Pour vos retours ici, indiquez ce que vous vouliez faire, où vous avez bloqué et ce qui s’est passé. Une capture ou une courte vidéo peut aider. Masquez les données personnelles et ne partagez aucune information concernant vos clientes.
 
 Le guide est disponible si besoin :
-https://feature-naitea-workshops-persistence-naitea-beta.agence-kidigital.workers.dev/bienvenue.html
+https://naitea.fr/bienvenue.html
 
 Je poursuis le développement dans les prochains jours. Les rubriques avec un cadenas s’ouvriront progressivement et je vous préviendrai ici. Les réservations des familles, les paiements en ligne et la facturation ne sont pas encore ouverts.
 
