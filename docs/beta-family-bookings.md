@@ -1,0 +1,59 @@
+# Réservations des familles : lot préparé le 3 décembre 2026
+
+## Périmètre confirmé
+
+Laureen confirme que les testeuses actuelles ne proposeront pas de consultations de santé. Des professionnelles de santé pourront rejoindre Naïtea ultérieurement : étudier leurs données, leurs finalités et les exigences d’hébergement avant de les ouvrir. Cette phase est limitée aux ateliers et accompagnements non médicaux, sans dossier ni information de santé.
+
+Le lot prépare la réservation sans compte parent, avec règlement directement auprès de la professionnelle. Aucune offre avec paiement en ligne obligatoire, choix de paiement ou acompte n’est convertie en règlement sur place. Les réservations, règlements et factures TEST restent historiques et ne sont pas transformés en opérations réelles. Les fonctionnalités non livrées conservent leurs restrictions.
+
+## Résultat développé
+
+- `/parametres-reservations` : coordonnées du responsable de traitement, contrôle de la publication et de la politique d’annulation, acceptation versionnée des conditions non médicales, ouverture volontaire ou suspension par professionnelle. Une suspension conserve les offres, créneaux, familles et réservations existantes.
+- `/conditions-beta-familles` et `/professionnelle/<slug>/confidentialite` : périmètre, responsabilités, données, sous-traitants, conservation, demandes de droits et coordonnées. Les garanties des fournisseurs doivent être vérifiées avant activation ; ces pages ne constituent pas une certification générale de conformité.
+- La fiche publique propose les boutons de réservation uniquement pour les offres admissibles de la professionnelle qui a ouvert ses réservations. Les formulaires demandent prénom, nom, téléphone, email et acceptation des conditions d’annulation. Le tarif et la version des conditions sont revérifiés en base. Aucune prospection n’est activée.
+- Les rendez-vous à domicile exigent une adresse de visite privée, distincte de la facturation. L’agenda permet de la lire avec les droits de la professionnelle.
+- Les RPC de réservation sont limités au serveur. Les paramètres publics ne choisissent pas le propriétaire ; l’offre canonique et la cohorte active le déterminent. Les réglages privés utilisent le JWT vérifié et les droits du compte.
+- Places, créneaux et demandes répétées sont contrôlés transactionnellement. Une réservation retrouve la famille de la même professionnelle par email, sans écraser ses coordonnées déjà enregistrées. Un autre compte professionnel conserve son propre fichier.
+- Les emails de confirmation et d’annulation sont préparés dans la transaction de réservation ou d’annulation. Le destinataire, le contenu et l’adresse de réponse viennent des enregistrements canoniques. Une erreur de livraison ne supprime pas la réservation.
+- Une clé d’idempotence Brevo par événement est conservée ; au plus trois tentatives, à au moins deux minutes d’intervalle et dans une fenêtre de douze minutes, inférieure aux fenêtres documentées de déduplication. Les confirmations devenues obsolètes après annulation sont ignorées. L’acceptation par Brevo n’est pas assimilée à la réception par la famille.
+- Une tâche Cloudflare toutes les cinq minutes traite au plus cinq emails. Elle n’appelle aucun fournisseur quand le mode familles n’est pas ouvert. Les travaux terminés ou incertains âgés de trente jours sont purgés par lots. Les échecs restent visibles dans les réglages de la professionnelle.
+
+L’inscription manuelle, la liste d’attente et les rappels du pilote ne sont pas ouverts aux vraies familles par ce lot. Les formulaires et boutons correspondants sont masqués dans cette phase. Le CRM conserve la création et la modification des contacts ; l’import en masse reste masqué. Les paiements, documents fiscaux et encaissements sont gérés hors de Naïtea pour cette étape.
+
+## Migration concrète à autoriser
+
+Fichier : `supabase/migrations/20261203133456_controlled_family_bookings.sql`.
+
+SHA-256 : `673338d47db16ef25214d4e6a7a708286bc994b82e5ab0945abff33bb3338497`.
+
+La migration ajoute deux tables privées (`settings`, `mail_jobs`), des fonctions et déclencheurs, et des colonnes sur les réservations et rendez-vous. Les lignes historiques reçoivent `is_test=true` ; seuls les nouveaux RPC familles créent des opérations marquées réelles. Les fonctions pilotes et leurs gardes sont conservées. Aucune offre, coordonnée, facture, numérotation ou ligne d’historique n’est supprimée ou remplacée. Les accès bruts aux tables privées sont révoqués ; aucun rôle anonyme ne peut appeler les nouvelles fonctions.
+
+**État : non appliquée.** La revue automatique a refusé la validation distante volumineuse sur recette, malgré le rollback prévu, puis la migration additive sur le projet existant, car elle exige une autorisation précise pour les modifications durables des tables, fonctions et permissions. Aucun contournement par SQL direct, CLI ou autre projet n’a été utilisé. La recette a été revérifiée vide. La validation de remplacement a été effectuée dans PostgreSQL 17 local, sur socket Unix uniquement.
+
+Avant la tentative refusée sur le projet existant : 10 profils, 6 accompagnements, 9 ateliers, 11 inscriptions et 13 rendez-vous ; cohorte appliquée, fonctions historiques de réservation non exécutables par `anon`. Aucun contenu personnel de ces lignes n’a été lu pour ce contrôle.
+
+**Ne pas ouvrir les réglages ni les réservations avant l’application autorisée de cette migration et son audit de permissions.** Les trois verrous restent fermés dans la configuration source : `NAITEA_BETA_SETUP_ONLY=true`, `NAITEA_FAMILY_BOOKINGS_ENABLED=false`, `NAITEA_FAMILY_BOOKING_SETTINGS_ENABLED=false`. Les comptes et parcours déjà ouverts continuent leur fonctionnement actuel. Les nouveaux liens de réglages ne sont pas affichés tant que leur indicateur reste fermé.
+
+Pour suspendre une ouverture ultérieure : remettre `NAITEA_BETA_SETUP_ONLY=true` et désactiver les deux indicateurs familles. Garder la structure et les données pour permettre la reprise ; ne pas supprimer la migration ou ses tables pour faire un retour arrière.
+
+## Vérification réalisée
+
+- Suite Node : 420 tests, incluant la séparation pilote/familles, l’origine, Turnstile, entrées répétées, conditions/tarif, adresses, propriétaires, réglages, refus des anciens endpoints financiers/manuels et gestion des résultats email incertains.
+- PGlite avec le schéma historique complet, fonctions, politiques et permissions : réglages, révision, invitation, isolation, formulaire, capacité, créneau, CRM, conservation des instructions, annulations rendez-vous et ateliers, destinataires canoniques et file d’envoi.
+- PostgreSQL 17.12 local : reconstruction à partir du schéma sans données, application de la migration et assertions métier dans une transaction annulée. Deux connexions simultanées : la première réservation est confirmée, la deuxième reçoit `FULL`, pour la dernière place d’atelier puis pour le même créneau de rendez-vous. Une seule place et un seul créneau sont occupés.
+- Navigateur Chromium, Worker et pages réellement construits, fournisseurs synthétiques, largeurs 1440/390/320 : réglages enregistrés et rechargés, changement de compte, boutons publics, atelier confirmé, adresse à domicile obligatoire, notice lisible, suspension et absence de débordement horizontal.
+- Construction Cloudflare et `wrangler deploy --dry-run` avec répertoire de configuration temporaire, sans déploiement direct ni nouvelle authentification fournisseur.
+
+Les rapports et captures sont dans `/workspace/artifacts/naitea-family-bookings/`. Aucun email réel, paiement, compte client réel ni réservation familiale réelle n’a été créé pendant les tests. La recette locale ne valide pas à elle seule une publication Cloudflare ou la réception de Brevo sur le domaine officiel.
+
+## Ordre de mise en service après autorisation
+
+1. Appliquer uniquement la migration additive, puis vérifier les comptes de lignes, la cohorte, les ACL et l’absence de lignes réelles ou de travaux d’email créés par la migration.
+2. Ouvrir seulement `NAITEA_FAMILY_BOOKING_SETTINGS_ENABLED=true`, en conservant la configuration professionnelle seule. Les professionnelles peuvent préparer leurs coordonnées sans recevoir de nouvelles réservations.
+3. Vérifier les contrats et garanties des fournisseurs, la notice, le traitement des demandes de droits et la conservation des sauvegardes. Vérifier le domaine autorisé dans Turnstile et l’expéditeur Brevo. Les clés serveur restent dans les secrets Cloudflare, jamais dans le chat ni le dépôt public.
+4. Vérifier sur l’environnement final les secrets runtime `NAITEA_BOOKING_SUPABASE_SECRET`, `NAITEA_TURNSTILE_SECRET_KEY`, `NAITEA_BOOKING_BREVO_KEY`, les valeurs publiques `NAITEA_TURNSTILE_SITE_KEY`, `NAITEA_BOOKING_SENDER=contact@naitea.fr`, `NAITEA_BOOKING_ORIGIN=https://naitea.fr`, et les indicateurs Auth/profil/cohorte/ateliers/publication/fiche familles existants. Ne pas recopier une clé de recette ou un secret live Stripe.
+5. Après vérification : `NAITEA_BETA_SETUP_ONLY=false`, `NAITEA_BOOKINGS_ENABLED=true`, `NAITEA_FAMILY_BOOKINGS_ENABLED=true`, `NAITEA_FAMILY_TERMS_VERSION=family-beta-2026-12-03`. Conserver les indicateurs financiers fermés. Reporter les indicateurs publics dans la configuration source avant le push suivant, pour éviter un retour involontaire aux valeurs du dépôt.
+6. `/api/deployment` doit annoncer `familyBeta=true`, `familyBookingSetup=true`, `realBookings=true`, `familyProfileReadOnly=false`, `workshopCheckoutConfigured=false`, `payments=false`, `invoices=false` sur l’origine officielle. Chaque professionnelle choisit ensuite elle-même l’ouverture dans ses réglages. Ne pas activer les cinq comptes par une mise à jour SQL globale.
+7. Recette avec Laureen : fiche publiée, conditions renseignées, offre sur place, prise de rendez-vous et atelier, réception email réelle sur son adresse, agenda/CRM, annulation et libération du créneau. Aucun vrai débit. Après validation, les professionnelles peuvent transmettre leur propre lien aux familles.
+
+Sources Brevo pour la déduplication : [send-transac-email](https://developers.brevo.com/reference/send-transac-email), [batch emails](https://developers.brevo.com/docs/heterogenous-versions-batch-emails), [historique de l’idempotence](https://developers.brevo.com/changelog/2021/11/10). Une reprise après une incertitude en dehors de la fenêtre n’utilise pas une nouvelle clé : vérifier la livraison avec le support avant tout nouvel envoi.

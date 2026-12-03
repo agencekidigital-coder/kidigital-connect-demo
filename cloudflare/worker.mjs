@@ -24,6 +24,9 @@ import {createProfessionalFamilyHandler,familyProfileEnabled,publicFamilyProfile
 import {domainRedirect} from '../server/domain-routing.mjs';
 import {legalResponse,PRIVACY_VERSION} from '../server/privacy-notice.mjs';
 import {createAccountExportHandler,accountExportEnabled} from '../server/account-export.mjs';
+import {createFamilyBookingSettingsHandler,familyBookingSetupEnabled} from '../server/family-booking-settings.mjs';
+import {createFamilyNoticeHandler} from '../server/family-notice.mjs';
+import {scheduledFamilyMail} from '../server/family-mail.mjs';
 import fontHandler from '../api/font.js';
 import draftHandler from '../api/review-reply.js';
 import videoSizes from '../dist/video-sizes.json' with { type: 'json' };
@@ -41,6 +44,8 @@ const unavailable = () => json({ error: 'Bientôt disponible. Cette fonction est
 const invoiceAutomationHandler=createInvoiceAutomationHandler();
 const accountHandler = createAccountHandler();
 const accountExportHandler = createAccountExportHandler();
+const familyBookingSettingsHandler=createFamilyBookingSettingsHandler();
+const familyNoticeHandler=createFamilyNoticeHandler();
 const professionalFamilyHandler=createProfessionalFamilyHandler();
 const accessHandler = createAccessHandler();
 const workshopsHandler = createWorkshopsHandler();
@@ -69,7 +74,7 @@ function guard(response, request, { embed = false, auth = false, account = false
   // Compatible with the existing inline editor. This is not a complete XSS policy.
   headers.set('Content-Security-Policy', "base-uri 'self'; object-src 'none'" + (embed ? '' : "; frame-ancestors " + (auth ? "'none'" : "'self'")));
   if (account) headers.set('Content-Security-Policy', "default-src 'none'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self' https://*.supabase.co");
-  if (/^\/(?:confidentialite|informations-legales)(?:\/|\.html)?$/.test(new URL(request.url).pathname)) headers.set('Content-Security-Policy', "default-src 'none'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'none'; style-src 'self'; font-src 'self'; img-src 'self'");
+  if (/^\/(?:confidentialite|informations-legales|conditions-beta-familles)(?:\/|\.html)?$/.test(new URL(request.url).pathname)) headers.set('Content-Security-Policy', "default-src 'none'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'none'; style-src 'self'; font-src 'self'; img-src 'self'");
   if(['/apercu-familles','/apercu-familles.html'].includes(new URL(request.url).pathname))headers.set('Content-Security-Policy',"default-src 'none'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'none'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self'; font-src 'self'; img-src 'self' blob:; connect-src 'self' https://*.supabase.co");
   if(new URL(request.url).pathname.startsWith('/professionnelle/')){headers.set('Content-Security-Policy',"default-src 'none'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'none'; style-src 'self'; font-src 'self'; img-src 'self'");headers.set('Referrer-Policy','no-referrer');}
   if (/^\/ateliers?\//.test(new URL(request.url).pathname)) {
@@ -201,7 +206,11 @@ async function route(request, env, ctx, pathname) {
   const url = new URL(request.url);
   if (!pathname) return json({ error: 'Adresse invalide.' }, 400);
   if (preparationOnly(env) && preparationBlocked(pathname, url.searchParams)) return preparationResponse(pathname);
-  if (/^\/(?:confidentialite|informations-legales)(?:\/|\.html)?$/.test(pathname)) return legalResponse(request);
+  if (/^\/(?:confidentialite|informations-legales)(?:\/|\.html)?$/.test(pathname)) return legalResponse(request,{familyOpen:bookingConfig(env)?.mode==='family'});
+  if(pathname==='/conditions-beta-familles'||/^\/professionnelle\/[a-z0-9-]+\/confidentialite$/.test(pathname))return familyNoticeHandler(request,env);
+  if(pathname==='/api/family-booking-settings')return familyBookingSettingsHandler(request,env);
+  // Family beta never exposes the old test-only manual/waitlist workflows.
+  if(bookingConfig(env)?.mode==='family'&&['/api/manual-bookings','/api/waitlist','/api/service-description'].includes(pathname))return unavailable();
   if (pathname === '/api/account') return accountHandler(request, env);
   if (pathname === '/api/account/export') return accountExportHandler(request, env);
   if(pathname==='/api/family-preview'||pathname.startsWith('/professionnelle/'))return professionalFamilyHandler(request,env);
@@ -246,7 +255,8 @@ async function route(request, env, ctx, pathname) {
   if (!['GET', 'HEAD'].includes(request.method)) return json({ error: 'Méthode non autorisée.' }, 405, { Allow: 'GET, HEAD' });
   if (pathname === '/api/deployment') {
     const persistence = env.NAITEA_AUTH_ENABLED === 'true' && env.NAITEA_WORKSHOPS_ENABLED === 'true' && !!publicConfig.readPublicConfig(env);
-    return json({ ...capabilities, commit:buildInfo.commit, businessData:persistence?'account-business-data':'fictional-browser-only', preparationOnly: preparationOnly(env), professionalSetup: preparationOnly(env) && persistence && accessEnabled(env), servicePersistence: persistence, publicProfilePersistence: persistence, familyProfile:familyProfileEnabled(env), familyProfileReadOnly:familyProfileEnabled(env), publicFamilyProfileConfigured:publicFamilyProfileConfigured(env), professionalDataExport:accountExportEnabled(env), privacyNoticeVersion:PRIVACY_VERSION, billingProfileSetup:billingSetupEnabled(env),
+    const familyBeta=bookingConfig(env)?.mode==='family'&&url.origin===bookingConfig(env).origin;
+    return json({ ...capabilities, commit:buildInfo.commit, businessData:persistence?'account-business-data':'fictional-browser-only', preparationOnly: preparationOnly(env), professionalSetup: preparationOnly(env) && persistence && accessEnabled(env), servicePersistence: persistence, publicProfilePersistence: persistence, familyProfile:familyProfileEnabled(env), familyProfileReadOnly:familyProfileEnabled(env)&&!familyBeta, familyBookingSetup:familyBookingSetupEnabled(env),familyBeta, publicFamilyProfileConfigured:publicFamilyProfileConfigured(env), professionalDataExport:accountExportEnabled(env), privacyNoticeVersion:PRIVACY_VERSION, billingProfileSetup:billingSetupEnabled(env),
       cohortAccess:accessEnabled(env), testInvoicesAvailable:checkoutEnabled(env)&&url.origin===bookingConfig(env)?.origin, testInvoicesConfigured:testInvoicesEnabled(env)&&url.origin===bookingConfig(env)?.origin, manualReceiptsConfigured:manualReceiptsEnabled(env)&&url.origin===bookingConfig(env)?.origin, workshopCheckoutConfigured:checkoutEnabled(env)&&url.origin===bookingConfig(env)?.origin, realBookings: !!bookingConfig(env) && url.origin===bookingConfig(env).origin, workshopPublication: (!preparationOnly(env)||familyProfileEnabled(env)) && env.NAITEA_PUBLICATION_ENABLED === 'true' && persistence, workshopPersistence: persistence, accountProfile: env.NAITEA_AUTH_ENABLED === 'true' && env.NAITEA_PROFILE_ENABLED === 'true' && !!publicConfig.readPublicConfig(env) });
   }
   if (pathname === '/api/public-config') {
@@ -277,6 +287,7 @@ async function route(request, env, ctx, pathname) {
   if (['/mes-ateliers', '/mes-ateliers.html'].includes(pathname)) return asset(env, request, '/mes-ateliers.html');
   if (['/compte', '/compte.html'].includes(pathname)) return asset(env, request, '/compte.html');
   if (['/parametres-facturation', '/parametres-facturation.html'].includes(pathname)) return asset(env, request, '/parametres-facturation.html');
+  if (['/parametres-reservations', '/parametres-reservations.html'].includes(pathname)) return asset(env, request, '/parametres-reservations.html');
   if (pathname.startsWith('/assets/')) return asset(env, request, pathname);
   return new Response('Page introuvable.', { status: 404, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } });
 }
@@ -289,9 +300,10 @@ export default {
     try { response = pathname?domainRedirect(request):null;response??=await route(request, env, ctx, pathname); }
     catch { response = json({ error: 'Le service est temporairement indisponible.' }, 503); }
     return guard(response, request, {
-      auth: ['/connexion.html', '/bienvenue', '/bienvenue.html', '/compte', '/compte.html', '/parametres-facturation', '/parametres-facturation.html', '/mes-ateliers', '/mes-ateliers.html', '/administration', '/administration.html', '/invitation', '/invitation.html'].includes(pathname),
-      account: ['/compte', '/compte.html', '/parametres-facturation', '/parametres-facturation.html', '/mes-ateliers', '/mes-ateliers.html', '/administration', '/administration.html', '/invitation', '/invitation.html'].includes(pathname),
+      auth: ['/connexion.html', '/bienvenue', '/bienvenue.html', '/compte', '/compte.html', '/parametres-facturation', '/parametres-facturation.html', '/parametres-reservations', '/parametres-reservations.html', '/mes-ateliers', '/mes-ateliers.html', '/administration', '/administration.html', '/invitation', '/invitation.html'].includes(pathname),
+      account: ['/compte', '/compte.html', '/parametres-facturation', '/parametres-facturation.html', '/parametres-reservations', '/parametres-reservations.html', '/mes-ateliers', '/mes-ateliers.html', '/administration', '/administration.html', '/invitation', '/invitation.html'].includes(pathname),
       embed: ['/', '/pro', '/pro/', '/familles', '/familles/', '/index.html', '/pro.html'].includes(pathname) && (url.searchParams.has('embed') || url.searchParams.get('boutique-cadeaux') === '1'),
     });
   },
+  async scheduled(_event,env,ctx){ctx.waitUntil(scheduledFamilyMail(env));},
 };

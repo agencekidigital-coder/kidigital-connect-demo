@@ -68,7 +68,7 @@ async function compressCover(file,crop=null){
 }
 function create(d){
   let manualEnabled=false,checkoutConfigured=false,receiptsConfigured=false;
-  let enabled=false, publication=false, profileEditable=false, preparationOnly=false, familyProfile=false, owner=null, client=null, revision=0, rows=[], ready=false, busy=false, truncated=false, message='', observed=false, uncertain=false, controller=null, timer=null;
+  let enabled=false, publication=false, profileEditable=false, familyBeta=false, preparationOnly=false, familyProfile=false, owner=null, client=null, revision=0, rows=[], ready=false, busy=false, truncated=false, message='', observed=false, uncertain=false, controller=null, timer=null;
   const bookingCounts=new Map();let countRequest=0,workshopFilter='upcoming',workshopQuery='',listPage=0;
   const knownCovers=new Set(), coverUrls=new Map(), downloads=new Map();
   let coversAvailable=false, previewUrl='', portraitPreviewUrl='';
@@ -396,7 +396,7 @@ function create(d){
     finally{if(version===revision){busy=false;decorate();}}
   }
   async function shareCatalog(){
-    if(preparationOnly&&familyProfile)return shareProfile();
+    if((preparationOnly||familyBeta)&&familyProfile)return shareProfile();
     if(!publication||!ready||busy||!owner||!d.isPage())return;
     const version=revision;busy=true;decorate();
     try{
@@ -408,7 +408,7 @@ function create(d){
     finally{if(version===revision){busy=false;decorate();}}
   }
   function shareWorkshop(w){
-    if(preparationOnly&&familyProfile)return shareProfile();
+    if((preparationOnly||familyBeta)&&familyProfile)return shareProfile();
     if(!publication||w.status!=='published'||!ready||busy||!owner)return;
     showShare(shareURL(w),w.title,false);
   }
@@ -659,6 +659,7 @@ function create(d){
     if(result.accepted)msg+=' '+result.accepted+' email(s) accepté(s) par le service d’envoi.';
     if(result.failed)msg+=' '+result.failed+' email(s) dont l’envoi n’a pas été confirmé : contacte les familles directement.';
     if(result.skipped)msg+=' '+result.skipped+' demande(s) sans envoi automatique (adresse fictive ou non autorisée dans la bêta).';
+    if(result.queued)msg+=' '+result.queued+' email(s) en attente d’envoi.';
     if(result.pending)msg+=' '+result.pending+' réservation(s) en attente de validation clôturée(s) sans email.';
     if(result.unrecorded)msg+=' Le statut de certains emails n’a pas pu être enregistré.';
     return msg;
@@ -714,7 +715,7 @@ function create(d){
         if(version!==revision||owner!==uid||!target.isConnected)return;
         if(error||!Array.isArray(data))throw Error('Chargement impossible');
         let waiting=[],closedWaiting=[],waitingError=false;
-        if(manualEnabled){try{const result=await client.from('naitea_workshop_waitlist').select('id,parent_first_name,parent_last_name,parent_email,parent_phone,seats,details,created_at').eq('workshop_id',w.id).eq('status','waiting').order('created_at',{ascending:true}).order('id',{ascending:true}).limit(1000);if(result.error||!Array.isArray(result.data))throw Error();waiting=result.data;const closed=await client.from('naitea_workshop_waitlist').select('id,parent_first_name,parent_last_name,seats,resolved_at,cancellation_reason,cancellation_email_status').eq('workshop_id',w.id).eq('status','withdrawn').not('cancellation_reason','is',null).order('resolved_at',{ascending:false}).limit(1000);if(closed.error||!Array.isArray(closed.data))throw Error();closedWaiting=closed.data;}catch{waitingError=true;}}
+        if(manualEnabled&&!familyBeta){try{const result=await client.from('naitea_workshop_waitlist').select('id,parent_first_name,parent_last_name,parent_email,parent_phone,seats,details,created_at').eq('workshop_id',w.id).eq('status','waiting').order('created_at',{ascending:true}).order('id',{ascending:true}).limit(1000);if(result.error||!Array.isArray(result.data))throw Error();waiting=result.data;const closed=await client.from('naitea_workshop_waitlist').select('id,parent_first_name,parent_last_name,seats,resolved_at,cancellation_reason,cancellation_email_status').eq('workshop_id',w.id).eq('status','withdrawn').not('cancellation_reason','is',null).order('resolved_at',{ascending:false}).limit(1000);if(closed.error||!Array.isArray(closed.data))throw Error();closedWaiting=closed.data;}catch{waitingError=true;}}
         await refreshBookingCounts();
         if(version!==revision||owner!==uid||!target.isConnected)return;
         target.replaceChildren();
@@ -739,7 +740,7 @@ function create(d){
           if(typeof expireTestId==='string'&&/^[a-f0-9-]{36}$/i.test(expireTestId)){const abandon=button('Abandonner ce paiement de test',async()=>{if(!window.confirm('Fermer définitivement cette session Stripe non payée et libérer la place ? Aucun remboursement ni nouveau débit.'))return;abandon.disabled=true;await syncAction(expireTestId);});abandon.className='btn secondary';paymentPanel.append(abandon,text('p','Si tu ne peux pas reprendre le paiement, ferme la session existante avant de recommencer.'));}
           target.append(paymentPanel);
         }
-        if(manualEnabled&&!['online','deposit'].includes(w.payment_mode)&&w.status==='published'&&Date.parse(w.starts_at)>Date.now()){target.append(manualForm(w,target,loadList,version,uid,prefill));prefill=null;}
+        if(manualEnabled&&!familyBeta&&!['online','deposit'].includes(w.payment_mode)&&w.status==='published'&&Date.parse(w.starts_at)>Date.now()){target.append(manualForm(w,target,loadList,version,uid,prefill));prefill=null;}
         const confirmed=data.slice(0,1000).filter(b=>b.status==='confirmed'),cancelled=data.slice(0,1000).filter(b=>b.status==='cancelled');
         const group=(label,items,empty)=>{const section=document.createElement('section');section.className='naitea-booking-group';section.append(text('h3',label+' ('+items.length+(data.length>1000?'+':'')+')'));if(!items.length)section.append(text('p',empty));return section;};
         const active=group('Inscriptions confirmées',confirmed,'Aucune inscription confirmée.');
@@ -763,7 +764,7 @@ function create(d){
             card.append(text('p',cancellationEmailLabel(b.cancellation_email_status)));
             history.append(card);continue;
           }
-          if(manualEnabled&&b.booking_source==='manual'){
+          if(manualEnabled&&!familyBeta&&b.booking_source==='manual'){
             const edit=button('Modifier les coordonnées',()=>{
               if(card.querySelector('.naitea-edit-contact'))return;
               edit.hidden=true;
@@ -813,7 +814,7 @@ function create(d){
           });if(manualEnabled&&b.payment_status!=='paid'&&manualPaid===0)card.append(cancel);else if(b.payment_status==='paid'||manualPaid>0)card.append(text('p','Annulation et remboursement : non disponibles dans cette phase de test.'));active.append(card);
         }
         target.append(active);
-        if(manualEnabled){if(waitingError)target.append(text('p','Liste d’attente indisponible. Actualise pour réessayer.'));else target.append(waitingGroup(w,waiting,target,loadList,version,uid));}
+        if(manualEnabled&&!familyBeta){if(waitingError)target.append(text('p','Liste d’attente indisponible. Actualise pour réessayer.'));else target.append(waitingGroup(w,waiting,target,loadList,version,uid));}
         target.append(history);
         if(closedWaiting.length){const section=document.createElement('section');section.className='naitea-booking-group';section.append(text('h3','Demandes en attente clôturées ('+closedWaiting.length+')'));for(const b of closedWaiting){const card=document.createElement('div');card.className='card naitea-booking-entry is-cancelled';card.append(text('strong',b.parent_first_name+' '+b.parent_last_name),text('p',b.seats+' place(s) demandée(s) · Demande clôturée'),text('p','Motif : '+b.cancellation_reason),text('p',cancellationEmailLabel(b.cancellation_email_status)));section.append(card);}target.append(section);}
         if(data.length>1000)target.append(text('p','Liste limitée aux 1 000 premières inscriptions ; le compteur inclut toutes les inscriptions.'));
@@ -843,7 +844,7 @@ function create(d){
     if(w.status==='published'){const share=button('Partager',()=>shareWorkshop(w));share.disabled=!ready||busy||uncertain;actions.append(share);}
     }
     if(w.status==='cancelled'&&w.cancellation_reason){content.append(text('p','Motif : '+w.cancellation_reason));if(w.cancelled_at)content.append(text('p','Annulé le '+new Date(w.cancelled_at).toLocaleString('fr-FR')));}
-    if(manualEnabled&&['published','draft'].includes(w.status)&&Date.parse(w.starts_at)>Date.now()){const reminder=button('Rappels',()=>editReminders(w));reminder.disabled=busy||uncertain;actions.append(reminder);content.append(text('p',w.reminder_hours?.length?'Rappels : '+w.reminder_hours.slice().sort((a,b)=>b-a).map(h=>h+' h').join(' · ')+' avant l’atelier':'Rappels désactivés'));}
+    if(manualEnabled&&!familyBeta&&['published','draft'].includes(w.status)&&Date.parse(w.starts_at)>Date.now()){const reminder=button('Rappels',()=>editReminders(w));reminder.disabled=busy||uncertain;actions.append(reminder);content.append(text('p',w.reminder_hours?.length?'Rappels : '+w.reminder_hours.slice().sort((a,b)=>b-a).map(h=>h+' h').join(' · ')+' avant l’atelier':'Rappels désactivés'));}
     if(manualEnabled&&['published','draft'].includes(w.status)&&Date.parse(w.starts_at)>Date.now()){const cancel=button('Annuler l’atelier',()=>cancelWorkshop(w));cancel.className='btn secondary small naitea-cancel-danger';cancel.disabled=busy||uncertain;actions.append(cancel);}
     if(ready&&publication&&!preparationOnly){const bookings=button('Inscriptions',()=>showBookings(w));bookings.disabled=busy||uncertain;actions.append(bookings);}
     if(publication){const fill=document.createElement('div');fill.className='naitea-fill';fill.dataset.naiteaFill=w.id;paintBookingCount(fill,w);content.append(fill);}
@@ -974,7 +975,7 @@ function create(d){
       const response=await fetch('/api/deployment',{cache:'no-store',credentials:'omit'});
       if(!response.ok)return;
       const flags=await response.json();if(!flags.workshopPersistence)return;
-      preparationOnly=flags.preparationOnly===true;familyProfile=flags.familyProfile===true;profileEditable=flags.publicProfilePersistence===true;publication=flags.workshopPublication===true;manualEnabled=!preparationOnly&&flags.realBookings===true;checkoutConfigured=!preparationOnly&&flags.workshopCheckoutConfigured===true;receiptsConfigured=checkoutConfigured;
+      preparationOnly=flags.preparationOnly===true;familyBeta=flags.familyBeta===true;familyProfile=flags.familyProfile===true;profileEditable=flags.publicProfilePersistence===true;publication=flags.workshopPublication===true;manualEnabled=!preparationOnly&&flags.realBookings===true;checkoutConfigured=!preparationOnly&&flags.workshopCheckoutConfigured===true;receiptsConfigured=checkoutConfigured;
       enabled=true;if(d.isPage())decorate();
       let attempts=0;
       timer=setInterval(()=>{
@@ -994,7 +995,7 @@ function create(d){
   window.addEventListener('pageshow',event=>{if(event.persisted&&client)load();});
   function openFamilyBooking(f,wid){
     const w=rows.find(r=>r.id===wid&&r.status==='published'&&Date.parse(r.starts_at)>Date.now());
-    if(!manualEnabled||!ready||busy||uncertain||!owner||f.professional_id!==owner||!w)return false;
+    if(!manualEnabled||familyBeta||!ready||busy||uncertain||!owner||f.professional_id!==owner||!w)return false;
     d.goWorkshops();if(!d.isPage())return false;showBookings(w,f);return true;
   }
   function createWorkshop(){d.goWorkshops();open(null);}

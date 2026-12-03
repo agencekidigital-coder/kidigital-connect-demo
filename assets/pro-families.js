@@ -28,7 +28,7 @@ function periodBounds(kind,from='',to='',now=new Date()){
 }
 function create(d){
  let billingEnabled=false,billingWritable=false;
- let enabled=false,checked=false,client=null,owner=null,serial=0,loading=false,loaded=false,active=false,rows=[],count=0,month=0,bookings=0,query='',filter='all',selected=null,notice='',observer=false,workshops=[],history=[],historyLoading=false,historyError=false,historyCount=0,editing=false,saving=false;
+ let enabled=false,familyBeta=false,checked=false,client=null,owner=null,serial=0,loading=false,loaded=false,active=false,rows=[],count=0,month=0,bookings=0,query='',filter='all',selected=null,notice='',observer=false,workshops=[],history=[],historyLoading=false,historyError=false,historyCount=0,editing=false,saving=false;
  let appointmentHistory=[],importedActivity=null,importedCents=0,undatedCents=0;
  let waiting=0,cancelled=0,amount=null,period='month',dateFrom='',dateTo='',metricSeq=0,metricError='',metricLoading=false,importPanel=null;
  const text=(tag,v)=>{const n=document.createElement(tag);n.textContent=v;return n;};
@@ -155,11 +155,11 @@ function create(d){
    panel.append(cards,text('h3','Notes privées'),text('p',f.notes||'Aucune note.'));
    if(billingEnabled&&billingAddress){const address=node('section','naitea-family-detail');address.id='naiteaFamilyBillingAddress';panel.append(address);billingAddress.mount(address,f.id);}
    const booking=node('section','naitea-family-detail');booking.append(text('h3','Inscrire à un atelier'));
-   if(workshops.length){
+   if(workshops.length&&!familyBeta){
      const select=node('select');select.setAttribute('aria-label','Choisir un atelier');
      for(const w of workshops){const option=text('option',w.title+' · '+new Date(w.starts_at).toLocaleString('fr-FR'));option.value=w.id;select.append(option);}
      const info=text('p','');info.setAttribute('role','status');booking.append(select,button('Préparer l’inscription',()=>{if(!d.openBooking(f,select.value))info.textContent='Atelier indisponible ou liste non chargée. Actualise les ateliers.';},true),info);
-   }else booking.append(text('p','Aucun atelier publié à venir.'));
+   }else booking.append(text('p',familyBeta?'Les familles réservent depuis ta fiche publique. L’inscription manuelle ouvrira à une prochaine étape.':'Aucun atelier publié à venir.'));
    panel.append(booking,text('h3','Historique importé'));
    if(historyLoading)panel.append(text('p','Chargement…'));
    else if(historyError)panel.append(text('p','Historique importé indisponible.'));
@@ -229,7 +229,7 @@ function create(d){
    return card;
  }
  function beginImport(){
-   if(!loaded||!owner||!active||!isPage()||importPanel)return;
+   if(familyBeta||!loaded||!owner||!active||!isPage()||importPanel)return;
    const v=serial,uid=owner;
    importPanel=root.NaiteaFamilyImport.create({
      isCurrent:()=>safe(v,uid),
@@ -255,7 +255,7 @@ function create(d){
    panel.append(text('p','Tes contacts et leur historique, au même endroit.'));
    const metrics=node('div','naitea-family-metrics');
    for(const [label,value] of [['Familles',count],['Nouvelles familles ce mois-ci',month],['Inscriptions confirmées',bookings],['Inscriptions en attente',waiting],['Inscriptions annulées',cancelled]]){const c=node('div','naitea-family-detail');c.append(text('span',label),text('strong',String(value)));metrics.append(c);}panel.append(metrics,revenueCard());
-   const toolbar=node('div','naitea-family-actions');toolbar.append(button('+ Ajouter une famille',()=>{selected=null;editing=true;paint();},true),button('Importer un fichier clients',beginImport),button('Exporter les contacts (CSV)',exportRows),button('Actualiser',load));panel.append(toolbar);
+   const toolbar=node('div','naitea-family-actions');toolbar.append(button('+ Ajouter une famille',()=>{selected=null;editing=true;paint();},true),...(!familyBeta?[button('Importer un fichier clients',beginImport)]:[]),button('Exporter les contacts (CSV)',exportRows),button('Actualiser',load));panel.append(toolbar);
    const controls=node('div','naitea-family-fields'),search=node('input');search.type='search';search.placeholder='Nom, email, téléphone…';search.setAttribute('aria-label','Rechercher une famille');search.value=query;
    const select=node('select');select.setAttribute('aria-label','Filtrer les préférences newsletter');for(const [v,l] of [['all','Toutes les familles'],['declared','Accord déclaré'],['optout','Désinscrites'],['none','Aucun accord']]){const opt=text('option',l);opt.value=v;select.append(opt);}select.value=filter;controls.append(search,select);panel.append(controls);
    const list=node('div','naitea-family-list');panel.append(list);listBody(list);search.addEventListener('input',()=>{query=search.value;listBody(list);});select.addEventListener('change',()=>{filter=select.value;listBody(list);});
@@ -263,7 +263,7 @@ function create(d){
  }
  function decorate(){if(!isPage()){leave();return;}document.body.classList.add('naitea-family-workspace');if(!active){active=true;paint();if(enabled)load();}else paint();}
  async function start(){
-   try{const r=await fetch('/api/deployment',{cache:'no-store',credentials:'omit'});const flags=r.ok?await r.json():{};enabled=flags.realBookings===true;billingEnabled=flags.testInvoicesAvailable===true;billingWritable=flags.testInvoicesConfigured===true;}catch{}finally{checked=true;if(isPage()){active=true;paint();if(enabled){let attempts=0;const timer=setInterval(()=>{if(!isPage()||!active){clearInterval(timer);return;}if(d.getClient()){clearInterval(timer);if(!loading&&!loaded)load();}else if(++attempts>100){clearInterval(timer);notice='Connexion indisponible. Actualise la page.';paint();}},100);}}}
+   try{const r=await fetch('/api/deployment',{cache:'no-store',credentials:'omit'});const flags=r.ok?await r.json():{};enabled=flags.realBookings===true;familyBeta=flags.familyBeta===true;billingEnabled=flags.testInvoicesAvailable===true;billingWritable=flags.testInvoicesConfigured===true;}catch{}finally{checked=true;if(isPage()){active=true;paint();if(enabled){let attempts=0;const timer=setInterval(()=>{if(!isPage()||!active){clearInterval(timer);return;}if(d.getClient()){clearInterval(timer);if(!loading&&!loaded)load();}else if(++attempts>100){clearInterval(timer);notice='Connexion indisponible. Actualise la page.';paint();}},100);}}}
  }
  window.addEventListener('pagehide',()=>{leave();if(isPage()){active=true;paint();}});window.addEventListener('pageshow',e=>{if(e.persisted&&isPage()&&enabled){active=true;load();}});
  return {start,decorate};

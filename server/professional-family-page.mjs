@@ -1,5 +1,7 @@
 import publicConfig from './public-config.cjs';
 import page from '../assets/professional-page.js';
+import {bookingConfig} from './booking-config.mjs';
+import {familyRPC,validFamilyPolicy} from './family-booking-tools.mjs';
 import {bytes} from './public-workshop.mjs';
 const UUID=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 const SLUG=/^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -79,6 +81,16 @@ export function createProfessionalFamilyHandler({fetchImpl=globalThis.fetch}={})
    return new Response(request.method==='HEAD'?null:content,{headers:{...headers,'Content-Type':'image/jpeg'}});
   }
   if(own){delete model.owner_id;return json(200,model);}
+  const booking=bookingConfig(env);
+  if(booking?.mode==='family'&&booking.origin===url.origin){
+   const links=await familyRPC(booking,fetchImpl)('naitea_family_booking_links',{p_slug:model.profile.workshop_catalog_slug});
+   if(links&&validFamilyPolicy(links.policy)&&links.policy.profile_path==='/professionnelle/'+model.profile.workshop_catalog_slug&&Array.isArray(links.services)&&Array.isArray(links.workshops)){
+    const allowed=(kind,item)=>links[kind].find(x=>x.id===item.id&&typeof x.path==='string'&&(kind==='services'?/^(?:\/accompagnement\/[a-f0-9-]{36}|\/accompagnement-[a-z0-9]+(?:-[a-z0-9]+)*)$/:/^\/atelier\/[a-z0-9]+(?:-[a-z0-9]+)*\/reserver$/).test(x.path));
+    model.booking_open=true;model.booking_notice_path=links.policy.notice_path;
+    for(const kind of ['services','workshops'])model[kind]=model[kind].map(item=>({...item,booking_path:allowed(kind,item)?.path||''}));
+   }
+  }
+
   const html='<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>'+page.esc(model.profile.business_name||'Fiche professionnelle')+' | Naïtea</title><link rel="icon" href="/assets/landing/favicon-transparent.png"><link rel="stylesheet" href="/assets/professional-page.css"></head><body><header class="family-header"><a href="/decouvrir"><img src="/assets/berceau/transparent/naitea-logo.png" alt="Naïtea" width="150" height="50"></a></header><main class="family-main">'+page.render(model)+'</main><footer class="family-footer">Fiche mise à jour par la professionnelle sur Naïtea.</footer></body></html>';
   return new Response(request.method==='HEAD'?null:html,{headers:{...headers,'Content-Type':'text/html; charset=utf-8'}});
  }catch{return fail(503);}

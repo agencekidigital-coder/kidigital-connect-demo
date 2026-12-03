@@ -6,7 +6,7 @@ const json=(status,data)=>new Response(JSON.stringify(data),{status,headers:{'Co
 export function createStripeTestHandler({fetchImpl=globalThis.fetch}={}){
  return async(request,env={})=>{
   const c=bookingConfig(env),key=env.NAITEA_STRIPE_TEST_SECRET_KEY,url=new URL(request.url);
-  if(!c||url.origin!==c.origin||env.NAITEA_STRIPE_TEST_ENABLED!=='true'||typeof key!=='string'||!/^sk_test_[A-Za-z0-9]{16,250}$/.test(key))return json(423,{error:'STRIPE_TEST_DISABLED'});
+  if(!c||c.mode==='family'||url.origin!==c.origin||env.NAITEA_STRIPE_TEST_ENABLED!=='true'||typeof key!=='string'||!/^sk_test_[A-Za-z0-9]{16,250}$/.test(key))return json(423,{error:'STRIPE_TEST_DISABLED'});
   if(url.search||!['GET','POST'].includes(request.method))return json(405,{error:'METHOD_NOT_ALLOWED'});
   const token=request.headers.get('Authorization')||'';if(!/^Bearer [A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(token)||token.length>8200)return json(401,{error:'AUTH_REQUIRED'});
   if(request.method==='POST'&&(request.headers.get('Origin')!==url.origin||request.headers.get('Content-Type')!=='application/json'))return json(403,{error:'ORIGIN_FORBIDDEN'});

@@ -9,7 +9,7 @@ const page=(status,title,message,body='')=>html(status,title,'<section class="ca
 const hex=arr=>Array.from(arr,n=>n.toString(16).padStart(2,'0')).join('');
 const digest=async value=>hex(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value))));
 export function checkoutEnabled(env={}){
- return env.NAITEA_WORKSHOP_CHECKOUT_TEST_ENABLED==='true'&&env.NAITEA_STRIPE_TEST_ENABLED==='true'&&/^sk_test_[A-Za-z0-9]{16,250}$/.test(env.NAITEA_STRIPE_TEST_SECRET_KEY||'')&&/^whsec_[A-Za-z0-9]{16,250}$/.test(env.NAITEA_STRIPE_TEST_WEBHOOK_SECRET||'')&&!!bookingConfig(env);
+ return env.NAITEA_WORKSHOP_CHECKOUT_TEST_ENABLED==='true'&&env.NAITEA_STRIPE_TEST_ENABLED==='true'&&/^sk_test_[A-Za-z0-9]{16,250}$/.test(env.NAITEA_STRIPE_TEST_SECRET_KEY||'')&&/^whsec_[A-Za-z0-9]{16,250}$/.test(env.NAITEA_STRIPE_TEST_WEBHOOK_SECRET||'')&&!!bookingConfig(env)&&bookingConfig(env).mode!=='family';
 }
 export async function readJSON(response,max=262144){
  if(!response.ok){response.body?.cancel().catch(()=>{});throw Error('provider');}

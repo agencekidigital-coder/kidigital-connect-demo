@@ -53,7 +53,7 @@ function mount(d){
  const alive=()=>!disposed&&section.isConnected&&d.isCurrent();
  const head=node('div','naitea-appointment-head');
  const primary=node('div','naitea-agenda-primary');
- if(!d.preparationOnly)primary.append(button('Nouveau rendez-vous',()=>openForm(selectedDay),true));
+ if(!d.preparationOnly&&!d.familyBeta)primary.append(button('Nouveau rendez-vous',()=>openForm(selectedDay),true));
  if(d.goWorkshop)primary.append(button('Créer un atelier',()=>d.goWorkshop()));
  if(d.actionsHost)d.actionsHost.append(primary);else head.append(primary);
  const toolbar=node('div','naitea-agenda-toolbar'),navigation=node('div','naitea-agenda-navigation');
@@ -85,7 +85,7 @@ function mount(d){
  form.append(find,slotStatus,slotBox);
  const submit=text('button','Confirmer le rendez-vous');submit.type='submit';submit.className='btn';submit.disabled=true;
  const formStatus=status();form.append(text('p','Bêta : familles fictives uniquement. Aucun email, paiement ni lien visio n’est envoyé à cette étape.'),submit,button('Fermer',()=>{form.hidden=true;}),formStatus);section.append(form);
- function openForm(day){form.hidden=false;if(day>=date.min&&day<=date.max){date.value=day;selectionChanged();}form.scrollIntoView({block:'start',behavior:'smooth'});form.focus({preventScroll:true});}
+ function openForm(day){if(d.preparationOnly||d.familyBeta)return;form.hidden=false;if(day>=date.min&&day<=date.max){date.value=day;selectionChanged();}form.scrollIntoView({block:'start',behavior:'smooth'});form.focus({preventScroll:true});}
  function selectionChanged(){slotSeq++;slots=[];selectedSlot=null;requestId=null;slotBox.replaceChildren();slotStatus.textContent='';submit.disabled=true;}
  function updateSubmit(){submit.disabled=!(selectedSlot&&familySelect.value&&service.value&&date.value);}
  service.addEventListener('change',selectionChanged);date.addEventListener('change',selectionChanged);familySelect.addEventListener('change',()=>{requestId=null;updateSubmit();});
@@ -130,7 +130,7 @@ card.append(text('p',a.family_name||'Famille'),text('p',optionLabel(a)),text('p'
       if(a.payment_status==='paid')card.append(text('p',(a.amount_paid_cents<total?'Acompte payé (test) : ':'Payé en ligne (test) : ')+money(a.amount_paid_cents)+(a.amount_paid_cents<total?' · Reste sur place : '+money(remaining):'')));
       if(manual>0)card.append(text('p','Déclaré sur place (test) : '+money(manual)),text('p','Reste à recevoir : '+money(remaining)));
       if(a.status==='confirmed'&&a.booking_source==='online'&&a.payment_status==='not_applicable'&&a.price_cents>0&&manual===0)card.append(text('p','Règlement sur place · '+money(total)+' (non vérifié en ligne)'));
-      if(a.status==='pending'&&a.payment_status==='pending'){
+      if(!d.familyBeta&&a.status==='pending'&&a.payment_status==='pending'){
        const syncStatus=status();let syncing=false;
        const previous=paymentChecks.get(a.id);if(previous)syncStatus.textContent=previous.message;
        const sync=button('Synchroniser Stripe',()=>run());
@@ -152,9 +152,10 @@ card.append(text('p',a.family_name||'Famille'),text('p',optionLabel(a)),text('p'
        card.append(sync,abandon,syncStatus);
       }
       if(a.status==='confirmed'&&a.booking_source==='online')card.append(text('p','Réservation en ligne · '+({accepted:'Email pris en charge',failed:'Envoi non confirmé',pending:'Statut d’envoi inconnu'}[a.confirmation_email_status]||'Email non confirmé')));
-      if(a.status==='confirmed'&&a.payment_status!=='paid'&&manual===0&&Date.parse(a.starts_at)>Date.now()){const cancelStatus=status();card.append(button('Annuler',()=>{if(confirm('Annuler ce rendez-vous ? Le créneau sera libéré, aucun email ne sera envoyé.'))d.mutate(async()=>({...await d.client.rpc('naitea_cancel_manual_appointment',{p_id:a.id}),appointmentDay:day}),'Rendez-vous annulé.',cancelStatus);}),cancelStatus);}
+      if(a.status==='confirmed'&&a.payment_status!=='paid'&&manual===0&&Date.parse(a.starts_at)>Date.now()){const cancelStatus=status();card.append(button('Annuler',()=>{if(confirm(d.familyBeta?'Annuler ce rendez-vous ? Le créneau sera libéré et un email d’annulation sera préparé pour la famille.':'Annuler ce rendez-vous ? Le créneau sera libéré, aucun email ne sera envoyé.'))d.mutate(async()=>({...await d.client.rpc('naitea_cancel_manual_appointment',{p_id:a.id}),appointmentDay:day}),'Rendez-vous annulé.',cancelStatus);}),cancelStatus);}
       if(manual>0)card.append(text('p','Un règlement sur place est déclaré. Les remboursements ne sont pas disponibles dans cette phase de test.'));
   }
+  if(d.familyBeta&&a.kind==='appointment'){const addressStatus=status();card.append(addressStatus);d.client.rpc('naitea_family_appointment_details',{p_id:a.id}).then(result=>{if(!alive()||!card.isConnected||selectedEvent!=='appointment:'+a.id)return;const address=result.data?.visit_address;if(result.error){addressStatus.textContent='Les informations de visite sont indisponibles. Actualise pour réessayer.';return;}if(address&&typeof address.street==='string'&&typeof address.postalCode==='string'&&typeof address.city==='string')addressStatus.textContent='Adresse de visite : '+[address.street,address.postalCode,address.city].join(', ');}).catch(()=>{if(alive()&&addressStatus.isConnected)addressStatus.textContent='Informations de visite indisponibles.';});}
   detail.append(card);if(reveal){detail.focus({preventScroll:true});detail.scrollIntoView({block:'nearest',behavior:'smooth'});}
  }
  function paintAgenda(){
@@ -181,7 +182,7 @@ card.append(text('p',a.family_name||'Famille'),text('p',optionLabel(a)),text('p'
     col.append(entry);
    }
    if(agendaView==='month'&&dayItems.length>3)col.append(button('+'+(dayItems.length-3),()=>{selectedDay=day;agendaView='day';selectedEvent=null;loadAgenda();}));
-   if(agendaView==='day'){const add=button('Ajouter un rendez-vous',()=>openForm(day),true);add.disabled=day<date.min||day>date.max||absent;col.append(add);}
+   if(agendaView==='day'&&!d.preparationOnly&&!d.familyBeta){const add=button('Ajouter un rendez-vous',()=>openForm(day),true);add.disabled=day<date.min||day>date.max||absent;col.append(add);}
    weekGrid.append(col);
   }
   if(selectedEvent){const selected=items.find(a=>a.kind+':'+a.id===selectedEvent);if(selected)openDetail(selected,false);else{selectedEvent=null;detail.hidden=true;layout.classList.remove('has-detail');}}

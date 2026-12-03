@@ -16,6 +16,10 @@ Une ouverture avec règlement direct auprès de la professionnelle a été propo
 
 La base réutilisable est Checkout/Connect Accounts v2, paiement direct sur le compte de la professionnelle, signatures et rapprochement des montants/devise/mode, idempotence, abandon et notification. Travaux restants identifiés dans le code : gardes email/projet/pilote, comptes et événements live distincts, factures actuellement forcées TEST, remboursements réels non implémentés. Ne pas présenter ces points comme déjà activés ni demander des clés live dans le chat. Les autres intégrations peuvent garder leur cadenas.
 
+## Lot réservations préparé le 3 décembre
+
+Laureen a précisé que les testeuses actuelles ne proposent pas de consultations de santé. Le parcours non médical de réservation, les réglages d’ouverture, le CRM et les emails sont développés et validés localement. La migration distante est refusée par la revue automatique en attente d’une autorisation précise. Les réservations restent fermées. Voir [beta-family-bookings.md](beta-family-bookings.md) pour le résultat concret, les tests, les limites et la reprise.
+
 ## Audit effectué
 
 Lecture du code et des métadonnées Supabase du projet existant, sans données de familles ni clés secrètes. Aucun changement de base, de Stripe, d'email, de domaine ou de déploiement dans cette passe.

@@ -7,7 +7,7 @@ const decode=async(r,max)=>JSON.parse(new TextDecoder('utf-8',{fatal:true}).deco
 export function createWaitlistHandler({fetchImpl=globalThis.fetch}={}){
  return async(request,env)=>{
   const c=bookingConfig(env),u=new URL(request.url);
-  if(!c||u.origin!==c.origin)return reply(423,'DISABLED');
+  if(!c||c.mode==='family'||u.origin!==c.origin)return reply(423,'DISABLED');
   if(request.method!=='POST')return reply(405,'METHOD');
   if(u.search||request.headers.get('origin')!==u.origin)return reply(403,'ORIGIN');
   const match=/^Bearer ([A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)$/i.exec(request.headers.get('authorization')||'');

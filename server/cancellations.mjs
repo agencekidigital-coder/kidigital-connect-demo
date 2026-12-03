@@ -1,6 +1,7 @@
 import {workshopEmail} from './workshop-email.mjs';
 import {bookingConfig} from './booking-config.mjs';
 import {bytes} from './public-workshop.mjs';
+import {dispatchFamilyMail} from './family-mail.mjs';
 const UUID=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 const reply=(status,code,extra={})=>new Response(JSON.stringify({code,...extra}),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'private, no-store'}});
 const decode=async(r,max)=>JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await bytes(r,max)));
@@ -31,9 +32,13 @@ export function createCancellationHandler({fetchImpl=globalThis.fetch}={}){
    if(!auth.ok){auth.body?.cancel().catch(()=>{});return reply([401,403].includes(auth.status)?401:503,'AUTH_REQUIRED');}
    user=await decode(auth,65536);
    if(!UUID.test(user?.id||'')||user.is_anonymous===true)return reply(401,'AUTH_REQUIRED');
-   result=await rpc('naitea_cancel_with_notifications',{p_owner:user.id,p_id:id,p_scope:scope,p_reason:reason,p_test_email:c.testEmail});
+   result=await rpc('naitea_cancel_with_notifications',{p_owner:user.id,p_id:id,p_scope:scope,p_reason:reason,p_test_email:c.mode==='family'?c.sender:c.testEmail});
    if(result?.code!=='CANCELLED')return reply(409,['INVALID_REQUEST','UNAVAILABLE'].includes(result?.code)?result.code:'NOT_CONFIRMED');
   }catch{return reply(503,'NOT_CONFIRMED');}
+  if(c.mode==='family'){
+   const sent=await dispatchFamilyMail({config:c,fetchImpl,owner:user.id,limit:5});
+   return reply(200,'CANCELLED',{bookings:result.bookings,waiting:result.waiting,pending:result.pending,skipped:0,accepted:sent.accepted,failed:sent.failed,unrecorded:0,queued:Math.max(0,(result.bookings||0)-sent.accepted)});
+  }
   // Database cancellation is committed; a delivery failure must never undo it or suggest re-cancelling.
   let accepted=0,failed=0,unrecorded=0;
   const recipients=Array.isArray(result.recipients)?result.recipients:[];

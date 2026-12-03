@@ -7,6 +7,7 @@
     "nodejs_compat"
   ],
   "workers_dev": true,
+  "triggers": { "crons": ["*/5 * * * *"] },
   "assets": {
     "directory": "./dist/public",
     "binding": "ASSETS",
@@ -28,6 +29,8 @@
     "SUPABASE_URL": "https://eedbpqawsrkopoonqpbx.supabase.co",
     "NAITEA_BOOKING_ORIGIN": "https://naitea.fr",
     "NAITEA_BOOKINGS_ENABLED": "false",
+    "NAITEA_FAMILY_BOOKINGS_ENABLED": "false",
+    "NAITEA_FAMILY_BOOKING_SETTINGS_ENABLED": "false",
     "NAITEA_MANUAL_RECEIPTS_ENABLED": "false",
     "NAITEA_TEST_INVOICES_ENABLED": "false",
     "NAITEA_BOOKING_BILLING_ENABLED": "false",

@@ -1,7 +1,9 @@
 import {workshopEmail} from './workshop-email.mjs';
 import {checkoutEnabled,startWorkshopCheckout} from './workshop-checkout.mjs';
 import {reservationBillingEnabled,reservationBillingFields,readReservationBilling,reserveWithBilling} from './reservation-billing.mjs';
-import {bookingConfig} from './booking-config.mjs';
+import {bookingConfig,bookingRecipientAllowed} from './booking-config.mjs';
+import {familyContext,familyPolicyFields,HEX as POLICY_HEX} from './family-booking-tools.mjs';
+import {dispatchFamilyMail} from './family-mail.mjs';
 import {esc,html,bytes,format,SLUG} from './public-workshop.mjs';
 const UUID=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 const HEX=/^[a-f0-9]{64}$/;
@@ -61,9 +63,10 @@ export function createBookingHandler({fetchImpl=globalThis.fetch}={}){
   if(!c||url.origin!==c.origin)return configError();
   if(!['GET','HEAD','POST'].includes(request.method))return error('Méthode non autorisée.',405);
   const publicRPC=provider(c,fetchImpl),privateRPC=provider(c,fetchImpl,true);
-  let stage='atelier';
+  let stage='atelier',committed=false;
   try{
    if(slug===null){
+    if(c.mode==='family')return box('Confirmation de réservation','Les réservations sont confirmées depuis la fiche de la professionnelle. Consultez le récapitulatif reçu par email.','',404);
     if(request.method!=='POST')return box('Confirmez votre inscription','Cliquez sur le bouton pour confirmer votre place. Le lien expire après 15 minutes.','<form method="post" action="/reservation/confirmer" id="naitea-confirm-form"><input type="hidden" name="token" id="naitea-confirm-token"><button class="btn" id="naitea-confirm-submit" disabled>Confirmer mon inscription</button><p id="naitea-confirm-status" role="status"></p><noscript>Activez JavaScript pour confirmer votre inscription.</noscript></form><script src="/assets/booking-confirm.js" defer></script>');
     stage='formulaire';
     const f=await readForm(request),t=f.get('token')||'';
@@ -74,24 +77,28 @@ export function createBookingHandler({fetchImpl=globalThis.fetch}={}){
     return error('Ce lien est expiré, invalide ou l’atelier n’est plus disponible. Revenez à la page de l’atelier.',409);
    }
    if(typeof slug!=='string'||slug.length>180||!SLUG.test(slug))return error('Atelier indisponible.',404);
+   const context=c.mode==='family'?await familyContext(c,fetchImpl,'workshop',slug):null;
+   if(c.mode==='family'&&!context)return error('La professionnelle n’a pas ouvert les réservations pour cet atelier.',423);
    const w=await publicRPC('naitea_public_workshop_slug',{p_slug:slug});
-   if(!w||w.slug!==slug||!UUID.test(w.id)||!Number.isFinite(Date.parse(w.starts_at))||Date.parse(w.starts_at)<=Date.now())return error('Cet atelier ne peut plus être réservé.',404);
+   if(!w||c.mode==='family'&&context.offer_id!==w.id||w.slug!==slug||!UUID.test(w.id)||!Number.isFinite(Date.parse(w.starts_at))||Date.parse(w.starts_at)<=Date.now())return error('Cet atelier ne peut plus être réservé.',404);
    const available=await publicRPC('naitea_available_workshop_seats',{p_id:w.id});
    if(!Number.isInteger(available)||available<0)return error('Disponibilités momentanément indisponibles.',503);
-   const waiting=available===0,billingRequired=reservationBillingEnabled(env)&&w.price_cents>0;
+   const waiting=available===0,billingRequired=c.mode!=='family'&&reservationBillingEnabled(env)&&w.price_cents>0;
+   if(c.mode==='family'&&waiting)return box('Atelier complet','Il ne reste plus de place. Contactez la professionnelle pour connaître les prochaines dates.','<p><a href="'+esc(context.policy.profile_path)+'">Revenir à la fiche professionnelle</a></p>',409);
    const online=['online','deposit'].includes(w.payment_mode),choice=w.payment_mode==='choice';
-   if((online||choice)&&!waiting&&!checkoutEnabled(env))return error('Le paiement en ligne de test n’est pas encore activé. Aucun paiement ni inscription n’a été effectué.',423);
+   if((online||choice)&&!waiting&&!checkoutEnabled(env))return error(c.mode==='family'?'Cet atelier demande un paiement en ligne, qui n’est pas encore ouvert. Contactez la professionnelle.':'Le paiement en ligne de test n’est pas encore activé. Aucun paiement ni inscription n’a été effectué.',423);
    const {date,location,price}=format(w);
    const recap=esc(w.title)+' · '+esc(date)+' · '+esc(location)+' · '+esc(price)+(w.pricing_unit==='duo'?' / duo parent-enfant':' / personne');
    if(request.method!=='POST'){
     const fields='<div class="naitea-booking-recap"><strong>'+recap+'</strong><p>'+(waiting?'Atelier complet · Liste d’attente':available+' place(s) disponible(s)')+'</p></div><form class="naitea-booking-form" method="post" action="/atelier/'+slug+'/reserver"><input type="hidden" name="request_key" value="'+crypto.randomUUID()+'"><input type="hidden" name="mode" value="'+(waiting?'waitlist':'booking')+'">'+familyFields()+'<label for="seats">'+(w.pricing_unit==='duo'?'Nombre de places (duos)':'Nombre de places (personnes)')+'</label><select id="seats" name="seats">'+Array.from({length:Math.min(waiting?w.capacity:available,10)},(_,i)=>'<option value="'+(i+1)+'">'+(i+1)+'</option>').join('')+'</select>'+(waiting?'':paymentFields(w))+(billingRequired&&!waiting?reservationBillingFields():'')+'<h2>Vos préférences</h2>'+(waiting?'<p>Vos coordonnées seront transmises à la professionnelle pour gérer votre demande de place. Aucun abonnement aux actualités.</p>':'<label class="naitea-booking-consent"><input type="checkbox" name="newsletter" value="yes"> J’accepte de recevoir par email les actualités et prochains ateliers de cette professionnelle (facultatif).</label><p>Les informations de participation et vos coordonnées seront transmises à la professionnelle lors de votre inscription et utilisées pour organiser votre atelier. Les emails pratiques sont indépendants de votre choix de recevoir les actualités. Aucun envoi commercial n’est activé dans cette version de test.</p>')+'<label class="naitea-booking-consent"><input type="checkbox" name="ack" value="yes" required> J’ai compris que mes coordonnées sont utilisées pour cette réservation.</label><div class="cf-turnstile" data-sitekey="'+esc(c.site)+'" data-action="workshop_booking"></div><button class="btn" type="submit">'+(waiting?'Rejoindre la liste d’attente':online?'Continuer vers le paiement sécurisé':choice?'Continuer la réservation':'Confirmer mon inscription')+'</button><p class="fine">'+(waiting?'Aucune place n’est réservée. La professionnelle pourra vous recontacter si une place se libère. Aucun paiement.':online?'Vos places seront temporairement réservées pendant le paiement. Vous recevrez la confirmation après vérification du règlement. Aucun argent réel n’est débité en mode test.':choice?'Choisissez votre mode de règlement. Si vous payez en ligne, la confirmation suit la vérification Stripe. Si vous payez sur place, la réservation est confirmée sans débit.':'Votre inscription est confirmée immédiatement si une place est disponible. Vérifiez votre adresse email pour recevoir votre récapitulatif. Aucun paiement en ligne.')+'</p></form><script src="/assets/booking-family.js" defer></script><script src="/assets/booking-billing.js" defer></script><script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>';
-    return box(waiting?'Rejoindre la liste d’attente — test':'Réserver un atelier — test','Version de test : seules les inscriptions avec l’adresse email autorisée sont acceptées. N’utilisez pas de données réelles de familles.',fields);
+    return box(c.mode==='family'?'Réserver votre atelier':waiting?'Rejoindre la liste d’attente — test':'Réserver un atelier — test',c.mode==='family'?'Choisissez vos places et renseignez vos coordonnées. Aucun compte parent n’est nécessaire.':'Version de test : seules les inscriptions avec l’adresse email autorisée sont acceptées. N’utilisez pas de données réelles de familles.',c.mode==='family'?fields.replace(/<h2>Vos préférences<\/h2>[\s\S]*?<label class="naitea-booking-consent"><input type="checkbox" name="ack"/,familyPolicyFields(context.policy)+'<input type="hidden" name="price" value="'+w.price_cents+'"><label class="naitea-booking-consent"><input type="checkbox" name="ack"'):fields);
    }
    stage='formulaire';
    const f=await readForm(request),email=(f.get('parent_email')||'').trim().toLowerCase(),seats=Number(f.get('seats')),key=f.get('request_key')||'',challenge=f.get('cf-turnstile-response')||'';
-   let details;try{details=familyDetails(f);}catch{return error('Renseignez un prénom, un nom et un téléphone valides, et vérifiez les autres informations.');}
+   let details;try{if(c.mode==='family'&&([...new Set(f.keys())].some(k=>f.getAll(k).length!==1)||f.get('mode')!=='booking'))throw Error();details=familyDetails(f);}catch{return error('Renseignez un prénom, un nom et un téléphone valides, et vérifiez les autres informations.');}
    if(email.length>254||!EMAIL.test(email)||!Number.isInteger(seats)||seats<1||seats>10||!UUID.test(key)||f.get('ack')!=='yes'||!challenge||challenge.length>2048)return error('Vérifiez les informations et recommencez depuis la fiche de l’atelier.');
-   if(email!==c.testEmail)return error('Les inscriptions sont limitées à une adresse de test autorisée.',403);
+   if(!bookingRecipientAllowed(c,email))return error(c.mode==='family'?'Renseignez une adresse email valide.':'Les inscriptions sont limitées à une adresse de test autorisée.',403);
+   if(c.mode==='family'){details.newsletter=false;if(f.getAll('policy_ack').length!==1||f.get('policy_ack')!=='yes'||f.getAll('policy_version').length!==1||!POLICY_HEX.test(f.get('policy_version')||''))return error('Lisez et acceptez les conditions d’annulation avant de réserver.');}
    let billing;try{billing=readReservationBilling(f,billingRequired&&f.get('mode')!=='waitlist');}catch{return error('Renseignez une adresse de facturation complète en France, ou indiquez votre opposition.');}
    stage='anti-spam';
    const verify=await fetchImpl('https://challenges.cloudflare.com/turnstile/v0/siteverify',{method:'POST',redirect:'manual',signal:AbortSignal.timeout(10000),headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({secret:c.secret,response:challenge})});
@@ -117,21 +124,24 @@ export function createBookingHandler({fetchImpl=globalThis.fetch}={}){
    if(selected==='online'){stage='paiement';return await startWorkshopCheckout({c,env,fetchImpl,w,email,seats,key,details,billing});}
    const t=token();
    const args={p_workshop_id:w.id,p_parent_email:email,p_seats:seats,p_request_key:key,p_hash:await hash(t),p_details:details};
-   const result=billing?await reserveWithBilling(privateRPC,'workshop',args,billing):await privateRPC('naitea_instant_full_booking',args);
-   if(result?.code==='FULL')return box('Atelier complet','Il ne reste pas assez de places. Revenez à la fiche de l’atelier pour vérifier les disponibilités et rejoindre la liste d’attente si l’atelier est complet.',goBack(slug),409);
+   if(c.mode==='family'){args.p_policy_version=f.get('policy_version');args.p_price=Number(f.get('price'));if(!Number.isSafeInteger(args.p_price)||args.p_price<0)return error('Rouvrez la fiche pour vérifier le tarif.');}
+   const result=c.mode==='family'?await privateRPC('naitea_book_family_workshop',args):billing?await reserveWithBilling(privateRPC,'workshop',args,billing):await privateRPC('naitea_instant_full_booking',args);
+   if(result?.code==='FULL')return box('Atelier complet',c.mode==='family'?'Il ne reste pas assez de places. Contactez la professionnelle pour connaître les prochaines dates.':'Il ne reste pas assez de places. Revenez à la fiche de l’atelier pour vérifier les disponibilités et rejoindre la liste d’attente si l’atelier est complet.',goBack(slug),409);
    if(result?.code==='RATE_LIMIT')return error('Trop de demandes. Réessayez plus tard.',429);
+   if(result?.code==='POLICY_CHANGED'||result?.code==='CHANGED')return error('Le tarif ou les conditions ont changé. Rouvrez la fiche avant de réserver.',409);
    if(result?.code==='ALREADY_REQUESTED')return box('Demande déjà enregistrée','Une demande existe déjà pour cet atelier. Vérifiez votre boîte email ou contactez la professionnelle. Aucune nouvelle place n’a été réservée.',goBack(slug));
    if(result?.code!=='CONFIRMED'||result.send!==true)return error('Impossible de réserver cet atelier pour le moment.',409);
    // Booking is committed before the email. Provider failure cannot undo confirmation.
-   stage='email';
+   committed=true;stage='email';
    let accepted=false;
-   try{
+   if(c.mode==='family'){accepted=(await dispatchFamilyMail({config:c,fetchImpl,kind:'workshop',entity:result.id})).accepted>0;}else try{
     const mail=await fetchImpl('https://api.brevo.com/v3/smtp/email',{method:'POST',redirect:'manual',signal:AbortSignal.timeout(10000),headers:{'api-key':c.brevo,'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({sender:{name:'Naïtéa',email:c.sender},to:[{email}],...workshopEmail('confirmed',w,details.first_name,seats)})});
     accepted=mail.ok;mail.body?.cancel().catch(()=>{});
    }catch{}
-   return box('Votre inscription est confirmée !',accepted?'Votre place est réservée. Un email récapitulatif a été envoyé à l’adresse renseignée.':'Votre place est réservée, mais l’envoi de l’email récapitulatif n’a pas pu être confirmé. Ne réservez pas une seconde fois ; conservez le récapitulatif ci-dessous.', '<div class="naitea-booking-recap"><strong>'+recap+'</strong><p>'+seats+' place(s) · Aucun paiement en ligne.</p></div>'+goBack(slug));
+   return box('Votre inscription est confirmée !',accepted?'Votre place est réservée. Un email récapitulatif a été pris en charge par le service d’envoi.':'Votre place est réservée, mais l’envoi de l’email récapitulatif n’a pas pu être confirmé. Ne réservez pas une seconde fois ; conservez le récapitulatif ci-dessous.', '<div class="naitea-booking-recap"><strong>'+recap+'</strong><p>'+seats+' place(s) · Aucun paiement en ligne.</p></div>'+goBack(slug));
   }catch{
    // Never expose provider errors, secrets, request content or family data.
+   if(committed)return box('Inscription enregistrée','Votre réservation a été enregistrée. Contactez la professionnelle pour obtenir le récapitulatif.',slug?goBack(slug):'');
    if(stage==='formulaire')return error('Le formulaire n’a pas pu être vérifié. Rouvrez la page de réservation et réessayez. (FORM)',400);
    return error('Le service est momentanément indisponible. Aucune inscription n’est confirmée par cette page. (Étape : '+stage+')',503);
   }
