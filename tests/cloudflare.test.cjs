@@ -20,15 +20,17 @@ const request = (p, env, method = 'GET') => worker.fetch(new Request('https://na
 test('configuration beta closes family and financial routes before handlers even with pilot flags present',async()=>{
   const env={NAITEA_BETA_SETUP_ONLY:'true',NAITEA_AUTH_ENABLED:'true',NAITEA_PROFILE_ENABLED:'true',NAITEA_WORKSHOPS_ENABLED:'true',NAITEA_COHORT_ACCESS_ENABLED:'true',NAITEA_PUBLICATION_ENABLED:'true',NAITEA_BOOKINGS_ENABLED:'true',NAITEA_STRIPE_TEST_ENABLED:'true',NAITEA_WORKSHOP_CHECKOUT_TEST_ENABLED:'true',SUPABASE_URL:'https://exampleproject.supabase.co',SUPABASE_PUBLISHABLE_KEY:'sb_publishable_'+'p'.repeat(30)};
   const flags=await(await request('/api/deployment',env)).json();
-  for(const key of ['professionalSetup','servicePersistence','publicProfilePersistence','workshopPersistence','accountProfile'])assert.equal(flags[key],true,key);
+  for(const key of ['professionalSetup','servicePersistence','publicProfilePersistence','workshopPersistence','accountProfile','professionalDataExport','billingProfileSetup'])assert.equal(flags[key],true,key);
   for(const key of ['realBookings','workshopPublication','workshopCheckoutConfigured','testInvoicesAvailable','testInvoicesConfigured','manualReceiptsConfigured'])assert.equal(flags[key],false,key);
-  for(const path of ['/api/stripe-test-connect','/api/stripe-test-webhook','/api/workshop-payment-sync','/api/appointment-payment-sync','/api/billing-profile','/api/test-invoices','/api/manual-bookings','/api/billing-address','/api/invoice-automation','/api/cancellations']){
+  for(const path of ['/api/stripe-test-connect','/api/stripe-test-webhook','/api/workshop-payment-sync','/api/appointment-payment-sync','/api/test-invoices','/api/manual-bookings','/api/billing-address','/api/invoice-automation','/api/cancellations']){
     for(const method of ['GET','POST']){const result=await request(path,env,method);assert.equal(result.status,423,path);assert.equal((await result.json()).code,'BETA_PREPARATION_ONLY',path);}
   }
   for(const path of ['/atelier/massage-bebe','/atelier/massage-bebe/reserver','/ateliers/mon-catalogue','/accompagnement/aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa','/accompagnement-sommeil-lille','/reservation/confirmer','/familles','/?atelier=e1','/pro?embed=e1']){
     const result=await request(path,env);assert.equal(result.status,423,path);assert.match(await result.text(),/Les réservations ouvrent bientôt/);assert.match(result.headers.get('Cache-Control'),/no-store/);
   }
   assert.equal((await request('/pro',env)).status,200);assert.equal((await request('/bienvenue.html',env)).status,200);assert.equal((await request('/api/workshops',env)).status,401);assert.equal((await request('/api/account',env)).status,401);
+  for(const path of ['/api/billing-profile','/api/account/export'])assert.equal((await request(path,env)).status,401,path);
+  for(const path of ['/confidentialite','/informations-legales','/parametres-facturation'])assert.equal((await request(path,env)).status,200,path);
 });
 
 test('legacy fragment links retain their workshop without creating an open redirect or carrying private query fields', () => {
@@ -68,7 +70,7 @@ test('www and HTTP redirect before rendering, retain the exact auth path and nev
 
 test('the Cloudflare build publishes only selected pages and resources, never repository internals', () => {
   for (const file of ['index.html', 'pro.html', 'connexion.html', 'bienvenue.html', 'compte.html', 'mes-ateliers.html', 'assets/pro-workspace.css', 'assets/landing/favicon-transparent.png', 'assets/landing/demo-pro.mp4', 'assets/berceau/transparent/naitea-logo.png']) assert(manifest.files.includes(file));
-  assert(manifest.files.every(f => f.startsWith('assets/') || ['index.html', 'pro.html', 'connexion.html', 'bienvenue.html', 'compte.html', 'mes-ateliers.html', 'invitation.html', 'administration.html', 'apercu-familles.html'].includes(f)));
+  assert(manifest.files.every(f => f.startsWith('assets/') || ['index.html', 'pro.html', 'connexion.html', 'bienvenue.html', 'compte.html', 'parametres-facturation.html', 'mes-ateliers.html', 'invitation.html', 'administration.html', 'apercu-familles.html'].includes(f)));
   assert(!manifest.files.some(f => /(^|\/)(\.git|server|supabase|api|tests|docs|node_modules|\.env|\.dev.vars)(\/|$)/.test(f) || f.endsWith('.zip')));
   assert(!manifest.files.some(f => f.endsWith('.md') || f.startsWith('assets/landing/narration/')));
   assert(!manifest.files.includes('build-info.json'));

@@ -3,10 +3,12 @@
   'use strict';
   if (document.body?.dataset.page !== 'account-profile') return;
   const $ = id => document.getElementById(id);
-  let client, version = 0, controller, currentUser = '', pending = false, signingOut = false;
+  let client, version = 0, controller, exportController, exportBusyVersion = null, currentUser = '', pending = false, signingOut = false;
   function reset() {
     version += 1;
     controller?.abort(); controller = null; currentUser = ''; pending = false;
+    exportController?.abort(); exportController = null; exportBusyVersion = null;
+    $('accountDataPanel').hidden = true; $('accountExportStatus').textContent = ''; $('accountExport').disabled = false;
     $('accountForm').reset(); $('accountEmail').textContent = ''; $('accountSaveStatus').textContent = '';
     $('accountDetails').hidden = true;
     $('stripeTestPanel').hidden=true;$('stripeTestConnect').hidden=true;$('stripeTestStatus').textContent='';
@@ -77,11 +79,40 @@
       $('accountEmail').textContent = user.email || 'Compte connecté';
       $('accountFullName').value = data.full_name || ''; $('accountBusinessName').value = data.business_name || '';
       $('accountNotice').hidden = true; $('accountDetails').hidden = false; $('accountLogout').hidden = false;
+      $('accountDataPanel').hidden = false;
       $('stripeTestPanel').hidden=false;stripeStatus(false);
     } catch (error) {
       if (snapshot === version) notice('Votre profil est indisponible.', error.name === 'AbortError' ? 'Le service met trop de temps à répondre. Réessayez.' : error.message, { retry: true });
     }
   }
+  $('accountExport').addEventListener('click', async () => {
+    const snapshot = version, owner = currentUser;
+    if (!client || !owner || $('accountDataPanel').hidden || exportBusyVersion === snapshot) return;
+    exportBusyVersion = snapshot;
+    const active = new AbortController(); exportController = active;
+    const timer = setTimeout(() => active.abort(), 30000);
+    $('accountExport').disabled = true; $('accountExportStatus').dataset.error = 'false'; $('accountExportStatus').textContent = 'Préparation de ton export…';
+    try {
+      const { data, error } = await client.auth.getSession();
+      if (snapshot !== version) return;
+      if (error || !data?.session?.access_token || data.session.user?.id !== owner) throw Error('Reconnecte-toi pour exporter ta configuration.');
+      const response = await fetch('/api/account/export', { method: 'GET', credentials: 'omit', cache: 'no-store', signal: active.signal, headers: { Authorization: 'Bearer ' + data.session.access_token } });
+      if (snapshot !== version) return;
+      if (!response.ok) throw Error(response.status === 401 ? 'Reconnecte-toi pour exporter ta configuration.' : response.status === 403 ? 'Ton accès à la bêta doit être actif.' : response.status === 413 ? 'Contacte Laureen pour obtenir une copie plus large de ta configuration.' : 'L’export est indisponible. Réessaie ou contacte Laureen.');
+      const reader = response.body?.getReader(); if (!reader) throw Error('L’export reçu est incomplet. Réessaie.');
+      const chunks = []; let size = 0;
+      try { while (true) { const { done, value } = await reader.read(); if (done) break; size += value.byteLength; if (size > 8 * 1024 * 1024) { await reader.cancel(); throw Error('Contacte Laureen pour obtenir une copie plus large de ta configuration.'); } chunks.push(value); } } finally { reader.releaseLock(); }
+      if (snapshot !== version || currentUser !== owner) return;
+      const blob = new Blob(chunks, { type: 'application/json;charset=utf-8' });
+      const parsed = JSON.parse(await blob.text());
+      if (snapshot !== version || currentUser !== owner) return;
+      if (parsed.format !== 'naitea-professional-configuration' || parsed.profile?.id?.toLowerCase() !== owner.toLowerCase()) throw Error('L’export reçu n’a pas pu être vérifié. Contacte Laureen.');
+      const href = URL.createObjectURL(blob), link = document.createElement('a'); link.href = href; link.download = 'naitea-ma-configuration-' + new Date().toISOString().slice(0, 10) + '.json'; link.hidden = true;
+      document.body.append(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(href), 1000);
+      $('accountExportStatus').textContent = 'Ton export est prêt. Conserve ce fichier personnel dans un endroit protégé.';
+    } catch (error) { if (snapshot === version) { $('accountExportStatus').dataset.error = 'true'; $('accountExportStatus').textContent = error.name === 'AbortError' ? 'L’export prend trop de temps. Réessaie.' : error.message; } }
+    finally { clearTimeout(timer); if (exportController === active) exportController = null; if (exportBusyVersion === snapshot) exportBusyVersion = null; if (snapshot === version) $('accountExport').disabled = false; }
+  });
   let stripeBusyVersion=null;
   async function stripeStatus(connect){
     const snapshot=version;if(!client||!currentUser||stripeBusyVersion===snapshot)return;stripeBusyVersion=snapshot;

@@ -4,7 +4,7 @@ Objectif demandé : cinq professionnelles dès le 2 décembre 2026 pour prendre 
 
 ## Périmètre préparé
 
-- Compte : nom et nom professionnel.
+- Compte : nom et nom professionnel. Depuis le 3 décembre : notice de confidentialité, export de configuration et préparation privée des coordonnées légales/TVA via `/parametres-facturation`, sans émission de facture. Voir `docs/beta-privacy-and-billing-setup.md`.
 - Fiche connectée : coordonnées, site, photo, métier, ville, présentation, approche, spécialités, publics, langues, horaires, zone, formations, accessibilité, conditions d’annulation et réseaux. La charte et la galerie du prototype ne sont pas encore synchronisées.
 - Aperçu privé `/apercu-familles` : profil et offres du compte, brouillons inclus avec leur statut privé. Fiche publique volontaire `/professionnelle/<slug>` : accompagnements actifs et prochains ateliers publiés uniquement. Même lien, données relues au chargement ; aperçu actualisé entre onglets après enregistrement.
 - Ateliers : brouillons, description, photo, tarif, date, lieu ou visio, public et capacité.
@@ -33,7 +33,7 @@ Les sauvegardes déjà préparées concernent le projet actuel. Aucun compte n�
 
 Laureen fournira les cinq adresses avant les invitations ; elles ne bloquent pas le développement. Ne pas inventer d'adresses, créer des comptes à leur place ou envoyer automatiquement un email.
 
-Le registre vérifié en lecture seule le 1er décembre indique : accès sur invitation actif, capacité cinq hors fondatrice, un compte pilote actif et aucune invitation en attente. Avant les cinq invitations, libérer la place du pilote `ldeman.poupischool@gmail.com` via l'administration MFA : suspendre son accès en conservant ses données. Ne pas suspendre la fondatrice ni modifier la limite pour contourner cette vérification.
+Le registre vérifié en lecture seule le 1er décembre indique : accès sur invitation actif, capacité cinq hors fondatrice, un compte pilote actif et aucune invitation en attente. Si les cinq testeuses sont de nouvelles personnes, libérer la place du pilote `ldeman.poupischool@gmail.com` via l'administration MFA en conservant ses données. S'il fait partie des cinq, conserver son accès. Ne pas suspendre la fondatrice ni modifier la limite pour contourner cette vérification.
 
 1. La fondatrice ouvre `/administration`, vérifie sa session renforcée et prépare une invitation par adresse exacte.
 2. Chaque testeuse ouvre `/connexion.html?mode=signup`, utilise l'adresse invitée et choisit son mot de passe.
@@ -57,6 +57,7 @@ Vous pouvez dès maintenant :
 - Personnaliser votre fiche, vos coordonnées, votre photo, vos réseaux et vos horaires.
 - Créer vos accompagnements et vos ateliers.
 - Définir vos disponibilités sur plusieurs jours et vos absences.
+- Préparer vos informations de facturation, sans émission de facture.
 - Vérifier le résultat dans « Aperçu côté familles ».
 - Explorer le studio de communication. Pensez à télécharger vos créations : elles restent pour l’instant sur votre appareil.
 

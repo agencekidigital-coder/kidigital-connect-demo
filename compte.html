@@ -9,6 +9,7 @@
   <link rel="icon" href="/assets/landing/favicon-transparent.png">
   <link rel="stylesheet" href="/assets/tester-onboarding.css">
   <link rel="stylesheet" href="/assets/account-profile.css">
+  <link rel="stylesheet" href="/assets/privacy.css">
   <script src="/assets/account-profile.js" defer></script>
 </head>
 <body data-page="account-profile">
@@ -43,10 +44,18 @@
       <p id="stripeTestStatus" role="status" aria-live="polite">Vérification…</p>
       <div class="tester-actions"><button class="tester-button" id="stripeTestConnect" type="button" hidden>Configurer Stripe en mode test</button><button class="tester-button secondary" id="stripeTestRefresh" type="button">Actualiser le statut</button></div>
     </section>
+    <section class="account-panel" id="accountDataPanel" hidden aria-labelledby="mes-donnees">
+      <h2 id="mes-donnees">Mes données</h2>
+      <p>Télécharge ta fiche, tes offres, tes disponibilités, tes absences et tes coordonnées de facturation dans un fichier JSON. Les photos et les créations locales du studio ne sont pas incluses.</p>
+      <div class="account-data-actions"><button class="tester-button" id="accountExport" type="button">Exporter ma configuration</button><a href="mailto:contact@naitea.fr?subject=Naitea%20-%20Demande%20de%20suppression%20de%20mon%20compte">Demander la suppression de mon compte</a></div>
+      <p id="accountExportStatus" role="status" aria-live="polite"></p>
+      <p><a href="/confidentialite">Comprendre l’utilisation de mes données</a>. La suppression est traitée par Laureen après vérification de ta demande ; ce lien prépare un email sans l’envoyer.</p>
+    </section>
     <button class="account-logout" id="accountLogout" type="button" hidden>Se déconnecter</button>
     <p class="account-return"><a href="/mes-ateliers">Mes ateliers – aperçu de sauvegarde</a></p>
     <p class="account-return"><a href="/bienvenue">Revenir au parcours de découverte</a></p>
   </main>
+  <footer class="privacy-footer"><a href="/confidentialite">Confidentialité</a><a href="/informations-legales">Informations légales</a><a href="mailto:contact@naitea.fr">Contacter Laureen</a></footer>
   <noscript><p class="tester-noscript">Activez JavaScript pour vérifier votre compte. <a href="/pro">La démonstration publique</a> reste accessible.</p></noscript>
 </body>
 </html>

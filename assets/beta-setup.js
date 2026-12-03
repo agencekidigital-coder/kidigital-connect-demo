@@ -25,8 +25,9 @@
       }
       for(const element of doc.querySelectorAll('[data-nav]')){
         if(!locked.has(element.dataset.nav)||element.dataset.naiteaSetupLock)continue;
-        element.dataset.naiteaSetupLock='true';element.setAttribute('aria-disabled','true');element.title=message;
-        const badge=text('span','Bientôt disponible');badge.className='naitea-beta-lock-badge';
+        const billing=element.dataset.nav==='facturation'&&flags.billingProfileSetup===true;
+        element.dataset.naiteaSetupLock='true';if(billing){element.dataset.naiteaBillingSetup='true';element.title='Préparer mes coordonnées de facturation';}else{element.setAttribute('aria-disabled','true');element.title=message;}
+        const badge=text('span',billing?'Préparer':'Bientôt disponible');badge.className='naitea-beta-lock-badge';
         const icon=doc.createElementNS('http://www.w3.org/2000/svg','svg');icon.setAttribute('viewBox','0 0 24 24');icon.setAttribute('aria-hidden','true');icon.innerHTML='<rect x="5" y="10" width="14" height="11" rx="2"></rect><path d="M8 10V7a4 4 0 0 1 8 0v3"></path>';badge.prepend(icon);element.append(badge);
       }
       if(flags.familyProfile===true){
@@ -39,12 +40,12 @@
         const panel=text('section','');panel.id='naiteaSetupLockedPage';panel.className='card';panel.append(text('h1',current.dataset.nav==='familles'?'Le suivi des familles ouvre bientôt.':'Les paiements et la facturation ouvrent bientôt.'),text('p',message));const link=text('a','Préparer mes accompagnements');link.className='btn';link.href='/pro?section=offers';panel.append(link);app.replaceChildren(panel);
       }
       const stripe=doc.getElementById('stripeTestPanel');
-      if(stripe){if(!stripe.hidden)stripe.hidden=true;if(!doc.getElementById('stripePreparationPanel')){const panel=text('section','');panel.id='stripePreparationPanel';panel.className='account-panel';panel.append(text('h2','Paiements en ligne'),text('p','Bientôt disponible. Prépare ton compte et tes offres ; nous te préviendrons à l’ouverture des encaissements.'));stripe.after(panel);}}
+      if(stripe){if(!stripe.hidden)stripe.hidden=true;if(!doc.getElementById('stripePreparationPanel')){const panel=text('section','');panel.id='stripePreparationPanel';panel.className='account-panel';panel.append(text('h2','Paiements en ligne'),text('p','Bientôt disponible. Prépare ton compte et tes offres ; nous te préviendrons à l’ouverture des encaissements.'));if(flags.billingProfileSetup===true){const p=text('p',''),a=text('a','Préparer mes informations de facturation');a.href='/parametres-facturation';p.append(a);panel.append(p);}stripe.after(panel);}}
       const intro=doc.querySelector('.account-intro');if(intro&&intro.textContent!=='Ces informations sont enregistrées dans ton compte professionnel.')intro.textContent='Ces informations sont enregistrées dans ton compte professionnel.';
       const headerLink=doc.querySelector('.tester-header a[href="/pro"]');if(headerLink&&headerLink.textContent!=='Mon espace professionnel')headerLink.textContent='Mon espace professionnel';
     }
-    root.addEventListener('click',event=>{if(event.target?.closest?.('[data-naitea-family-preview]')){event.preventDefault();event.stopImmediatePropagation();root.open('/apercu-familles','_blank','noopener');return;}const target=event.target?.closest?.('[data-naitea-setup-lock]');if(!target)return;event.preventDefault();event.stopImmediatePropagation();showStatus();},true);
-    root.addEventListener('keydown',event=>{if(!['Enter',' '].includes(event.key)||!event.target?.closest?.('[data-naitea-setup-lock]'))return;event.preventDefault();event.stopImmediatePropagation();showStatus();},true);
+    root.addEventListener('click',event=>{if(event.target?.closest?.('[data-naitea-family-preview]')){event.preventDefault();event.stopImmediatePropagation();root.open('/apercu-familles','_blank','noopener');return;}const target=event.target?.closest?.('[data-naitea-setup-lock]');if(!target)return;event.preventDefault();event.stopImmediatePropagation();if(target.dataset.naiteaBillingSetup==='true'){root.location.assign('/parametres-facturation');return;}showStatus();},true);
+    root.addEventListener('keydown',event=>{const target=event.target?.closest?.('[data-naitea-setup-lock]');if(!['Enter',' '].includes(event.key)||!target)return;event.preventDefault();event.stopImmediatePropagation();if(target.dataset.naiteaBillingSetup==='true'){root.location.assign('/parametres-facturation');return;}showStatus();},true);
     const observer=new root.MutationObserver(()=>{if(pending)return;pending=true;root.queueMicrotask(()=>{pending=false;decorate();});});
     observer.observe(doc.body,{subtree:true,childList:true,attributes:true,attributeFilter:['class','hidden']});
     decorate();doc.dispatchEvent(new root.CustomEvent('naitea:beta-stage'));
