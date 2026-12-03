@@ -25,6 +25,7 @@ import {domainRedirect} from '../server/domain-routing.mjs';
 import {legalResponse,PRIVACY_VERSION} from '../server/privacy-notice.mjs';
 import {createAccountExportHandler,accountExportEnabled} from '../server/account-export.mjs';
 import {createFamilyBookingSettingsHandler,familyBookingSetupEnabled} from '../server/family-booking-settings.mjs';
+import {createBookingConnectionCheckHandler} from '../server/booking-connection-check.mjs';
 import {createFamilyNoticeHandler} from '../server/family-notice.mjs';
 import {scheduledFamilyMail} from '../server/family-mail.mjs';
 import fontHandler from '../api/font.js';
@@ -45,6 +46,7 @@ const invoiceAutomationHandler=createInvoiceAutomationHandler();
 const accountHandler = createAccountHandler();
 const accountExportHandler = createAccountExportHandler();
 const familyBookingSettingsHandler=createFamilyBookingSettingsHandler();
+const bookingConnectionCheckHandler=createBookingConnectionCheckHandler();
 const familyNoticeHandler=createFamilyNoticeHandler();
 const professionalFamilyHandler=createProfessionalFamilyHandler();
 const accessHandler = createAccessHandler();
@@ -74,6 +76,7 @@ function guard(response, request, { embed = false, auth = false, account = false
   // Compatible with the existing inline editor. This is not a complete XSS policy.
   headers.set('Content-Security-Policy', "base-uri 'self'; object-src 'none'" + (embed ? '' : "; frame-ancestors " + (auth ? "'none'" : "'self'")));
   if (account) headers.set('Content-Security-Policy', "default-src 'none'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self' https://*.supabase.co");
+  if(['/parametres-reservations','/parametres-reservations.html'].includes(new URL(request.url).pathname))headers.set('Content-Security-Policy',"default-src 'none'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' https://cdn.jsdelivr.net https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self' https://*.supabase.co https://challenges.cloudflare.com");
   if (/^\/(?:confidentialite|informations-legales|conditions-beta-familles)(?:\/|\.html)?$/.test(new URL(request.url).pathname)) headers.set('Content-Security-Policy', "default-src 'none'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'none'; style-src 'self'; font-src 'self'; img-src 'self'");
   if(['/apercu-familles','/apercu-familles.html'].includes(new URL(request.url).pathname))headers.set('Content-Security-Policy',"default-src 'none'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'none'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self'; font-src 'self'; img-src 'self' blob:; connect-src 'self' https://*.supabase.co");
   if(new URL(request.url).pathname.startsWith('/professionnelle/')){headers.set('Content-Security-Policy',"default-src 'none'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'none'; style-src 'self'; font-src 'self'; img-src 'self'");headers.set('Referrer-Policy','no-referrer');}
@@ -209,6 +212,7 @@ async function route(request, env, ctx, pathname) {
   if (/^\/(?:confidentialite|informations-legales)(?:\/|\.html)?$/.test(pathname)) return legalResponse(request,{familyOpen:bookingConfig(env)?.mode==='family'});
   if(pathname==='/conditions-beta-familles'||/^\/professionnelle\/[a-z0-9-]+\/confidentialite$/.test(pathname))return familyNoticeHandler(request,env);
   if(pathname==='/api/family-booking-settings')return familyBookingSettingsHandler(request,env);
+  if(pathname==='/api/family-booking-check')return bookingConnectionCheckHandler(request,env);
   // Family beta never exposes the old test-only manual/waitlist workflows.
   if(bookingConfig(env)?.mode==='family'&&['/api/manual-bookings','/api/waitlist','/api/service-description'].includes(pathname))return unavailable();
   if (pathname === '/api/account') return accountHandler(request, env);

@@ -28,6 +28,8 @@
     "NAITEA_PUBLICATION_ENABLED": "true",
     "SUPABASE_URL": "https://eedbpqawsrkopoonqpbx.supabase.co",
     "NAITEA_BOOKING_ORIGIN": "https://naitea.fr",
+    "NAITEA_TURNSTILE_SITE_KEY": "0x4AAAAAAGTHf55e8Mb1ah3c",
+    "NAITEA_BOOKING_SENDER": "contact@naitea.fr",
     "NAITEA_BOOKINGS_ENABLED": "false",
     "NAITEA_FAMILY_BOOKINGS_ENABLED": "false",
     "NAITEA_FAMILY_BOOKING_SETTINGS_ENABLED": "true",
