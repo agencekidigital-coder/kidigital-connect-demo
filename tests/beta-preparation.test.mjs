@@ -10,8 +10,8 @@ test('setup mode leaves the existing controlled pilot opt-in unchanged and disab
  assert.equal(bookingConfig({NAITEA_BETA_SETUP_ONLY:'true'}),null);assert.equal(invoiceDeliveryConfig({NAITEA_BETA_SETUP_ONLY:'true'}),null);
 });
 test('setup has a bounded API allowlist and closes future API endpoints and shared links',()=>{
- for(const path of ['/api/account','/api/account/export','/api/billing-profile','/api/workshops','/api/access','/api/admin','/api/admin/support','/api/deployment','/api/public-config','/api/font','/pro','/compte','/parametres-facturation','/confidentialite','/bienvenue.html'])assert.equal(preparationBlocked(path,new URLSearchParams()),false,path);
- for(const path of ['/api/future-payment','/api/admin/future','/api/account/delete','/api/billing-profile/delete','/api/test-invoices','/api/test-invoices/id/pdf','/reservation/paiement','/accompagnement-video','/familles/'])assert.equal(preparationBlocked(path,new URLSearchParams()),true,path);
+ for(const path of ['/api/account','/api/account/export','/api/billing-profile','/api/family-booking-email-test','/api/workshops','/api/access','/api/admin','/api/admin/support','/api/deployment','/api/public-config','/api/font','/pro','/compte','/parametres-facturation','/confidentialite','/bienvenue.html'])assert.equal(preparationBlocked(path,new URLSearchParams()),false,path);
+ for(const path of ['/api/future-payment','/api/admin/future','/api/account/delete','/api/billing-profile/delete','/api/family-booking-email-test/send','/api/test-invoices','/api/test-invoices/id/pdf','/reservation/paiement','/accompagnement-video','/familles/'])assert.equal(preparationBlocked(path,new URLSearchParams()),true,path);
  for(const key of ['vue','atelier','embed','boutique-cadeaux','gift-preview'])assert.equal(preparationBlocked('/pro',new URLSearchParams({[key]:'1'})),true,key);
 });
 test('publishing a draft is rejected in setup before any provider request, while ordinary edits still require Auth',async()=>{

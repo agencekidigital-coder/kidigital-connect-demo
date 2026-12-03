@@ -4,6 +4,7 @@ import {bytes} from './public-workshop.mjs';
 import {UUID} from './family-booking-tools.mjs';
 import {FAMILY_TERMS_VERSION} from './family-mode.mjs';
 import {publicConnectionStatus} from './booking-connection-check.mjs';
+import {emailTestCapability} from './booking-email-test.mjs';
 export const familyBookingSetupEnabled=env=>env.NAITEA_FAMILY_BOOKING_SETTINGS_ENABLED==='true'&&env.NAITEA_AUTH_ENABLED==='true'&&env.NAITEA_PROFILE_ENABLED==='true'&&env.NAITEA_COHORT_ACCESS_ENABLED==='true'&&!!publicConfig.readPublicConfig(env);
 const object=v=>v&&typeof v==='object'&&!Array.isArray(v);
 const exact=(v,keys)=>object(v)&&Object.keys(v).length===keys.length&&Object.keys(v).every(key=>keys.includes(key));
@@ -33,6 +34,6 @@ export function createFamilyBookingSettingsHandler({fetchImpl=globalThis.fetch}=
   const data=await read(response);
   if(!response.ok){const known={FAMILY_SETTINGS_INVALID:400,FAMILY_SETTINGS_CHANGED:409,FAMILY_CONTRACT_REQUIRED:400,FAMILY_PROFILE_REQUIRED:409,BETA_ACCESS_REQUIRED:403,AUTH_REQUIRED:401};return reply(known[data?.message]||503,{error:Object.hasOwn(known,data?.message)?data.message:'FAMILY_SETUP_UNAVAILABLE'});}
   if(!object(data)||input&&!['SAVED','ALREADY_SAVED'].includes(data.code)||input&&!UUID.test(data.revision||'')||!input&&(data.ownerId!==user.id||typeof data.enabled!=='boolean'||data.revision!==null&&!UUID.test(data.revision||'')||!Array.isArray(data.mail_jobs)||data.mail_jobs.length>20))return reply(503,{error:'FAMILY_SETUP_UNAVAILABLE'});
-  return reply(200,{...data,global_open:open,contract_version:FAMILY_TERMS_VERSION,...(!input?{connection:publicConnectionStatus(env,url.origin)}:{})});
+  return reply(200,{...data,global_open:open,contract_version:FAMILY_TERMS_VERSION,...(!input?{connection:publicConnectionStatus(env,url.origin),delivery:emailTestCapability(user,state)}:{})});
  }catch{return reply(503,{error:'FAMILY_SETUP_UNAVAILABLE'});}
 };}
