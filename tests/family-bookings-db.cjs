@@ -10,7 +10,7 @@ const session=id=>id.slice(0,8)+'-2222-4222-8222-'+id.slice(-12);
  const settings=(enabled,revision=null,accept=true)=>r('select public.naitea_save_family_booking_settings($1,$2,$3) r',[{enabled,public_name:'Camille Accompagnement',public_email:'pro@example.test'},revision,accept]);
  try{
   await db.exec(fs.readFileSync('supabase/migrations/20261202130724_synced_professional_family_page.sql','utf8'));
-  await db.exec(fs.readFileSync('supabase/migrations/20261203133456_controlled_family_bookings.sql','utf8'));
+  await db.exec(fs.readFileSync('supabase/migrations/20261203143530_controlled_family_bookings.sql','utf8'));
   for(const [id,slug]of [[A,'cabinet-a'],[B,'cabinet-b'],[C,'cabinet-c']]){
    await q('insert into auth.users(id,email,email_confirmed_at) values($1,$2,now())',[id,slug+'@example.test']);await q('insert into auth.sessions(id,user_id) values($1,$2)',[session(id),id]);
    await q("insert into public.naitea_profiles(id,business_name,full_name,workshop_catalog_slug,public_details_enabled,profile_details) values($1,'Activité Exemple','Identité privée',$2,true,$3)",[id,slug,{cancellation:'Annulation possible jusqu’à 48 heures avant.'}]);

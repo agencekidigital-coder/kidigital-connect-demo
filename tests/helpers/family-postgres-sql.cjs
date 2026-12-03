@@ -8,7 +8,7 @@ const {PGlite,legacy}=require('./access-database.cjs');
  try{
   await db.exec('create extension btree_gist');
   const recorder={exec:async sql=>{await db.exec(sql);commands.push(sql);}};await legacy(recorder);
-  for(const name of ['docs/sql/cohort_access.sql','supabase/migrations/20261202130724_synced_professional_family_page.sql','supabase/migrations/20261203133456_controlled_family_bookings.sql']){const sql=fs.readFileSync(path.join(root,name),'utf8');await db.exec(sql);commands.push(sql);}
+  for(const name of ['docs/sql/cohort_access.sql','supabase/migrations/20261202130724_synced_professional_family_page.sql','supabase/migrations/20261203143530_controlled_family_bookings.sql']){const sql=fs.readFileSync(path.join(root,name),'utf8');await db.exec(sql);commands.push(sql);}
   const sql='begin;\ncreate extension if not exists btree_gist;\n'+commands.join(';\n')+'\n'+fs.readFileSync(path.join(root,'tests/family-bookings-staging.sql'),'utf8')+'\nrollback;\n';
   const output='/tmp/naitea-family-postgres-validation.sql';fs.writeFileSync(output,sql,{mode:0o600});console.log(JSON.stringify({output,bytes:Buffer.byteLength(sql),scope:'local isolated cluster only, all changes rolled back'}));
  }finally{await db.close();}

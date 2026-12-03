@@ -18,7 +18,7 @@ La base réutilisable est Checkout/Connect Accounts v2, paiement direct sur le c
 
 ## Lot réservations préparé le 3 décembre
 
-Laureen a précisé que les testeuses actuelles ne proposent pas de consultations de santé. Le parcours non médical de réservation, les réglages d’ouverture, le CRM et les emails sont développés et validés localement. La migration distante est refusée par la revue automatique en attente d’une autorisation précise. Les réservations restent fermées. Voir [beta-family-bookings.md](beta-family-bookings.md) pour le résultat concret, les tests, les limites et la reprise.
+Laureen a précisé que les testeuses actuelles ne proposent pas de consultations de santé. Le parcours non médical de réservation, les réglages d’ouverture, le CRM et les emails sont développés et validés localement. La migration distante est appliquée après l’autorisation précise de Laureen le 3 décembre, et ses droits ont été contrôlés. Les réglages professionnels sont préparés pour publication ; les réservations restent fermées. Voir [beta-family-bookings.md](beta-family-bookings.md) pour le résultat concret, les tests, les limites et la reprise.
 
 ## Audit effectué
 
