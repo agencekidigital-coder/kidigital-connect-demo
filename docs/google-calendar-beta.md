@@ -1,6 +1,6 @@
 # Google Agenda pour la bêta Naïtea
 
-Implémentation : 3 décembre 2026. Le raccordement au véritable projet OAuth Google reste à réaliser par Laureen. Les essais utilisent exclusivement des fournisseurs simulés, sans connexion Google réelle, email ni invitation de famille.
+Implémentation : 3 décembre 2026. Laureen confirme le 4 décembre 2026 la configuration du projet Google Cloud, du client OAuth, des deux scopes et des utilisateurs de test, puis l’ajout des trois secrets de production Cloudflare. La première autorisation Google et sa recette réelle restent à réaliser. Les essais utilisent exclusivement des fournisseurs simulés, sans connexion Google réelle, email ni invitation de famille.
 
 ## Parcours professionnel
 
@@ -10,7 +10,7 @@ Cela ne permet pas de déplacer une réservation familiale en faisant glisser l�
 
 Le titre, les horaires et des identifiants techniques sont exportés, sans coordonnées des familles, participants Google, adresse de visite à domicile ni invitation. Les événements personnels restent dans Google ; seuls les intervalles occupés sont stockés. Les événements externes du calendrier Naïtea et ses événements historiques ne sont pas supprimés par la réconciliation. La déconnexion supprime immédiatement les accès chiffrés et les plages occupées en base, en conservant les événements déjà exportés. L’utilisatrice peut aussi révoquer l’autorisation dans son compte Google.
 
-La préparation serveur est répartie en trois migrations successives : fondation privée, synchronisation serveur et blocage des disponibilités. Elles reprennent exactement le SQL déjà testé, en étapes plus courtes pour fiabiliser son application distante. Les trois migrations ont été appliquées le 4 décembre 2026 : `20261204084048` (fondation), `20261204084321` (synchronisation), `20261204084355` (disponibilités). Les métadonnées confirment les tables privées protégées, les appels serveur réservés et l’absence de connexion Google. Le drapeau Google reste désactivé jusqu’à la configuration OAuth et à la recette réelle.
+La préparation serveur est répartie en trois migrations successives : fondation privée, synchronisation serveur et blocage des disponibilités. Elles reprennent exactement le SQL déjà testé, en étapes plus courtes pour fiabiliser son application distante. Les trois migrations ont été appliquées le 4 décembre 2026 : `20261204084048` (fondation), `20261204084321` (synchronisation), `20261204084355` (disponibilités). Les métadonnées confirment les tables privées protégées, les appels serveur réservés et l’absence de connexion Google. Le drapeau Google est activé dans la configuration de production après confirmation des trois secrets par Laureen. Les prévisualisations gardent le drapeau désactivé. L’activation réelle exige toujours une configuration complète, une session professionnelle autorisée et le consentement Google de chaque professionnelle.
 
 ## Configuration externe
 
@@ -24,15 +24,15 @@ Utiliser le compte Google Cloud de la propriétaire du service. Aucun accès Goo
 4. En mode Testing, ajouter les comptes **Google** qui serviront aux essais comme utilisateurs de test. L’adresse Google d’une professionnelle peut être différente de son adresse de connexion Naïtea.
 5. Créer un client OAuth **Application Web** et déclarer exactement cette URI de redirection : `https://naitea.fr/api/google-calendar/callback`. Aucun joker, URI de prévisualisation ou ancien domaine Vercel.
 6. Dans Cloudflare → Workers & Pages → naitea-beta → Production → Variables et secrets, ajouter directement :
-   - `GOOGLE_CALENDAR_CLIENT_ID` : identifiant du client Web.
+   - `GOOGLE_CALENDAR_CLIENT_ID` : **Secret**, identifiant du client Web. Ce stockage conserve la valeur lors des déploiements, même si cet identifiant n’est pas confidentiel.
    - `GOOGLE_CALENDAR_CLIENT_SECRET` : **Secret**, jamais dans GitHub ou le navigateur.
    - `GOOGLE_CALENDAR_ENCRYPTION_KEY` : **Secret**, clé aléatoire de 32 octets encodée en base64url sans remplissage, soit 43 caractères. La générer localement ou avec un gestionnaire sûr et la conserver dans le gestionnaire de mots de passe. Ne pas la partager dans une conversation.
-7. Une fois la migration Google confirmée en base et les paramètres vérifiés, activer `NAITEA_GOOGLE_CALENDAR_ENABLED=true` en Production puis publier ces réglages. Le réglage livré reste désactivé pour préserver le parcours existant tant que cette préparation n’est pas terminée. Le code calcule `googleCalendarConfigured` ; aucune valeur de clé ou jeton n’apparaît dans `/api/deployment` ou l’API de statut.
+7. Une fois la migration Google confirmée en base et les paramètres vérifiés, activer `NAITEA_GOOGLE_CALENDAR_ENABLED=true` en Production puis publier ces réglages. Le réglage de production est versionné dans `wrangler.jsonc` afin de conserver l’activation lors des publications suivantes ; les secrets restent uniquement dans Cloudflare et le gestionnaire de mots de passe. Le code calcule `googleCalendarConfigured` ; aucune valeur de clé ou jeton n’apparaît dans `/api/deployment` ou l’API de statut.
 
 Une commande possible sur le Mac de Laureen, qui copie la clé directement dans son presse-papiers sans l’afficher :
 
 ```sh
-openssl rand -base64 32 | tr '+/' '-_' | tr -d '=\n' | pbcopy
+openssl rand -base64 32 | tr '/+' '_-' | tr -d '=\n' | pbcopy
 ```
 
 Le mode Google Testing entraîne généralement l’expiration des autorisations au bout de sept jours pour ces scopes : prévoir une reconnexion pendant la bêta. Une mise à disposition publique peut nécessiter la publication et la vérification OAuth par Google. Ne pas promettre une validation instantanée. La synchronisation reste indisponible tant que ces réglages externes et la première autorisation ne sont pas vérifiés.
