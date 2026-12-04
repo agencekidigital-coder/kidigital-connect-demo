@@ -3,6 +3,7 @@ import {bytes} from './public-workshop.mjs';
 import {familyRPC,UUID} from './family-booking-tools.mjs';
 const BASE='https://www.googleapis.com/calendar/v3',SCOPES=['https://www.googleapis.com/auth/calendar.app.created','https://www.googleapis.com/auth/calendar.freebusy'];
 const COOKIE='__Host-naitea-calendar-flow',CALLBACK='/api/google-calendar/callback',MAX_WRITES=6;
+const CALLBACK_REASONS=new Set(['configuration','response','browser','flow','expired','session','token','permissions','calendar','save']);
 const encode=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 const decode=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
 const random=()=>encode(crypto.getRandomValues(new Uint8Array(32)));
@@ -107,26 +108,37 @@ export function createGoogleCalendarHandler({fetchImpl=globalThis.fetch}={}){ret
  if(!c||env.NAITEA_AUTH_ENABLED!=='true'||env.NAITEA_COHORT_ACCESS_ENABLED!=='true'||env.NAITEA_BETA_SETUP_ONLY==='true')return fail(423,'CALENDAR_DISABLED');
  if(callback){
   const clear=COOKIE+'=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0';
-  const back=code=>new Response(null,{status:303,headers:{Location:'/parametres-agenda?result='+code,'Set-Cookie':clear,'Cache-Control':'no-store','Referrer-Policy':'no-referrer'}});
-  if(!configured||request.method!=='GET'||url.origin!==env.NAITEA_BOOKING_ORIGIN)return back('failed');
+  // Only fixed failure categories may leave this endpoint. Never echo Google's
+  // query, error body, authorization code, cookie or credentials in a redirect.
+  const back=(code,reason)=>new Response(null,{status:303,headers:{Location:'/parametres-agenda?result='+code+(code==='failed'&&CALLBACK_REASONS.has(reason)?'&reason='+reason:''),'Set-Cookie':clear,'Cache-Control':'no-store','Referrer-Policy':'no-referrer'}});
+  if(!configured||request.method!=='GET'||url.origin!==env.NAITEA_BOOKING_ORIGIN)return back('failed','configuration');
+  let stage='flow';
   try{
-   if([...url.searchParams.keys()].some(k=>!['code','state','scope','authuser','prompt','error','error_description','hd'].includes(k))||['state','code','error'].some(k=>url.searchParams.getAll(k).length>1)||url.search.length>12000)return back('failed');
-   const cookies=(request.headers.get('cookie')||'').split(';').map(s=>s.trim()).filter(s=>s.startsWith(COOKIE+'='));if(cookies.length!==1)return back('failed');
+   // OAuth response extensions must be ignored (RFC 6749, section 4.1.2).
+   // Validate every field we use; unknown fields cannot change owner or targets.
+   if(['state','code','error','iss'].some(k=>url.searchParams.getAll(k).length>1)||url.search.length>12000||url.searchParams.has('code')&&url.searchParams.has('error')||url.searchParams.has('iss')&&url.searchParams.get('iss')!=='https://accounts.google.com')return back('failed','response');
+   const cookies=(request.headers.get('cookie')||'').split(';').map(s=>s.trim()).filter(s=>s.startsWith(COOKIE+'='));if(cookies.length!==1)return back('failed','browser');
    const flow=await unseal(env,'oauth',url.origin,cookies[0].slice(COOKIE.length+1));
-   if(!UUID.test(flow.owner||'')||!UUID.test(flow.session||'')||!Number.isFinite(flow.expires)||flow.expires<Date.now()||flow.state!==url.searchParams.get('state')||!/^[-_A-Za-z0-9]{43}$/.test(flow.state||'')||!/^[-_A-Za-z0-9]{43}$/.test(flow.verifier||''))return back('failed');
+   if(!UUID.test(flow.owner||'')||!UUID.test(flow.session||'')||!Number.isFinite(flow.expires)||flow.state!==url.searchParams.get('state')||!/^[-_A-Za-z0-9]{43}$/.test(flow.state||'')||!/^[-_A-Za-z0-9]{43}$/.test(flow.verifier||''))return back('failed','flow');
+   if(flow.expires<Date.now())return back('failed','expired');
+   const code=url.searchParams.get('code');if(!url.searchParams.get('error')&&(!code||code.length>4000))return back('failed','response');
    const rpc=serverRPC(env,fetchImpl),hash=await digest(flow.state);
-   if(!(await rpc('consume',flow.owner,{hash,session:flow.session})))return back('failed');
+   stage='session';
+   if(!(await rpc('consume',flow.owner,{hash,session:flow.session})))return back('failed','session');
    if(url.searchParams.get('error'))return back('cancelled');
-   const code=url.searchParams.get('code');if(!code||code.length>4000)return back('failed');
+   stage='token';
    const tokens=await provider(fetchImpl,'https://oauth2.googleapis.com/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({code,client_id:env.GOOGLE_CALENDAR_CLIENT_ID,client_secret:env.GOOGLE_CALENDAR_CLIENT_SECRET,redirect_uri:env.NAITEA_BOOKING_ORIGIN+CALLBACK,code_verifier:flow.verifier,grant_type:'authorization_code'})});
-   if(!SCOPES.every(s=>(tokens.scope||'').split(' ').includes(s))||typeof tokens.refresh_token!=='string'||typeof tokens.access_token!=='string'||!Number.isFinite(tokens.expires_in)||tokens.expires_in<60)return back('failed');
+   if(!tokens||typeof tokens.refresh_token!=='string'||!tokens.refresh_token||typeof tokens.access_token!=='string'||!tokens.access_token||!Number.isFinite(tokens.expires_in)||tokens.expires_in<60)return back('failed','token');
+   if(typeof tokens.scope!=='string'||!SCOPES.every(s=>tokens.scope.split(/\s+/).includes(s)))return back('failed','permissions');
+   stage='calendar';
    let calendar;const old=await rpc('load',flow.owner);
    if(old?.calendar_id){try{calendar=await provider(fetchImpl,BASE+'/calendars/'+encodeURIComponent(old.calendar_id),{headers:{Authorization:'Bearer '+tokens.access_token}});}catch(e){if(![403,404].includes(e.status))throw e;}}
    if(!calendar)calendar=await provider(fetchImpl,BASE+'/calendars',{method:'POST',headers:{Authorization:'Bearer '+tokens.access_token,'Content-Type':'application/json'},body:JSON.stringify({summary:'Naïtea',description:'Rendez-vous et ateliers gérés dans Naïtea',timeZone:'Europe/Paris'})});
-   if(typeof calendar.id!=='string'||calendar.id.length>300||calendar.id.length<5)return back('failed');
+   if(typeof calendar?.id!=='string'||calendar.id.length>300||calendar.id.length<5)return back('failed','calendar');
+   stage='save';
    const saved=await rpc('connect',flow.owner,{hash,calendar:calendar.id,tokens:await seal(env,'tokens',flow.owner,{access:tokens.access_token,refresh:tokens.refresh_token,expires:Date.now()+tokens.expires_in*1000})});
-   return back(saved?.code==='CONNECTED'?'connected':'failed');
-  }catch{return back('failed');}
+   return back(saved?.code==='CONNECTED'?'connected':'failed','save');
+  }catch{return back('failed',stage);}
  }
  if(url.pathname!=='/api/google-calendar'||url.search)return fail(400,'CALENDAR_INVALID');
  if(!['GET','POST'].includes(request.method))return response(405,{code:'METHOD_NOT_ALLOWED'},{Allow:'GET, POST'});

@@ -2,7 +2,19 @@
  'use strict';if(document.body?.dataset.page!=='google-calendar')return;
  const $=id=>document.getElementById(id);let client,owner='',generation=0,state=null,busy=false;const controllers=new Set();
  const errors={CALENDAR_NOT_CONFIGURED:'La connexion Google est encore en préparation.',AUTH_REQUIRED:'Reconnecte-toi à ton compte professionnel.',ACCESS_REQUIRED:'Ton accès à la bêta doit être actif.',CALENDAR_SYNC_UNAVAILABLE:'La synchronisation n’a pas abouti. Actualise puis réessaie. Si l’erreur persiste, reconnecte Google Agenda.'};
- let callbackResult=new URL(location.href).searchParams.get('result');if(callbackResult)history.replaceState(null,'','/parametres-agenda');
+ const callbackQuery=new URL(location.href).searchParams,callbackReason=callbackQuery.get('reason');let callbackResult=callbackQuery.get('result');if(callbackResult||callbackReason)history.replaceState(null,'','/parametres-agenda');
+ const callbackErrors={
+  configuration:'La connexion Google est temporairement indisponible. Actualise cette page avant de réessayer.',
+  response:'Le retour de Google n’a pas pu être reconnu. Réessaie depuis le bouton de connexion. Référence : GOOGLE_RESPONSE.',
+  browser:'Ton navigateur n’a pas conservé la demande de connexion. Réessaie depuis cette page dans le même navigateur.',
+  flow:'Cette demande de connexion n’est plus valide. Réessaie depuis le bouton de connexion. Référence : GOOGLE_FLOW.',
+  expired:'Ta demande de connexion a expiré après dix minutes. Clique sur « Connecter Google Agenda » pour recommencer.',
+  session:'Ta session Naïtea n’a pas pu être vérifiée. Reconnecte-toi à ton espace professionnel puis réessaie.',
+  token:'Google n’a pas pu finaliser l’autorisation. Réessaie depuis le bouton de connexion. Si le message persiste, communique la référence GOOGLE_TOKEN au support.',
+  permissions:'Les deux autorisations Google sont nécessaires. Recommence et autorise la création du calendrier Naïtea ainsi que la consultation de tes disponibilités.',
+  calendar:'Le calendrier Naïtea n’a pas pu être préparé dans Google. Réessaie. Si le message persiste, communique la référence GOOGLE_CALENDAR au support.',
+  save:'L’enregistrement de la connexion n’a pas abouti. Réessaie. Si le message persiste, communique la référence GOOGLE_SAVE au support.'
+ };
  const labelDate=v=>v?new Intl.DateTimeFormat('fr-FR',{dateStyle:'short',timeStyle:'short',timeZone:'Europe/Paris'}).format(new Date(v)):'';
  function controls(){
   $('calendarReload').disabled=busy;
@@ -22,7 +34,7 @@
    await refresh(snapshot);if(snapshot!==generation)return;$('calendarResult').textContent=kind==='disconnect'?'Google Agenda est déconnecté.':result.code==='PENDING'?'Les premiers événements sont synchronisés. La suite sera traitée automatiquement ; tu peux aussi relancer la synchronisation.':result.code==='DISCONNECTED'?'Connecte d’abord ton agenda Google.':'Tes disponibilités et tes événements ont été synchronisés.';
   }catch(e){if(snapshot===generation)$('calendarResult').textContent=e.message;}finally{if(snapshot===generation){busy=false;controls();}}
  }
- async function load(snapshot){try{const result=await client.auth.getUser();if(snapshot!==generation)return;if(result.error||!result.data?.user){$('calendarState').textContent='Connecte-toi pour gérer ton agenda.';$('calendarLogin').hidden=false;return;}owner=result.data.user.id;$('calendarOwner').textContent=result.data.user.email||'';await refresh(snapshot);if(callbackResult){const code=callbackResult;callbackResult=null;if(code==='connected'&&state?.connected&&state.configured)await action('sync');else $('calendarResult').textContent=code==='cancelled'?'Connexion annulée.':'La connexion n’a pas abouti. Réessaie depuis ce bouton.';}}catch(e){if(snapshot===generation)$('calendarState').textContent=e.message;}finally{if(snapshot===generation)controls();}}
+ async function load(snapshot){try{const result=await client.auth.getUser();if(snapshot!==generation)return;if(result.error||!result.data?.user){$('calendarState').textContent='Connecte-toi pour gérer ton agenda.';$('calendarLogin').hidden=false;return;}owner=result.data.user.id;$('calendarOwner').textContent=result.data.user.email||'';await refresh(snapshot);if(callbackResult){const code=callbackResult;callbackResult=null;if(code==='connected'&&state?.connected&&state.configured)await action('sync');else $('calendarResult').textContent=code==='cancelled'?'Connexion annulée.':Object.hasOwn(callbackErrors,callbackReason)?callbackErrors[callbackReason]:'La connexion n’a pas abouti. Réessaie depuis ce bouton.';}}catch(e){if(snapshot===generation)$('calendarState').textContent=e.message;}finally{if(snapshot===generation)controls();}}
  function schedule(){reset();const snapshot=generation;setTimeout(()=>load(snapshot),0);}
  for(const [id,kind]of [['Connect','connect'],['Sync','sync'],['Disconnect','disconnect']])$('calendar'+id).addEventListener('click',()=>action(kind));$('calendarReload').addEventListener('click',()=>{if(!busy)schedule();});
  async function start(){try{const r=await fetch('/api/public-config',{cache:'no-store'}),config=await r.json();if(!r.ok||!/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(config?.url)||typeof config.publishableKey!=='string')throw Error();const sdk=await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/+esm');client=sdk.createClient(config.url,config.publishableKey);client.auth.onAuthStateChange((event,session)=>{if(owner===session?.user?.id&&['TOKEN_REFRESHED','SIGNED_IN','USER_UPDATED'].includes(event))return;schedule();});schedule();}catch{$('calendarState').textContent='Connexion indisponible. Recharge la page pour réessayer.';}}

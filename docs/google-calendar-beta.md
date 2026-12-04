@@ -1,6 +1,6 @@
 # Google Agenda pour la bêta Naïtea
 
-Implémentation : 3 décembre 2026. Laureen confirme le 4 décembre 2026 la configuration du projet Google Cloud, du client OAuth, des deux scopes et des utilisateurs de test, puis l’ajout des trois secrets de production Cloudflare. La première autorisation Google et sa recette réelle restent à réaliser. Les essais utilisent exclusivement des fournisseurs simulés, sans connexion Google réelle, email ni invitation de famille.
+Implémentation : 3 décembre 2026. Laureen confirme le 4 décembre 2026 la configuration du projet Google Cloud, du client OAuth, des deux scopes et des utilisateurs de test, puis l’ajout des trois secrets de production Cloudflare. Sa première tentative revient de Google avec un échec générique ; les métadonnées et les journaux montrent que le flux n’a pas encore atteint sa consommation en base. Le rejet des paramètres supplémentaires de réponse OAuth est corrigé conformément à RFC 6749 ; des catégories d’échec fixes permettent de distinguer expiration, cookie, session, autorisation et enregistrement sans exposer de secrets. La réussite de la première connexion et sa recette réelle restent à confirmer. Les essais automatisés utilisent exclusivement des fournisseurs simulés, sans connexion Google réelle, email ni invitation de famille.
 
 ## Parcours professionnel
 
@@ -41,6 +41,7 @@ Le mode Google Testing entraîne généralement l’expiration des autorisations
 
 - Vérification Supabase de la session et des droits de la cohorte avant chaque action. Les callbacks vérifient une demande serveur liée à une session encore valide.
 - OAuth avec state aléatoire, PKCE S256, cookie HttpOnly/Secure/SameSite=Lax, expiration de dix minutes, consommation unique et limite de cinq démarrages en quinze minutes.
+- Les paramètres supplémentaires de réponse Google sont ignorés, sans pouvoir modifier le compte, les scopes demandés ou les destinations serveur. Les paramètres utilisés ne peuvent pas être répétés ou ambigus ; un émetteur `iss` explicite doit être `https://accounts.google.com`. Le retour d’échec contient uniquement une catégorie fixe, jamais les paramètres Google, les erreurs fournisseur brutes, les codes d’autorisation ou les jetons. L’interface retire ces paramètres de son adresse dès son chargement.
 - Chiffrement AES-GCM des accès et refresh tokens avec contexte propriétaire et usage. Tables privées avec RLS, sans accès direct des rôles navigateur. Aucune clé OAuth dans les fichiers publics.
 - Identifiants Google déterministes et contrôle de propriété avant mise à jour ou suppression. `sendUpdates=none`. Réconciliation limitée à 500 événements et six écritures par passage ; un résultat partiel est repris au passage suivant.
 - Les changements acceptés déclenchent une synchronisation en arrière-plan ; le cron existant toutes les cinq minutes reprend un compte par passage. Avec cinq comptes, une reprise peut prendre jusqu’à environ 25 minutes. Le bouton de synchronisation reste disponible. Les simples rafraîchissements des disponibilités ne repoussent pas cette file d’export.
@@ -59,3 +60,4 @@ Avec le compte fondatrice et une prestation fictive : connecter son propre Googl
 - https://developers.google.com/workspace/calendar/api/v3/reference/freebusy/query
 - https://developers.google.com/workspace/calendar/api/v3/reference/calendars/insert
 - https://developers.google.com/identity/protocols/oauth2/web-server
+- https://datatracker.ietf.org/doc/html/rfc6749#section-4.1.2

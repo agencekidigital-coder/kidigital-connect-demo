@@ -47,7 +47,7 @@ test('OAuth uses Calendar-only scopes, PKCE, a protected cookie and a server-bou
  const callback=()=>new Request(origin+'/api/google-calendar/callback?code=synthetic-code&state='+state,{headers:{Cookie:cookie.split(';')[0]}});
  const result=await f.handler(callback(),env);assert.equal(result.status,303);assert.equal(result.headers.get('location'),'/parametres-agenda?result=connected');
  const stored=f.writes.find(x=>x.p_action==='connect').p_data;assert(!stored.tokens.includes('fake'));assert.equal((await unseal(env,'tokens',A,stored.tokens)).refresh,'new-fake-refresh');
- const before=f.calls.filter(c=>c.u.hostname==='oauth2.googleapis.com').length;assert.equal((await f.handler(callback(),env)).headers.get('location'),'/parametres-agenda?result=failed');assert.equal(f.calls.filter(c=>c.u.hostname==='oauth2.googleapis.com').length,before);
+ const before=f.calls.filter(c=>c.u.hostname==='oauth2.googleapis.com').length;assert.equal((await f.handler(callback(),env)).headers.get('location'),'/parametres-agenda?result=failed&reason=session');assert.equal(f.calls.filter(c=>c.u.hostname==='oauth2.googleapis.com').length,before);
 });
 test('forged owner fields, cross-origin requests and unknown operations cannot start OAuth',async()=>{
  const f=await fixture();assert.equal((await f.handler(request('connect',{Origin:'https://evil.example'}),env)).status,403);
@@ -55,7 +55,50 @@ test('forged owner fields, cross-origin requests and unknown operations cannot s
  assert.equal((await f.handler(request(null,{Authorization:''}),env)).status,401);assert.equal(f.calls.length,0);
  const bad=await f.handler(new Request(origin+'/api/google-calendar/callback?state=forged&code=bad'),env);assert.equal(bad.status,303);assert.equal(f.calls.length,0);
 });
-test('a connection cannot be transferred to another signed-in professional during the callback',async()=>{const f=await fixture(),r=await f.handler(request('connect'),env),data=await r.json(),cookie=r.headers.get('set-cookie').split(';')[0];f.setOwner(B);const u=new URL(data.url);const result=await f.handler(new Request(origin+'/api/google-calendar/callback?code=fake&state='+u.searchParams.get('state'),{headers:{Cookie:cookie}}),env);assert.equal(result.headers.get('location'),'/parametres-agenda?result=failed');assert(!f.calls.some(c=>c.u.hostname==='oauth2.googleapis.com'));});
+test('a connection cannot be transferred to another signed-in professional during the callback',async()=>{const f=await fixture(),r=await f.handler(request('connect'),env),data=await r.json(),cookie=r.headers.get('set-cookie').split(';')[0];f.setOwner(B);const u=new URL(data.url);const result=await f.handler(new Request(origin+'/api/google-calendar/callback?code=fake&state='+u.searchParams.get('state'),{headers:{Cookie:cookie}}),env);assert.equal(result.headers.get('location'),'/parametres-agenda?result=failed&reason=session');assert(!f.calls.some(c=>c.u.hostname==='oauth2.googleapis.com'));});
+test('OAuth accepts harmless Google response extensions without using them as connection settings',async()=>{
+ const f=await fixture(),r=await f.handler(request('connect'),env),data=await r.json(),cookie=r.headers.get('set-cookie').split(';')[0];
+ const query=new URLSearchParams({code:'synthetic-code',state:new URL(data.url).searchParams.get('state'),iss:'https://accounts.google.com',access_type:'offline',future_google_parameter:'ignored',ownerId:B,redirect_uri:'https://evil.example'});
+ const result=await f.handler(new Request(origin+'/api/google-calendar/callback?'+query,{headers:{Cookie:cookie,'Sec-Fetch-Site':'cross-site'}}),env);
+ assert.equal(result.headers.get('location'),'/parametres-agenda?result=connected');
+ assert.equal(f.connection.professional_id,A);const exchange=f.calls.find(c=>c.u.hostname==='oauth2.googleapis.com');assert.equal(exchange.args.redirect_uri,origin+'/api/google-calendar/callback');
+});
+test('OAuth extensions cannot bypass state, cookie, expiry, issuer or ambiguous response checks',async()=>{
+ for(const variant of ['missing-cookie','tampered-cookie','expired','wrong-state','duplicate-state','duplicate-code','duplicate-issuer','wrong-issuer','code-and-error','oversized']){
+  const f=await fixture(),r=await f.handler(request('connect'),env),data=await r.json();let cookie=r.headers.get('set-cookie').split(';')[0];
+  const query=new URLSearchParams({code:'synthetic-code',state:new URL(data.url).searchParams.get('state'),access_type:'offline'});let reason='response';
+  if(variant==='missing-cookie'){cookie='';reason='browser';}
+  if(variant==='tampered-cookie'){cookie='__Host-naitea-calendar-flow=v1.'+'A'.repeat(16)+'.'+'A'.repeat(20);reason='flow';}
+  if(variant==='expired'){const flow=await unseal(env,'oauth',origin,cookie.split('=')[1]);flow.expires=Date.now()-1;cookie='__Host-naitea-calendar-flow='+await seal(env,'oauth',origin,flow);reason='expired';}
+  if(variant==='wrong-state'){query.set('state','a'.repeat(43));reason='flow';}
+  if(variant.startsWith('duplicate-')){const name=variant.slice(10);if(name==='issuer'){query.append('iss','https://accounts.google.com');query.append('iss','https://evil.example');}else query.append(name,query.get(name));}
+  if(variant==='wrong-issuer')query.set('iss','https://evil.example');
+  if(variant==='code-and-error')query.set('error','access_denied');
+  if(variant==='oversized')query.set('extension','x'.repeat(12000));
+  const before=f.calls.length,result=await f.handler(new Request(origin+'/api/google-calendar/callback?'+query,{headers:{Cookie:cookie}}),env);
+  assert.equal(result.headers.get('location'),'/parametres-agenda?result=failed&reason='+reason,variant);assert.equal(f.calls.length,before,variant);assert.equal(f.connection,null);assert(result.headers.get('set-cookie').includes('Max-Age=0'));assert.equal(result.headers.get('referrer-policy'),'no-referrer');
+ }
+});
+test('OAuth failure diagnostics expose only fixed categories, never provider errors or credentials',async()=>{
+ for(const stage of ['token','permissions','calendar','save']){
+  const f=await fixture(),r=await f.handler(request('connect'),env),data=await r.json(),cookie=r.headers.get('set-cookie').split(';')[0],before=f.calls.length;
+  const handler=createGoogleCalendarHandler({fetchImpl:(input,options)=>{
+   const u=new URL(input);
+   if(stage==='token'&&u.hostname==='oauth2.googleapis.com')return Promise.resolve(Response.json({error:'invalid_client',error_description:'private-provider-detail synthetic-code fixture-client-secret'},{status:401}));
+   if(stage==='permissions'&&u.hostname==='oauth2.googleapis.com')return Promise.resolve(Response.json({access_token:'fake-access',refresh_token:'fake-refresh',expires_in:3600,scope:'https://www.googleapis.com/auth/calendar.app.created'}));
+   if(stage==='calendar'&&u.hostname==='www.googleapis.com')return Promise.resolve(Response.json({error:{message:'private-provider-detail'}},{status:403}));
+   if(stage==='save'&&u.pathname.endsWith('/naitea_calendar_server')&&JSON.parse(options.body).p_action==='connect')return Promise.resolve(Response.json(null));
+   return f.fetchImpl(input,options);
+  }});
+  const result=await handler(new Request(origin+'/api/google-calendar/callback?'+new URLSearchParams({code:'synthetic-code',state:new URL(data.url).searchParams.get('state')}),{headers:{Cookie:cookie}}),env);
+  assert.equal(result.status,303);assert.equal(result.headers.get('location'),'/parametres-agenda?result=failed&reason='+stage);assert.equal(await result.text(),'');assert.equal(f.connection,null);assert(!f.calls.slice(before).some(c=>c.args?.p_action==='connect'));
+ }
+});
+test('a Google refusal consumes its bound flow and never echoes provider descriptions',async()=>{
+ const f=await fixture(),r=await f.handler(request('connect'),env),data=await r.json(),cookie=r.headers.get('set-cookie').split(';')[0];
+ const result=await f.handler(new Request(origin+'/api/google-calendar/callback?'+new URLSearchParams({error:'access_denied',error_description:'private refusal detail',error_uri:'https://evil.example',state:new URL(data.url).searchParams.get('state')}),{headers:{Cookie:cookie}}),env);
+ assert.equal(result.headers.get('location'),'/parametres-agenda?result=cancelled');assert.equal(f.connection,null);assert(f.calls.some(c=>c.args?.p_action==='consume'));assert(!f.calls.some(c=>c.u.hostname==='oauth2.googleapis.com'));
+});
 test('bidirectional refresh stores only occupied intervals and uses canonical events without family identities or Google invitations',async()=>{
  const row={id:ID,kind:'appointment',title:'Soutien parental',starts_at:start,ends_at:end,family_name:'Never export',email:'private@example.test'},managed=await eventModel(A,{...row,id:B}),past=await eventModel(A,{...row,id:A,starts_at:'2020-01-01T10:00:00Z',ends_at:'2020-01-01T11:00:00Z'});
  const f=await fixture({connected:true,rows:[row],busy:[{start,end}],events:[{id:managed.id,...managed.body},{id:'foreign',summary:'Personnel',start:{dateTime:start}},{id:past.id,...past.body}]});
