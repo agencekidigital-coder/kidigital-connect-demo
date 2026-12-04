@@ -1,7 +1,19 @@
 (function(){
  'use strict';if(document.body?.dataset.page!=='google-calendar')return;
  const $=id=>document.getElementById(id);let client,owner='',generation=0,state=null,busy=false;const controllers=new Set();
- const errors={CALENDAR_NOT_CONFIGURED:'La connexion Google est encore en préparation.',AUTH_REQUIRED:'Reconnecte-toi à ton compte professionnel.',ACCESS_REQUIRED:'Ton accès à la bêta doit être actif.',CALENDAR_SYNC_UNAVAILABLE:'La synchronisation n’a pas abouti. Actualise puis réessaie. Si l’erreur persiste, reconnecte Google Agenda.'};
+ const errors={
+  CALENDAR_NOT_CONFIGURED:'La connexion Google est encore en préparation.',AUTH_REQUIRED:'Reconnecte-toi à ton compte professionnel.',ACCESS_REQUIRED:'Ton accès à la bêta doit être actif.',
+  CALENDAR_SYNC_UNAVAILABLE:'La synchronisation n’a pas abouti. Actualise puis réessaie.',
+  CALENDAR_TOKEN_UNAVAILABLE:'La connexion Google n’a pas pu être utilisée. Communique la référence GOOGLE_TOKEN au support.',
+  CALENDAR_RECONNECT_REQUIRED:'L’autorisation Google n’est plus valide. Reconnecte ton agenda pour la renouveler.',
+  CALENDAR_RATE_LIMIT:'Google limite temporairement les synchronisations. Patiente quelques instants puis réessaie.',
+  CALENDAR_BUSY_UNAVAILABLE:'Google n’a pas pu transmettre tes disponibilités. Réessaie. Si le message persiste, communique la référence GOOGLE_BUSY au support.',
+  CALENDAR_BUSY_ACCESS_REQUIRED:'Google refuse l’accès aux disponibilités de ton agenda principal. Reconnecte Google Agenda en accordant les deux autorisations.',
+  CALENDAR_BUSY_SAVE_UNAVAILABLE:'Tes disponibilités n’ont pas pu être enregistrées dans Naïtea. Réessaie. Si le message persiste, communique la référence GOOGLE_BUSY_SAVE au support.',
+  CALENDAR_EVENTS_UNAVAILABLE:'Tes disponibilités ont été vérifiées, mais les événements Naïtea n’ont pas tous pu être synchronisés. Réessaie. Si le message persiste, communique la référence GOOGLE_EVENTS au support.',
+  CALENDAR_SYNC_IN_PROGRESS:'Une synchronisation est déjà en cours. Patiente quelques instants puis clique sur « Actualiser ».',
+  CALENDAR_STATUS_UNAVAILABLE:'L’état de la synchronisation n’a pas pu être enregistré. Actualise puis réessaie. Référence : GOOGLE_STATUS.'
+ };
  const callbackQuery=new URL(location.href).searchParams,callbackReason=callbackQuery.get('reason');let callbackResult=callbackQuery.get('result');if(callbackResult||callbackReason)history.replaceState(null,'','/parametres-agenda');
  const callbackErrors={
   configuration:'La connexion Google est temporairement indisponible. Actualise cette page avant de réessayer.',

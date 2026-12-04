@@ -4,6 +4,11 @@ import {familyRPC,UUID} from './family-booking-tools.mjs';
 const BASE='https://www.googleapis.com/calendar/v3',SCOPES=['https://www.googleapis.com/auth/calendar.app.created','https://www.googleapis.com/auth/calendar.freebusy'];
 const COOKIE='__Host-naitea-calendar-flow',CALLBACK='/api/google-calendar/callback',MAX_WRITES=6;
 const CALLBACK_REASONS=new Set(['configuration','response','browser','flow','expired','session','token','permissions','calendar','save']);
+const SYNC_FAILURES=new Set(['CALENDAR_TOKEN_UNAVAILABLE','CALENDAR_RECONNECT_REQUIRED','CALENDAR_RATE_LIMIT','CALENDAR_BUSY_UNAVAILABLE','CALENDAR_BUSY_ACCESS_REQUIRED','CALENDAR_BUSY_SAVE_UNAVAILABLE','CALENDAR_EVENTS_UNAVAILABLE','CALENDAR_SYNC_IN_PROGRESS','CALENDAR_STATUS_UNAVAILABLE']);
+function syncFailure(error,fallback){
+ const code=SYNC_FAILURES.has(error?.message)?error.message:error?.status===401?'CALENDAR_RECONNECT_REQUIRED':error?.status===429?'CALENDAR_RATE_LIMIT':error?.status===403&&fallback==='CALENDAR_BUSY_UNAVAILABLE'?'CALENDAR_BUSY_ACCESS_REQUIRED':fallback;
+ return Error(code);
+}
 const encode=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 const decode=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
 const random=()=>encode(crypto.getRandomValues(new Uint8Array(32)));
@@ -38,11 +43,31 @@ async function accessToken(env,fetchImpl,c,rpc){
  return t.access;
 }
 async function refreshBusy(fetchImpl,c,token,rpc){
- const from=new Date(Date.now()-86400000).toISOString(),until=new Date(Date.now()+367*86400000).toISOString();
- const data=await provider(fetchImpl,BASE+'/freeBusy',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({timeMin:from,timeMax:until,timeZone:'UTC',items:[{id:'primary'}]})});
- const cal=data?.calendars?.primary;
- if(!cal||cal.errors?.length||!Array.isArray(cal.busy)||cal.busy.length>10000||cal.busy.some(b=>!Number.isFinite(Date.parse(b.start))||!Number.isFinite(Date.parse(b.end))||Date.parse(b.end)<=Date.parse(b.start)))throw Error('CALENDAR_BUSY_UNAVAILABLE');
- if(!(await rpc('busy',c.professional_id,{generation:c.generation,lease:c.lease,from,until,blocks:cal.busy.map(({start,end})=>({start,end}))})))throw Error('CALENDAR_CHANGED');
+ const now=Math.floor(Date.now()/1000)*1000,a=now-86400000,b=now+367*86400000,from=new Date(a).toISOString(),until=new Date(b).toISOString(),windows=[],blocks=[];
+ // FreeBusy can reject a year-long query. Preserve annual booking coverage
+ // through contiguous 30-day windows, with at most four requests in flight.
+ for(let start=a;start<b;start+=30*86400000)windows.push({start,end:Math.min(start+30*86400000,b)});
+ const read=async window=>{
+  const data=await provider(fetchImpl,BASE+'/freeBusy',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({timeMin:new Date(window.start).toISOString(),timeMax:new Date(window.end).toISOString(),timeZone:'UTC',items:[{id:'primary'}]})});
+  // Google may resolve "primary" to its actual identifier. We requested only
+  // that calendar; never accept multiple results or retain the identifier.
+  const calendars=data?.calendars,values=calendars&&typeof calendars==='object'&&!Array.isArray(calendars)?Object.values(calendars):[],cal=values.length===1?values[0]:null;
+  if(!cal||cal.errors!==undefined&&(!Array.isArray(cal.errors)||cal.errors.length)||!Array.isArray(cal.busy)||cal.busy.length>10000||cal.busy.some(v=>!Number.isFinite(Date.parse(v.start))||!Number.isFinite(Date.parse(v.end))||Date.parse(v.end)<=Date.parse(v.start)))throw Error('CALENDAR_BUSY_UNAVAILABLE');
+  if(data.timeMin!==undefined&&(!Number.isFinite(Date.parse(data.timeMin))||Date.parse(data.timeMin)>window.start)||data.timeMax!==undefined&&(!Number.isFinite(Date.parse(data.timeMax))||Date.parse(data.timeMax)<window.end))throw Error('CALENDAR_BUSY_UNAVAILABLE');
+  return cal.busy.map(v=>({start:Math.max(window.start,Date.parse(v.start)),end:Math.min(window.end,Date.parse(v.end))})).filter(v=>v.end>v.start);
+ };
+ for(let i=0;i<windows.length;i+=4){
+  const batch=await Promise.allSettled(windows.slice(i,i+4).map(read)),failed=batch.find(r=>r.status==='rejected');
+  if(failed)throw failed.reason;
+  for(const part of batch)blocks.push(...part.value);
+  if(blocks.length>10000)throw Error('CALENDAR_BUSY_UNAVAILABLE');
+ }
+ blocks.sort((x,y)=>x.start-y.start||x.end-y.end);const merged=[];
+ for(const block of blocks){const last=merged.at(-1);if(last&&block.start<=last.end)last.end=Math.max(last.end,block.end);else merged.push({...block});}
+ // Replace the cache only after every window succeeds. A partial response
+ // must never turn an unverified period into bookable time.
+ try{if(!(await rpc('busy',c.professional_id,{generation:c.generation,lease:c.lease,from,until,blocks:merged.map(v=>({start:new Date(v.start).toISOString(),end:new Date(v.end).toISOString()}))})))throw Error();}
+ catch{throw Error('CALENDAR_BUSY_SAVE_UNAVAILABLE');}
 }
 export async function eventModel(owner,row){
  if(!UUID.test(row.id||'')||!['appointment','workshop'].includes(row.kind)||typeof row.title!=='string'||!Number.isFinite(Date.parse(row.starts_at))||!Number.isFinite(Date.parse(row.ends_at))||Date.parse(row.starts_at)>=Date.parse(row.ends_at))throw Error('CALENDAR_SNAPSHOT');
@@ -83,9 +108,10 @@ async function syncConnection(env,fetchImpl,connection,{full=false,force=false}=
  if(!full&&!force&&Date.parse(connection.busy_checked_at)>Date.now()-120000&&Date.parse(connection.busy_until)>Date.now()+365*86400000)return 'CACHED';
  if(!calendarConfigured(env))throw Error('CALENDAR_NOT_CONFIGURED');
  const c=await rpc('claim',owner,{generation:connection.generation});if(!c)throw Error('CALENDAR_SYNC_IN_PROGRESS');
- let result='ERROR';
- try{const token=await accessToken(env,fetchImpl,c,rpc);await refreshBusy(fetchImpl,c,token,rpc);result=full?await reconcile(fetchImpl,c,token,rpc):'BUSY_ONLY';return result;}
- finally{await rpc('finish',owner,{generation:c.generation,lease:c.lease,result});}
+ let result='ERROR',stage='CALENDAR_TOKEN_UNAVAILABLE',failure=null;
+ try{const token=await accessToken(env,fetchImpl,c,rpc);stage='CALENDAR_BUSY_UNAVAILABLE';await refreshBusy(fetchImpl,c,token,rpc);stage='CALENDAR_EVENTS_UNAVAILABLE';result=full?await reconcile(fetchImpl,c,token,rpc):'BUSY_ONLY';return result;}
+ catch(error){failure=syncFailure(error,stage);throw failure;}
+ finally{try{await rpc('finish',owner,{generation:c.generation,lease:c.lease,result});}catch{if(!failure)throw Error('CALENDAR_STATUS_UNAVAILABLE');}}
 }
 // Booking links are resolved on the server; never accept an owner from a public form.
 export async function refreshCalendarForBooking(env,fetchImpl,link,force=false){
@@ -169,7 +195,7 @@ export function createGoogleCalendarHandler({fetchImpl=globalThis.fetch}={}){ret
    return response(200,{url:target.href},{'Set-Cookie':COOKIE+'='+cookie+'; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=600'});
   }
   const result=await refreshCalendarForOwner(env,fetchImpl,auth.id,{full:action==='sync',force:action==='busy'});return response(200,{code:result});
- }catch(e){return fail(e.status===401?401:e.status===403?403:503,e.status===401?'AUTH_REQUIRED':e.status===403?'ACCESS_REQUIRED':'CALENDAR_SYNC_UNAVAILABLE');}
+ }catch(e){return SYNC_FAILURES.has(e.message)?fail(e.message==='CALENDAR_SYNC_IN_PROGRESS'?409:503,e.message):fail(e.status===401?401:e.status===403?403:503,e.status===401?'AUTH_REQUIRED':e.status===403?'ACCESS_REQUIRED':'CALENDAR_SYNC_UNAVAILABLE');}
 };}
 
 // Best-effort near-immediate reconciliation after an accepted mutation. The cron retries.

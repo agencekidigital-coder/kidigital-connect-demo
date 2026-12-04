@@ -24,7 +24,7 @@ async function fixture({connected=false,events=[],rows=[],busy=[],expired=false}
    if(action==='snapshot')return Response.json(rows);
    if(action==='busy'){writes.push(args);connection.busy_checked_at=new Date().toISOString();connection.busy_until=data.until;return Response.json({code:'SAVED'});}
    if(action==='tokens'){writes.push(args);connection.tokens=data.tokens;return Response.json({code:'SAVED'});}
-   if(action==='finish'){connection.last_sync_at=new Date().toISOString();return Response.json({code:'SAVED'});}
+   if(action==='finish'){if(data.result==='OK')connection.last_sync_at=new Date().toISOString();return Response.json({code:'SAVED'});}
    throw Error('Unexpected RPC action '+action);
   }
   if(u.origin==='https://oauth2.googleapis.com')return Response.json({access_token:'new-fake-access',refresh_token:'new-fake-refresh',expires_in:3600,scope:scopes});
@@ -108,6 +108,50 @@ test('bidirectional refresh stores only occupied intervals and uses canonical ev
 test('sync is idempotent and corrects Google edits to canonical Naïtea times',async()=>{const row={id:ID,kind:'workshop',title:'Portage',starts_at:start,ends_at:end},model=await eventModel(A,row);let f=await fixture({connected:true,rows:[row],events:[{id:model.id,...model.body}]});await refreshCalendarForOwner(env,f.fetchImpl,A,{full:true});assert.equal(f.writes.filter(x=>x.u).length,0);f=await fixture({connected:true,rows:[row],events:[{id:model.id,...model.body,summary:'Google edit'}]});await refreshCalendarForOwner(env,f.fetchImpl,A,{full:true});assert.equal(f.writes.filter(x=>x.u)[0].options.method,'PUT');});
 test('a sync processes a bounded number of writes and cannot overwrite an unrelated event',async()=>{const rows=Array.from({length:10},(_,i)=>({id:ID.slice(0,-3)+String(i).padStart(3,'0'),kind:'workshop',title:'Atelier',starts_at:start,ends_at:end}));let f=await fixture({connected:true,rows});assert.equal(await refreshCalendarForOwner(env,f.fetchImpl,A,{full:true}),'PENDING');assert.equal(f.writes.filter(x=>x.u).length,6);const model=await eventModel(A,rows[0]);f=await fixture({connected:true,rows:[rows[0]],events:[{id:model.id,summary:'unrelated'}]});await assert.rejects(()=>refreshCalendarForOwner(env,f.fetchImpl,A,{full:true}));assert.equal(f.writes.filter(x=>x.u).length,0);});
 test('invalid free/busy responses fail closed before booking, and refresh tokens are rotated only as ciphertext',async()=>{const f=await fixture({connected:true,expired:true});await refreshCalendarForBooking(env,f.fetchImpl,ID,true);const stored=f.writes.find(x=>x.p_action==='tokens').p_data.tokens;assert.equal((await unseal(env,'tokens',A,stored)).access,'new-fake-access');assert(!stored.includes('new-fake-access'));const fetchImpl=(u,o)=>new URL(u).pathname.endsWith('/freeBusy')?Promise.resolve(Response.json({calendars:{primary:{errors:[{reason:'forbidden'}]}}})):f.fetchImpl(u,o);await assert.rejects(()=>refreshCalendarForBooking(env,fetchImpl,ID,true));});
+test('annual availability uses bounded Google queries and merges an occupied interval crossing their boundaries',async()=>{
+ const f=await fixture({connected:true}),day=86400000,now=Date.now(),block={start:new Date(now+28*day).toISOString(),end:new Date(now+31*day).toISOString()},ranges=[];let active=0,maximum=0;
+ const fetchImpl=async(input,options)=>{
+  if(!new URL(input).pathname.endsWith('/freeBusy'))return f.fetchImpl(input,options);
+  const body=JSON.parse(options.body),a=Date.parse(body.timeMin),b=Date.parse(body.timeMax);ranges.push({a,b});assert.deepEqual(body.items,[{id:'primary'}]);
+  if(b-a>30*day)return Response.json({error:{errors:[{reason:'timeRangeTooLong'}]}},{status:400});
+  active++;maximum=Math.max(maximum,active);await new Promise(resolve=>setTimeout(resolve,5));active--;
+  return Response.json({timeMin:body.timeMin,timeMax:body.timeMax,calendars:{primary:{busy:[block]}}});
+ };
+ await refreshCalendarForOwner(env,fetchImpl,A,{full:true});
+ const saved=f.writes.find(x=>x.p_action==='busy').p_data;assert.deepEqual(saved.blocks,[block]);assert(maximum<=4);assert(maximum>1);assert.equal(ranges.length,13);
+ ranges.sort((x,y)=>x.a-y.a);assert.equal(ranges[0].a,Date.parse(saved.from));assert.equal(ranges.at(-1).b,Date.parse(saved.until));assert(ranges.at(-1).b>now+365*day);for(let i=1;i<ranges.length;i++)assert.equal(ranges[i-1].b,ranges[i].a);
+});
+test('one invalid availability window leaves the entire previous cache untouched and prevents event export',async()=>{
+ for(const variant of ['provider-error','calendar-error','ambiguous-calendar','partial-range','invalid-range']){
+  const f=await fixture({connected:true,busy:[{start,end}]}),before=f.connection.busy_checked_at;let reads=0;
+  const fetchImpl=(input,options)=>{
+   if(!new URL(input).pathname.endsWith('/freeBusy'))return f.fetchImpl(input,options);
+   if(++reads!==6)return f.fetchImpl(input,options);
+   const body=JSON.parse(options.body),calendars={primary:{busy:[]}};
+   if(variant==='provider-error')return Promise.resolve(Response.json({error:{message:'private detail'}},{status:400}));
+   if(variant==='calendar-error')calendars.primary.errors=[{reason:'internalError'}];
+   if(variant==='ambiguous-calendar')calendars.another={busy:[]};
+   return Promise.resolve(Response.json({calendars,...(variant==='partial-range'?{timeMax:body.timeMin}:variant==='invalid-range'?{timeMax:'invalid'}:{})}));
+  };
+  await assert.rejects(()=>refreshCalendarForOwner(env,fetchImpl,A,{full:true}),{message:'CALENDAR_BUSY_UNAVAILABLE'});
+  assert.equal(f.connection.busy_checked_at,before,variant);assert(!f.writes.some(x=>x.p_action==='busy'),variant);assert(!f.writes.some(x=>x.u),variant);assert(!f.calls.some(c=>c.args?.p_action==='snapshot'),variant);
+ }
+});
+test('the single primary-calendar result may use its resolved identifier without storing it',async()=>{
+ const f=await fixture({connected:true,busy:[{start,end}]}),fetchImpl=(input,options)=>new URL(input).pathname.endsWith('/freeBusy')?Promise.resolve(Response.json({calendars:{'personal@example.test':{busy:[{start,end}]}}})):f.fetchImpl(input,options);
+ await refreshCalendarForOwner(env,fetchImpl,A,{full:true});const write=f.writes.find(x=>x.p_action==='busy');assert.deepEqual(write.p_data.blocks,[{start,end}]);assert(!JSON.stringify(write).includes('personal@example.test'));
+});
+test('sync errors distinguish Google availability, cache storage and event export without disclosing provider details',async()=>{
+ for(const [variant,code] of [['busy','CALENDAR_BUSY_UNAVAILABLE'],['permission','CALENDAR_BUSY_ACCESS_REQUIRED'],['expired','CALENDAR_RECONNECT_REQUIRED'],['quota','CALENDAR_RATE_LIMIT'],['save','CALENDAR_BUSY_SAVE_UNAVAILABLE'],['events','CALENDAR_EVENTS_UNAVAILABLE']]){
+  const f=await fixture({connected:true}),fetchImpl=(input,options)=>{
+   const u=new URL(input),status={busy:500,permission:403,expired:401,quota:429}[variant];
+   if(status&&u.pathname.endsWith('/freeBusy')||variant==='events'&&u.pathname.endsWith('/events'))return Promise.resolve(Response.json({error:{message:'private-provider-detail fake-access personal@example.test'}},{status:status||500}));
+   if(variant==='save'&&u.pathname.endsWith('/naitea_calendar_server')&&JSON.parse(options.body).p_action==='busy')return Promise.resolve(Response.json(null));
+   return f.fetchImpl(input,options);
+  },handler=createGoogleCalendarHandler({fetchImpl});
+  const result=await handler(request('sync'),env);assert.equal(result.status,503);assert.deepEqual(await result.json(),{code});assert.equal(f.writes.some(x=>x.p_action==='busy'),variant==='events');
+ }
+});
 test('missing configuration is shown honestly and disabled background jobs make no provider calls',async()=>{const f=await fixture(),bad={...env,GOOGLE_CALENDAR_CLIENT_SECRET:''};const r=await f.handler(request(),bad);assert.equal((await r.json()).configured,false);assert.equal((await f.handler(request('connect'),bad)).status,423);const count=f.calls.length;assert.equal((await scheduledCalendarSync(bad,{fetchImpl:f.fetchImpl})).processed,0);assert.equal(f.calls.length,count);});
 
 test('the disabled flag preserves bookings before Google schema installation',async()=>{
