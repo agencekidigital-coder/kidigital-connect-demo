@@ -10,13 +10,13 @@ Cela ne permet pas de déplacer une réservation familiale en faisant glisser l�
 
 Le titre, les horaires et des identifiants techniques sont exportés, sans coordonnées des familles, participants Google, adresse de visite à domicile ni invitation. Les événements personnels restent dans Google ; seuls les intervalles occupés sont stockés. Les événements externes du calendrier Naïtea et ses événements historiques ne sont pas supprimés par la réconciliation. La déconnexion supprime immédiatement les accès chiffrés et les plages occupées en base, en conservant les événements déjà exportés. L’utilisatrice peut aussi révoquer l’autorisation dans son compte Google.
 
-La migration `20261204083100_google_calendar_bidirectional.sql` est testée localement mais son application distante n’est pas confirmée après les interruptions de l’outil. Vérifier les métadonnées et l’historique avant de la relancer ; ne pas activer le drapeau Google tant que ses fonctions et tables ne sont pas présentes. Le lot archivage/confidentialité est indépendant et appliqué.
+La préparation serveur est répartie en trois migrations successives : fondation privée, synchronisation serveur et blocage des disponibilités. Elles reprennent exactement le SQL déjà testé, en étapes plus courtes pour fiabiliser son application distante. Les trois migrations ont été appliquées le 4 décembre 2026 : `20261204084048` (fondation), `20261204084321` (synchronisation), `20261204084355` (disponibilités). Les métadonnées confirment les tables privées protégées, les appels serveur réservés et l’absence de connexion Google. Le drapeau Google reste désactivé jusqu’à la configuration OAuth et à la recette réelle.
 
 ## Configuration externe
 
 Utiliser le compte Google Cloud de la propriétaire du service. Aucun accès Google de l’assistante ou compte de service ne doit servir d’agenda partagé aux professionnelles.
 
-1. Dans `https://console.cloud.google.com/`, sélectionner ou créer un projet Naïtea. Activer **Google Calendar API**.
+1. Dans `https://console.cloud.google.com/`, sélectionner ou créer un projet Naïtea. Activer **Google Calendar API**. Conserver le niveau Standard gratuit ; aucun compte de facturation ni carte bancaire n’est nécessaire pour commencer dans ce niveau.
 2. Configurer Google Auth Platform : application Naïtea, public externe, site `https://naitea.fr`, confidentialité `https://naitea.fr/confidentialite`, contact de support approprié. Ajouter `naitea.fr` aux domaines autorisés ; valider sa propriété si Google le demande. Ne pas modifier les MX/DKIM de la messagerie.
 3. Ajouter uniquement ces deux scopes :
    - `https://www.googleapis.com/auth/calendar.app.created`
@@ -54,6 +54,7 @@ Avec le compte fondatrice et une prestation fictive : connecter son propre Googl
 
 ## Références
 
+- https://developers.google.com/workspace/guides/quota-usage-tiers
 - https://developers.google.com/workspace/calendar/api/auth
 - https://developers.google.com/workspace/calendar/api/v3/reference/freebusy/query
 - https://developers.google.com/workspace/calendar/api/v3/reference/calendars/insert
