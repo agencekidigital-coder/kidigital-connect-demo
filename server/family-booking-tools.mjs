@@ -3,10 +3,10 @@ import {FAMILY_PRIVACY_VERSION} from './family-mode.mjs';
 export const privacyAcknowledged=form=>form.getAll('privacy_ack').length===1&&form.get('privacy_ack')==='yes'&&form.getAll('privacy_version').length===1&&form.get('privacy_version')===FAMILY_PRIVACY_VERSION;
 export const UUID=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 export const HEX=/^[a-f0-9]{64}$/;
-export function familyRPC(config,fetchImpl){return async(name,args)=>{
+export function familyRPC(config,fetchImpl,maxBytes=262144){return async(name,args)=>{
  const response=await fetchImpl(config.url+'/rest/v1/rpc/'+name,{method:'POST',redirect:'manual',signal:AbortSignal.timeout(12000),headers:{apikey:config.service,'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify(args)});
  if(!response.ok){response.body?.cancel().catch(()=>{});throw Error('Family service unavailable');}
- return JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await bytes(response,262144)));
+ return JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await bytes(response,maxBytes)));
 };}
 export function validFamilyPolicy(policy){return policy&&HEX.test(policy.version||'')&&typeof policy.controller_name==='string'&&policy.controller_name.length>0&&policy.controller_name.length<=160&&typeof policy.contact_email==='string'&&policy.contact_email.length<=254&&/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(policy.contact_email)&&typeof policy.cancellation==='string'&&policy.cancellation.length<=2000&&typeof policy.cancellation_url==='string'&&policy.cancellation_url.length<=1000&&(policy.cancellation||safeURL(policy.cancellation_url))&&/^\/professionnelle\/[a-z0-9]+(?:-[a-z0-9]+)*\/confidentialite$/.test(policy.notice_path||'');}
 export async function familyContext(c,fetchImpl,kind,link){const context=await familyRPC(c,fetchImpl)('naitea_family_booking_context',{p_kind:kind,p_link:link});return context?.kind===kind&&UUID.test(context.offer_id||'')&&validFamilyPolicy(context.policy)?context:null;}

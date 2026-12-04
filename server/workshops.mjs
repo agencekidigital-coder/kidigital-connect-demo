@@ -125,18 +125,26 @@ export function createWorkshopsHandler({fetchImpl=globalThis.fetch}={}) {
         endpoint.searchParams.set('order','archived_at.asc.nullsfirst,created_at.desc,id.asc');
         endpoint.searchParams.set('limit','101');
       }
-      if(transition&&input.status==='published')await refreshCalendarForOwner(env,fetchImpl,owner,{force:true});
+      let verifyCalendar=transition&&input.status==='published';
+      if(env.NAITEA_GOOGLE_CALENDAR_ENABLED==='true'&&method==='PATCH'&&!archive&&!reminderOnly&&!transition){
+        const check=new URL(endpoint);check.search=new URLSearchParams({select:'id,professional_id,status,starts_at,duration_label',id:'eq.'+input.id,professional_id:'eq.'+owner,archived_at:'is.null',limit:'1'}).toString();
+        const r=await requestProvider(check.href,{headers});if(!r.ok){r.body?.cancel().catch(()=>{});return fail(503,'WORKSHOPS_UNAVAILABLE');}
+        const items=await bounded(r.body,16384);if(!Array.isArray(items)||items.length!==1||items[0].professional_id!==owner||items[0].id!==input.id)return fail(404,'WORKSHOP_NOT_SAVED');
+        const old=items[0],time=v=>v?Date.parse(v):null;
+        verifyCalendar=old.status==='published'&&(time(payload.starts_at)!==time(old.starts_at)||Object.hasOwn(payload,'duration_label')&&payload.duration_label!==old.duration_label);
+      }
+      if(verifyCalendar)try{await refreshCalendarForOwner(env,fetchImpl,owner,{force:true});}catch{return fail(409,'GOOGLE_CALENDAR_BUSY');}
       if(method==='POST')payload={...payload,professional_id:owner,status:'draft'};
       if(method==='PATCH'&&!archive){
         endpoint.searchParams.set('professional_id','eq.'+owner);
         endpoint.searchParams.set('id','eq.'+input.id);
         endpoint.searchParams.set('archived_at','is.null');
-        endpoint.searchParams.set('status',reminderOnly?'in.(draft,published)':transition&&input.status==='draft'?'eq.published':'eq.draft');
+        endpoint.searchParams.set('status',transition?(input.status==='draft'?'eq.published':'eq.draft'):'in.(draft,published)');
         if(transition&&input.status==='published')endpoint.searchParams.set('payment_mode',checkoutEnabled(env)&&env.NAITEA_BOOKING_ORIGIN===url.origin?'in.(onsite,free,online,choice,deposit)':'in.(onsite,free)');
       }
       const read=method==='GET'||archive;
       const response=await requestProvider(endpoint.href,{method:read?'GET':method,headers:read?headers:{...headers,'Content-Type':'application/json',Prefer:'return=representation'},...(payload?{body:JSON.stringify(payload)}:{})});
-      if(!response.ok){if(transition&&[400,409].includes(response.status)){const error=await bounded(response.body,16384);if(error?.message==='GOOGLE_CALENDAR_BUSY')return fail(409,'GOOGLE_CALENDAR_BUSY');return fail(400,'WORKSHOP_NOT_PUBLISHABLE');}response.body?.cancel().catch(()=>{});return fail(response.status===401?401:response.status===403?403:503,'WORKSHOPS_UNAVAILABLE');}
+      if(!response.ok){if(method==='PATCH'&&[400,409].includes(response.status)){const error=await bounded(response.body,16384);if(error?.message==='GOOGLE_CALENDAR_BUSY')return fail(409,'GOOGLE_CALENDAR_BUSY');if(error?.message==='confirmed bookings exist')return fail(409,'WORKSHOP_BOOKED_FIELDS_LOCKED');if(error?.message==='capacity below active reservations')return fail(409,'CAPACITY_BELOW_BOOKINGS');if(['Active reservations exist','Resolve Stripe payments before modifying the workshop'].includes(error?.message))return fail(409,'WORKSHOP_PAYMENT_LOCKED');return fail(400,transition?'WORKSHOP_NOT_PUBLISHABLE':'INVALID_WORKSHOP');}response.body?.cancel().catch(()=>{});return fail(response.status===401?401:response.status===403?403:503,'WORKSHOPS_UNAVAILABLE');}
       const rows=await bounded(response.body,3*1024*1024);
       if(!Array.isArray(rows)||rows.some(r=>typeof r.id!=='string'||!UUID.test(r.id)||r.professional_id!==owner))return fail(503,'INVALID_RESPONSE');
       if(!read&&rows.length!==1)return fail(rows.length===0?404:503,'WORKSHOP_NOT_SAVED');

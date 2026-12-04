@@ -25,7 +25,7 @@ export async function unseal(env,purpose,owner,value){
  const [,iv,data]=value.split('.'),key=await crypto.subtle.importKey('raw',decode(env.GOOGLE_CALENDAR_ENCRYPTION_KEY),'AES-GCM',false,['decrypt']);
  return JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:decode(iv),additionalData:new TextEncoder().encode('naitea-calendar:v1:'+purpose+':'+owner)},key,decode(data))));
 }
-const serverRPC=(env,fetchImpl)=>{const c=dbConfig(env);if(!c)throw Error('CALENDAR_UNAVAILABLE');const rpc=familyRPC(c,fetchImpl);return(action,owner=null,data={})=>rpc('naitea_calendar_server',{p_action:action,p_owner:owner,p_data:data});};
+const serverRPC=(env,fetchImpl)=>{const c=dbConfig(env);if(!c)throw Error('CALENDAR_UNAVAILABLE');const rpc=familyRPC(c,fetchImpl,512000);return(action,owner=null,data={})=>rpc('naitea_calendar_server',{p_action:action,p_owner:owner,p_data:data});};
 async function provider(fetchImpl,url,options={}){
  const r=await fetchImpl(url,{...options,redirect:'manual',signal:AbortSignal.timeout(12000)});
  const data=r.status===204?null:JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await bytes(r,1800000)));
@@ -76,6 +76,11 @@ export async function eventModel(owner,row){
  return {id,body};
 }
 function sameEvent(a,b){return a.status!=='cancelled'&&a.summary===b.summary&&a.description===b.description&&Date.parse(a.start?.dateTime)===Date.parse(b.start.dateTime)&&Date.parse(a.end?.dateTime)===Date.parse(b.end.dateTime)&&a.visibility===b.visibility&&a.transparency===b.transparency;}
+export function googleMeetURL(event){
+ if(event?.conferenceData?.conferenceSolution?.key?.type!=='hangoutsMeet')return null;
+ const value=Array.isArray(event.conferenceData.entryPoints)?event.conferenceData.entryPoints.find(p=>p.entryPointType==='video')?.uri:null;
+ return typeof value==='string'&&/^https:\/\/meet\.google\.com\/[a-z]{3}-[a-z]{4}-[a-z]{3}$/.test(value)?value:null;
+}
 async function reconcile(fetchImpl,c,token,rpc){
  const rows=await rpc('snapshot',c.professional_id,{generation:c.generation,lease:c.lease});
  if(!Array.isArray(rows)||rows.length>500)throw Error('CALENDAR_SNAPSHOT');
@@ -85,13 +90,37 @@ async function reconcile(fetchImpl,c,token,rpc){
  const found=await provider(fetchImpl,root+'?'+query,{headers});
  if(found?.nextPageToken||!Array.isArray(found?.items)||found.items.length>2500)throw Error('CALENDAR_CAPACITY');
  const existing=new Map(found.items.map(e=>[e.id,e])),managed=e=>e?.extendedProperties?.private?.naitea_owner===ownerHash;
- let writes=0,pending=false;
- for(const event of desired){
+ let writes=0,pending=false,meetSupported;
+ for(const [index,event] of desired.entries()){
+  const row=rows[index],needsMeet=row.kind==='appointment'&&row.needs_meet===true;
   const old=existing.get(event.id);if(old&&(!managed(old)||old.extendedProperties.private.naitea_entity!==event.body.extendedProperties.private.naitea_entity))throw Error('CALENDAR_EVENT_CONFLICT');
-  if(old&&sameEvent(old,event.body))continue;
+  // Keep the conference on every update. Replacing an event must not replace its link.
+  const conference=old?.conferenceData?.createRequest?.status?.statusCode==='failure'&&row.meeting_state!=='unavailable'?null:old?.conferenceData;
+  if(conference)event.body.conferenceData=conference;
+  let url=googleMeetURL(old),state=url?'ready':row.meeting_state==='unavailable'?'unavailable':'pending';
+  if(needsMeet&&!url&&!conference&&state!=='unavailable'){
+   if(meetSupported===undefined){const cal=await provider(fetchImpl,BASE+'/calendars/'+encodeURIComponent(c.calendar_id),{headers});meetSupported=Array.isArray(cal?.conferenceProperties?.allowedConferenceSolutionTypes)&&cal.conferenceProperties.allowedConferenceSolutionTypes.includes('hangoutsMeet');}
+   if(meetSupported)event.body.conferenceData={createRequest:{requestId:await digest(c.professional_id+':meet:'+row.id+':'+c.generation),conferenceSolutionKey:{type:'hangoutsMeet'}}};
+   else state='unavailable';
+  }
+  const creating=needsMeet&&!url&&state!=='unavailable'&&!conference;
+  const changed=!old||!sameEvent(old,event.body)||creating;
+  if(!changed&&!needsMeet)continue;
+  if(!changed&&state===row.meeting_state&&url===(row.meeting_url||null)){if(state==='pending')pending=true;continue;}
   if(writes>=MAX_WRITES){pending=true;continue;}writes++;
-  if(old)await provider(fetchImpl,root+'/'+event.id+'?sendUpdates=none',{method:'PUT',headers,body:JSON.stringify(event.body)});
-  else await provider(fetchImpl,root+'?sendUpdates=none',{method:'POST',headers,body:JSON.stringify({id:event.id,...event.body})});
+  let saved=old;
+  if(changed){
+   if(old)saved=await provider(fetchImpl,root+'/'+event.id+'?sendUpdates=none&conferenceDataVersion=1',{method:'PUT',headers,body:JSON.stringify(event.body)});
+   else saved=await provider(fetchImpl,root+'?sendUpdates=none&conferenceDataVersion=1',{method:'POST',headers,body:JSON.stringify({id:event.id,...event.body})});
+  }
+  if(needsMeet){
+   url=googleMeetURL(saved)||url;
+   if(url)state='ready';else if(['failure','success'].includes(saved?.conferenceData?.createRequest?.status?.statusCode))state='unavailable';
+   if(state==='pending')pending=true;
+   if(state!==row.meeting_state||url!==(row.meeting_url||null)){
+    if(!(await rpc('meeting',c.professional_id,{generation:c.generation,lease:c.lease,appointment:row.id,state,url})))throw Error('CALENDAR_CHANGED');
+   }
+  }
  }
  const ids=new Set(desired.map(e=>e.id));
  for(const old of found.items){
@@ -102,14 +131,14 @@ async function reconcile(fetchImpl,c,token,rpc){
  }
  return pending?'PENDING':'OK';
 }
-async function syncConnection(env,fetchImpl,connection,{full=false,force=false}={}){
+async function syncConnection(env,fetchImpl,connection,{full=false,force=false,exportOnly=false}={}){
  const rpc=serverRPC(env,fetchImpl),owner=connection.professional_id;
  if(!UUID.test(owner||'')||!UUID.test(connection.generation||''))throw Error('CALENDAR_CONNECTION');
  if(!full&&!force&&Date.parse(connection.busy_checked_at)>Date.now()-120000&&Date.parse(connection.busy_until)>Date.now()+365*86400000)return 'CACHED';
  if(!calendarConfigured(env))throw Error('CALENDAR_NOT_CONFIGURED');
  const c=await rpc('claim',owner,{generation:connection.generation});if(!c)throw Error('CALENDAR_SYNC_IN_PROGRESS');
  let result='ERROR',stage='CALENDAR_TOKEN_UNAVAILABLE',failure=null;
- try{const token=await accessToken(env,fetchImpl,c,rpc);stage='CALENDAR_BUSY_UNAVAILABLE';await refreshBusy(fetchImpl,c,token,rpc);stage='CALENDAR_EVENTS_UNAVAILABLE';result=full?await reconcile(fetchImpl,c,token,rpc):'BUSY_ONLY';return result;}
+ try{const token=await accessToken(env,fetchImpl,c,rpc);stage='CALENDAR_BUSY_UNAVAILABLE';if(!exportOnly&&(force||!(Date.parse(c.busy_checked_at)>Date.now()-120000&&Date.parse(c.busy_until)>Date.now()+365*86400000)))await refreshBusy(fetchImpl,c,token,rpc);stage='CALENDAR_EVENTS_UNAVAILABLE';result=full?await reconcile(fetchImpl,c,token,rpc):'BUSY_ONLY';return result;}
  catch(error){failure=syncFailure(error,stage);throw failure;}
  finally{try{await rpc('finish',owner,{generation:c.generation,lease:c.lease,result});}catch{if(!failure)throw Error('CALENDAR_STATUS_UNAVAILABLE');}}
 }
@@ -194,7 +223,7 @@ export function createGoogleCalendarHandler({fetchImpl=globalThis.fetch}={}){ret
    const target=new URL('https://accounts.google.com/o/oauth2/v2/auth');target.search=new URLSearchParams({client_id:env.GOOGLE_CALENDAR_CLIENT_ID,redirect_uri:env.NAITEA_BOOKING_ORIGIN+CALLBACK,response_type:'code',scope:SCOPES.join(' '),access_type:'offline',prompt:'consent select_account',state:nonce,code_challenge:challenge,code_challenge_method:'S256'}).toString();
    return response(200,{url:target.href},{'Set-Cookie':COOKIE+'='+cookie+'; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=600'});
   }
-  const result=await refreshCalendarForOwner(env,fetchImpl,auth.id,{full:action==='sync',force:action==='busy'});return response(200,{code:result});
+  const result=await refreshCalendarForOwner(env,fetchImpl,auth.id,{full:action==='sync',force:true});return response(200,{code:result});
  }catch(e){return SYNC_FAILURES.has(e.message)?fail(e.message==='CALENDAR_SYNC_IN_PROGRESS'?409:503,e.message):fail(e.status===401?401:e.status===403?403:503,e.status===401?'AUTH_REQUIRED':e.status===403?'ACCESS_REQUIRED':'CALENDAR_SYNC_UNAVAILABLE');}
 };}
 
@@ -210,6 +239,8 @@ export async function calendarAfterMutation(request,env,{fetchImpl=globalThis.fe
    const config=dbConfig(env),auth=await provider(fetchImpl,config.url+'/auth/v1/user',{headers:{apikey:config.publishableKey,Authorization:bearer}});if(!UUID.test(auth?.id||'')||auth.is_anonymous===true)return;
    c=await rpc('load',auth.id);
   }
-  if(c&&!(Date.parse(c.last_sync_at)>Date.now()-15000))await syncConnection(env,fetchImpl,c,{full:true,force:true});
+  // Reservation/publication already checked availability. Exporting an accepted
+  // change never needs another thirteen FreeBusy queries in the same request.
+  if(c)await syncConnection(env,fetchImpl,c,{full:true,exportOnly:true});
  }catch{/* Calendar errors never roll back a confirmed reservation. */}
 }

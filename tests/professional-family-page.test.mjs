@@ -19,6 +19,15 @@ function fixture(configuration=env){const calls=[],data={owner_id:A,has_portrait
  return{req,calls,data,setAuth:x=>{authOwner=x;}};
 }
 const headers={Authorization:'Bearer a.a.a'};
+test('canonical profile routes redirect legacy and renamed addresses while keeping photos on the same canonical route',async()=>{
+ const f=fixture();f.data.profile.public_profile_path='/professionnelle/cabinet/doula/lille';
+ const old=await f.req('/professionnelle/cabinet-a');assert.equal(old.status,308);assert.equal(old.headers.get('Location'),f.data.profile.public_profile_path);
+ const renamed=await f.req('/professionnelle/ancien-cabinet/doula/lille');assert.equal(renamed.status,308);assert.equal(renamed.headers.get('Location'),f.data.profile.public_profile_path);
+ const page=await f.req(f.data.profile.public_profile_path);assert.equal(page.status,200);assert.match(await page.text(),/rel="canonical" href="https:\/\/beta.example\/professionnelle\/cabinet\/doula\/lille"/);
+ const photo=await f.req('/professionnelle/cabinet-a/photo/portrait');assert.equal(photo.status,308);assert.equal(photo.headers.get('Location'),f.data.profile.public_profile_path+'/photo/portrait');
+ assert.equal((await f.req(f.data.profile.public_profile_path+'/photo/portrait')).status,200);
+ f.data.profile.public_details_enabled=false;assert.equal((await f.req(f.data.profile.public_profile_path)).status,404);
+});
 test('a missing or browser key cannot read a public profile or photo, while private owner preview remains a separate capability',async()=>{
  let calls=0;const handler=createProfessionalFamilyHandler({fetchImpl:async()=>{calls++;throw Error('Must not contact provider');}});
  for(const key of [undefined,'',env.SUPABASE_PUBLISHABLE_KEY,'sb_secret_incomplete']){

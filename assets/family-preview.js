@@ -18,7 +18,7 @@
    $('familyContent').innerHTML=root.NaiteaProfessionalPage.render(model,{privatePreview:true});
    $('familyStatus').textContent='À jour avec les informations enregistrées.'+(model.truncated?' Les 100 premières offres de chaque rubrique sont affichées.':'');
    const slug=model.profile.workshop_catalog_slug;
-   if(model.profile.public_details_enabled&&typeof slug==='string'&&/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)&&slug.length<=180){$('familyPublicLink').href='/professionnelle/'+slug;$('familyPublicLink').hidden=false;}
+   if(model.profile.public_details_enabled&&typeof slug==='string'&&/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)&&slug.length<=180){const path=model.profile.public_profile_path;$('familyPublicLink').href=typeof path==='string'&&/^\/professionnelle\/[a-z0-9-]+(?:\/[a-z0-9-]+\/[a-z0-9-]+)?$/.test(path)?path:'/professionnelle/'+slug;$('familyPublicLink').hidden=false;}
   }catch(e){if(v===version)$('familyStatus').textContent=e.name==='AbortError'?'Le chargement est trop long. Réessaie.':e.message;}
   finally{clearTimeout(timer);busy=false;$('familyRefresh').disabled=false;if(queued){queued=false;setTimeout(load,0);}}
  }

@@ -77,8 +77,8 @@ function create(d){
   const panel=document.getElementById('naiteaPrivateServices');
   return !panel?.querySelector('form[data-unsaved="true"]:not([hidden])')||confirm('Des modifications ne sont pas enregistrées. Quitter ce formulaire ?');
  }
- window.addEventListener('input',event=>{if(current()){const form=event.target.closest?.('#naiteaManualAppointmentForm,#naiteaPlanningForm,#naiteaPrivateServiceForm,.naitea-absence-form');if(form)form.dataset.unsaved='true';}},true);
- window.addEventListener('change',event=>{if(current()){const form=event.target.closest?.('#naiteaManualAppointmentForm,#naiteaPlanningForm,#naiteaPrivateServiceForm,.naitea-absence-form');if(form)form.dataset.unsaved='true';}},true);
+ window.addEventListener('input',event=>{if(current()){const form=event.target.closest?.('#naiteaManualAppointmentForm,#naiteaPlanningForm,#naiteaBookingNotice,#naiteaPrivateServiceForm,.naitea-absence-form');if(form)form.dataset.unsaved='true';}},true);
+ window.addEventListener('change',event=>{if(current()){const form=event.target.closest?.('#naiteaManualAppointmentForm,#naiteaPlanningForm,#naiteaBookingNotice,#naiteaPrivateServiceForm,.naitea-absence-form');if(form)form.dataset.unsaved='true';}},true);
  window.addEventListener('click',event=>{if(!current())return;const target=event.target.closest?.('[data-nav],[data-planning-tab]');if(target&&!canLeave()){event.preventDefault();event.stopImmediatePropagation();}},true);
  function statusLine(){const p=text('p','');p.setAttribute('role','status');return p;}
  function heading(panel,title,img,desc){const h=node('div','naitea-family-heading');const image=node('img');image.src='/assets/berceau/transparent/'+img+'.png';image.alt='';image.width=80;image.height=80;h.append(image,text('h1',title));panel.append(h,text('p',desc));}
@@ -112,7 +112,7 @@ function create(d){
   const instructions=field('Informations utiles à communiquer aux familles','booking_instructions','textarea',s?.booking_instructions||'',{maxlength:2000,placeholder:'Ex. Prévoir une tenue confortable pour bébé, apporter une serviette…'});footer.before(instructions,text('p','Ces consignes seront ajoutées à l’email de confirmation du rendez-vous. Ne renseigne aucune donnée personnelle.'));
   const video=form.querySelector('[data-modality-panel="En visio"]');const videoSelect=form.elements.videoPlatform,oldTool=details.video?.platform;
   videoSelect.replaceChildren();for(const v of VIDEO_TOOLS){const o=text('option',v);o.value=v;videoSelect.append(o);}if(oldTool&&!VIDEO_TOOLS.includes(oldTool)){const o=text('option',oldTool+' (ancien choix)');o.value=oldTool;videoSelect.append(o);}videoSelect.value=oldTool||'Google Meet';
-  video.append(text('p','Google Meet et Zoom : génération automatique prévue lors du raccordement des réservations et de ton compte. Pour l’instant, le lien sera communiqué manuellement.'));
+  video.append(text('p','Google Meet : avec ton Google Agenda connecté, le lien est créé automatiquement pour chaque rendez-vous puis envoyé à la famille. Ton compte Google doit permettre la création de visioconférences. Pour Zoom, communique encore ton lien personnel.'));
   const sync=()=>{
    const selected=[...form.querySelectorAll('[name="modality"]:checked')].map(e=>e.value);
    for(const p of form.querySelectorAll('[data-modality-panel]')){p.hidden=!selected.includes(p.dataset.modalityPanel);for(const e of p.querySelectorAll('input,textarea,select'))e.disabled=p.hidden;}
@@ -166,7 +166,7 @@ function create(d){
     const val=k=>String(f.get(k)||'').trim(),detail={};if(val('audience').length>300)throw Error('Sélectionne moins de catégories de public.');
     if(chosenModes.includes('practice')){if(!val('officeAddress'))throw Error('Précise l’adresse du cabinet.');detail.office={address:val('officeAddress')};}
     if(chosenModes.includes('home')){if(!val('homeZone'))throw Error('Précise la zone d’intervention.');const enabled=!!f.get('travelFees'),perKm=enabled?priceCents(val('feePerKm')||'0')/100:0,fixed=enabled?priceCents(val('feeFixed')||'0')/100:0,includedKm=enabled?Number(val('feeIncludedKm')||0):0;if(enabled&&(!perKm&&!fixed||!Number.isInteger(includedKm)||includedKm<0||includedKm>10000))throw Error('Vérifie les frais de déplacement.');detail.home={zone:val('homeZone'),fees:{enabled,perKm,fixed,includedKm}};}
-    if(chosenModes.includes('video')){const platform=val('videoPlatform'),other=val('videoOther');if((!VIDEO_TOOLS.includes(platform)&&platform!==details.video?.platform)||platform==='Autre'&&!other)throw Error('Précise l’outil de visio.');detail.video={platform,other:platform==='Autre'?other:'',linkMode:'manual'};}
+    if(chosenModes.includes('video')){const platform=val('videoPlatform'),other=val('videoOther');if((!VIDEO_TOOLS.includes(platform)&&platform!==details.video?.platform)||platform==='Autre'&&!other)throw Error('Précise l’outil de visio.');detail.video={platform,other:platform==='Autre'?other:'',linkMode:platform==='Google Meet'?'automatic':'manual'};}
     if(chosenModes.includes('phone'))detail.phone={number:val('offerPhone')};
     if(s&&rules.some(r=>r.service_id===s.id&&optionsOf(r).some(o=>!chosenModes.includes(o.modality))))throw Error('Modifie ou retire les plages de cette modalité dans Rendez-vous avant de la désactiver.');
     const location=(detail.office?.address||detail.home?.zone||'').replace(/[\r\n\t]+/g,' ').slice(0,250)||null;
@@ -252,6 +252,14 @@ function create(d){
    const service=selectField('Accompagnement','service',available.map(s=>[s.id,s.title]),chosen||available[0].id);const sel=service.querySelector('select');sel.addEventListener('change',()=>{chosen=sel.value;ruleEdit=null;allPlanning=false;paint();});panel.append(service);
    const selected=available.find(s=>s.id===sel.value)||available[0];chosen=selected.id;
    panel.append(text('p','Durée : '+selected.duration_minutes+' min · pause entre séances : '+selected.buffer_minutes+' min'));
+   const noticeForm=node('form','naitea-service-form');noticeForm.id='naiteaBookingNotice';
+   noticeForm.append(text('h3','Délai avant un rendez-vous'),text('p','Ce délai s’applique aux nouvelles réservations des familles pour cet accompagnement. Les rendez-vous déjà pris sont conservés.'));
+   const noticeMode=selectField('Autoriser une réservation','notice_mode',[['duration','Après un délai'],['next_day','À partir du lendemain (heure de Paris)']],selected.minimum_notice_mode||'duration');
+   const savedMinutes=selected.minimum_notice_minutes||0,noticeUnit=selectField('Unité','notice_unit',[['60','heure(s)'],['1440','jour(s)']],savedMinutes&&savedMinutes%1440===0?1440:60),noticeValue=field('Ne pas prendre rendez-vous dans les…','notice_value','number',savedMinutes/(savedMinutes&&savedMinutes%1440===0?1440:60),{min:0,max:720,step:'any',required:true});
+   const noticeFields=node('div','naitea-form-grid');noticeFields.append(noticeValue,noticeUnit);noticeForm.append(noticeMode,noticeFields);
+   function toggleNotice(){const hidden=noticeMode.querySelector('select').value==='next_day';noticeFields.hidden=hidden;noticeFields.querySelectorAll('input,select').forEach(e=>e.disabled=hidden);}toggleNotice();noticeMode.addEventListener('change',toggleNotice);
+   const saveNotice=text('button','Enregistrer le délai');saveNotice.type='submit';saveNotice.className='btn secondary';const noticeStatus=statusLine();noticeForm.append(saveNotice,noticeStatus);panel.append(noticeForm);
+   noticeForm.addEventListener('submit',event=>{event.preventDefault();event.stopImmediatePropagation();const mode=noticeForm.elements.notice_mode.value,mins=mode==='next_day'?0:Number(noticeForm.elements.notice_value.value)*Number(noticeForm.elements.notice_unit.value);if(!Number.isInteger(mins)||mins<0||mins>43200){noticeStatus.textContent='Choisis un délai entre 0 et 30 jours, à la minute près.';return;}mutate(uid=>client.from('naitea_services').update({minimum_notice_mode:mode,minimum_notice_minutes:mins}).eq('id',selected.id).eq('professional_id',uid).select('id').single(),'Délai de réservation enregistré.',noticeStatus);});
    const toolbar=node('div','naitea-family-actions');
    toolbar.append(button(allPlanning?'Voir cet accompagnement':'Voir tous mes accompagnements',()=>{allPlanning=!allPlanning;paint();}),button(parentPreview?'Masquer l’aperçu familles':'Aperçu côté familles',()=>{if(preparationOnly){root.open('/apercu-familles','_blank','noopener');return;}parentPreview=!parentPreview;paint();}));
    toolbar.append(button('Ajouter des disponibilités',()=>{ruleEdit={weekday:1};paint();document.getElementById('naiteaPlanningForm')?.scrollIntoView({block:'nearest',behavior:'smooth'});},true));panel.append(toolbar);

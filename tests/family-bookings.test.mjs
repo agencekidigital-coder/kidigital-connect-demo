@@ -77,3 +77,9 @@ test('family privacy acknowledgment is mandatory and distinct from cancellation 
 test('individual booking rejects missing privacy acknowledgment before the challenge or any write',async()=>{
  const f=fixture(),body={...appointmentFields};delete body.privacy_ack;const r=await createPublicAppointmentHandler(f)(formRequest('/accompagnement-parentalite-lille',body),env,'accompagnement-parentalite-lille');assert.equal(r.status,400);assert.equal(f.writes.length,0);assert(!f.calls.some(c=>c.u.hostname==='challenges.cloudflare.com'));
 });
+
+test('a ready Meet link is sent as a separate appointment email with the existing privacy footer and idempotency key',async()=>{
+ const job={id:ID,claim:RULE,professional_id:A,entity_kind:'appointment',event_kind:'video_ready',email:'parent@example.test',first_name:'Parent',reply_to:'pro@example.test',model:{...service,starts_at:start,ends_at:end,modality:'video',meeting_url:'https://meet.google.com/abc-defg-hij',policy}};
+ const f=fixture({responses:{naitea_claim_family_mail:job}});assert.equal((await dispatchFamilyMail({config:bookingConfig(env),fetchImpl:f.fetchImpl,owner:A})).accepted,1);const mail=f.calls.find(c=>c.u.hostname==='api.brevo.com');assert.equal(mail.args.subject,'Votre lien Google Meet est prêt');assert.match(mail.args.htmlContent,/href="https:\/\/meet.google.com\/abc-defg-hij"/);assert.match(mail.args.textContent,/https:\/\/meet.google.com\/abc-defg-hij/);assert.match(mail.args.textContent,/données et vos droits/);assert.equal(mail.args.headers.idempotencyKey,ID);assert.equal(mail.args.to[0].email,job.email);
+ const bad=fixture({responses:{naitea_claim_family_mail:{...job,model:{...job.model,meeting_url:'https://meet.google.com.evil.example/abc-defg-hij'}}}});assert.equal((await dispatchFamilyMail({config:bookingConfig(env),fetchImpl:bad.fetchImpl})).uncertain,1);assert(!bad.calls.some(c=>c.u.hostname==='api.brevo.com'));
+});

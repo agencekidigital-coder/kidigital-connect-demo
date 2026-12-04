@@ -10,10 +10,10 @@ export async function dispatchFamilyMail({config,fetchImpl=globalThis.fetch,owne
  for(let n=0;n<Math.min(5,limit);n++){
   let job;try{job=await rpc('naitea_claim_family_mail',{p_owner:owner,p_kind:kind,p_entity:entity});}catch{break;}
   if(job===null)break;
-  if(!job||!UUID.test(job.id||'')||!UUID.test(job.claim||'')||!UUID.test(job.professional_id||'')||owner!==null&&owner!==job.professional_id||!['appointment','workshop'].includes(job.entity_kind)||!['confirmed','cancelled'].includes(job.event_kind)||typeof job.email!=='string'||job.email.length>254||!EMAIL.test(job.email)||typeof job.first_name!=='string'||job.first_name.length>120||!job.model||typeof job.model!=='object'||Array.isArray(job.model))break;
+  if(!job||!UUID.test(job.id||'')||!UUID.test(job.claim||'')||!UUID.test(job.professional_id||'')||owner!==null&&owner!==job.professional_id||!['appointment','workshop'].includes(job.entity_kind)||!['confirmed','cancelled','video_ready'].includes(job.event_kind)||job.event_kind==='video_ready'&&job.entity_kind!=='appointment'||typeof job.email!=='string'||job.email.length>254||!EMAIL.test(job.email)||typeof job.first_name!=='string'||job.first_name.length>120||!job.model||typeof job.model!=='object'||Array.isArray(job.model))break;
   let state='uncertain';
   try{
-   const m=job.entity_kind==='appointment'?appointmentEmail(job.model,job.first_name,{cancelled:job.event_kind==='cancelled',reason:job.model.reason||''}):workshopEmail(job.event_kind==='cancelled'?'cancel_booking':'confirmed',job.model.workshop,job.first_name,job.model.seats,job.model.reason||'');
+   const m=job.entity_kind==='appointment'?appointmentEmail(job.model,job.first_name,{cancelled:job.event_kind==='cancelled',videoReady:job.event_kind==='video_ready',reason:job.model.reason||''}):workshopEmail(job.event_kind==='cancelled'?'cancel_booking':'confirmed',job.model.workshop,job.first_name,job.model.seats,job.model.reason||'');
    const policy=job.model.policy;
    if(validFamilyPolicy(policy)){
     const notice=new URL(policy.notice_path,config.origin).href;
@@ -32,7 +32,7 @@ export async function dispatchFamilyMail({config,fetchImpl=globalThis.fetch,owne
 }
 export async function scheduledFamilyMail(env,{fetchImpl=globalThis.fetch}={}){
  const c=bookingConfig(env);if(c?.mode!=='family')return {disabled:true};
- const result=await dispatchFamilyMail({config:c,fetchImpl,limit:5});
+ const result=await dispatchFamilyMail({config:c,fetchImpl,limit:3});
  try{await familyRPC(c,fetchImpl)('naitea_cleanup_family_mail',{});}catch{}
  return result;
 }

@@ -1,11 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createGoogleCalendarHandler,calendarConfigured,seal,unseal,digest,eventModel,refreshCalendarForBooking,scheduledCalendarSync,refreshCalendarForOwner} from '../server/google-calendar.mjs';
-import {env as base,A,B,ID,origin,start,end} from './helpers/family-booking-fixture.mjs';
+import {createGoogleCalendarHandler,calendarConfigured,seal,unseal,digest,eventModel,refreshCalendarForBooking,scheduledCalendarSync,refreshCalendarForOwner,googleMeetURL,calendarAfterMutation} from '../server/google-calendar.mjs';
+import {env as base,A,B,ID,origin,start,end,fixture as familyFixture} from './helpers/family-booking-fixture.mjs';
+import {scheduledFamilyMail} from '../server/family-mail.mjs';
 const env={...base,NAITEA_GOOGLE_CALENDAR_ENABLED:'true',GOOGLE_CALENDAR_CLIENT_ID:'synthetic.apps.googleusercontent.com',GOOGLE_CALENDAR_CLIENT_SECRET:'fixture-client-secret',GOOGLE_CALENDAR_ENCRYPTION_KEY:Buffer.alloc(32,7).toString('base64url')};
 const session='dddddddd-dddd-4ddd-8ddd-dddddddddddd',scopes='https://www.googleapis.com/auth/calendar.app.created https://www.googleapis.com/auth/calendar.freebusy';
 const request=(action=null,extra={})=>new Request(origin+'/api/google-calendar',{method:action?'POST':'GET',headers:{Authorization:'Bearer a.a.a',Origin:origin,...(action?{'Content-Type':'application/json'}:{}),...extra},...(action?{body:JSON.stringify({action})}:{})});
-async function fixture({connected=false,events=[],rows=[],busy=[],expired=false}={}){
+async function fixture({connected=false,events=[],rows=[],busy=[],expired=false,meet='success'}={}){
  const calls=[],writes=[];let owner=A,nonce='',consumed=false,connection=connected?{professional_id:A,generation:ID,calendar_id:'calendar@example.test',tokens:await seal(env,'tokens',A,{access:'fake-access',refresh:'fake-refresh',expires:expired?0:Date.now()+3600000}),busy_checked_at:null}:null;
  const fetchImpl=async(input,options={})=>{
   const u=new URL(input),args=typeof options.body==='string'?JSON.parse(options.body):options.body instanceof URLSearchParams?Object.fromEntries(options.body):null;calls.push({u,options,args});
@@ -22,6 +23,7 @@ async function fixture({connected=false,events=[],rows=[],busy=[],expired=false}
    if(['load','resolve','next'].includes(action))return Response.json(connection&&(!uid||uid===A)?connection:null);
    if(action==='claim'){connection.lease=session;return Response.json(connection);}
    if(action==='snapshot')return Response.json(rows);
+   if(action==='meeting'){writes.push(args);const row=rows.find(r=>r.id===data.appointment);if(row){row.meeting_state=data.state;row.meeting_url=data.url;}return Response.json({code:'SAVED'});}
    if(action==='busy'){writes.push(args);connection.busy_checked_at=new Date().toISOString();connection.busy_until=data.until;return Response.json({code:'SAVED'});}
    if(action==='tokens'){writes.push(args);connection.tokens=data.tokens;return Response.json({code:'SAVED'});}
    if(action==='finish'){if(data.result==='OK')connection.last_sync_at=new Date().toISOString();return Response.json({code:'SAVED'});}
@@ -32,12 +34,12 @@ async function fixture({connected=false,events=[],rows=[],busy=[],expired=false}
    if(u.pathname.endsWith('/freeBusy'))return Response.json({calendars:{primary:{busy}}});
    if(u.pathname.endsWith('/calendars'))return Response.json({id:'calendar@example.test'});
    if(u.pathname.endsWith('/events')&&!options.method)return Response.json({items:events});
-   if(u.pathname.includes('/events')){writes.push({u,options,args});return options.method==='DELETE'?new Response(null,{status:204}):Response.json(args);}
-   if(u.pathname.includes('/calendars/'))return Response.json({id:'calendar@example.test'});
+   if(u.pathname.includes('/events')){writes.push({u,options,args});if(options.method==='DELETE'){const i=events.findIndex(e=>e.id===u.pathname.split('/').at(-1));if(i>=0)events.splice(i,1);return new Response(null,{status:204});}const event={...args,id:args.id||u.pathname.split('/').at(-1)};if(event.conferenceData?.createRequest&&!event.conferenceData.conferenceSolution){event.conferenceData={...event.conferenceData,createRequest:{...event.conferenceData.createRequest,status:{statusCode:meet==='success'?'success':'pending'}},...(meet==='success'?{conferenceSolution:{key:{type:'hangoutsMeet'}},entryPoints:[{entryPointType:'video',uri:'https://meet.google.com/abc-defg-hij'}]}:{})};}const i=events.findIndex(e=>e.id===event.id);if(i>=0)events[i]=event;else events.push(event);return Response.json(event);}
+   if(u.pathname.includes('/calendars/'))return Response.json({id:'calendar@example.test',conferenceProperties:{allowedConferenceSolutionTypes:meet==='unsupported'?[]:['hangoutsMeet']}});
   }
   throw Error('Unexpected fixture request '+u.origin+u.pathname);
  };
- return {calls,writes,fetchImpl,handler:createGoogleCalendarHandler({fetchImpl}),setOwner:v=>{owner=v;},get connection(){return connection;}};
+ return {calls,writes,events,fetchImpl,handler:createGoogleCalendarHandler({fetchImpl}),setOwner:v=>{owner=v;},get connection(){return connection;}};
 }
 test('calendar requires the scoped credentials and remains disabled in preparation previews',()=>{assert.equal(calendarConfigured(env),true);for(const field of ['GOOGLE_CALENDAR_CLIENT_ID','GOOGLE_CALENDAR_CLIENT_SECRET','GOOGLE_CALENDAR_ENCRYPTION_KEY'])assert.equal(calendarConfigured({...env,[field]:''}),false);assert.equal(calendarConfigured({...env,NAITEA_BETA_SETUP_ONLY:'true'}),false);});
 test('calendar encryption authenticates owner, purpose and content and never exposes plaintext tokens',async()=>{const text=await seal(env,'tokens',A,{refresh:'sensitive-token'});assert(!text.includes('sensitive'));assert.deepEqual(await unseal(env,'tokens',A,text),{refresh:'sensitive-token'});await assert.rejects(()=>unseal(env,'tokens',B,text));await assert.rejects(()=>unseal(env,'oauth',A,text));await assert.rejects(()=>unseal(env,'tokens',A,text.slice(0,-5)+'AAAAA'));});
@@ -158,4 +160,31 @@ test('the disabled flag preserves bookings before Google schema installation',as
  const f=await fixture(),off={...env,NAITEA_GOOGLE_CALENDAR_ENABLED:'false'};
  await refreshCalendarForBooking(off,f.fetchImpl,ID,true);assert.equal(f.calls.length,0);
  const r=await f.handler(request(),off);assert.equal(r.status,200);assert.equal((await r.json()).configured,false);assert(!f.calls.some(c=>c.u.pathname.endsWith('/naitea_calendar_server')||c.u.pathname.endsWith('/naitea_calendar_state')));
+});
+
+test('Meet is created by the connected calendar and saved privately without emailing Google guests',async()=>{
+ const rows=[{id:ID,kind:'appointment',title:'Visio parentale',starts_at:start,ends_at:end,needs_meet:true}],f=await fixture({connected:true,rows});
+ assert.equal(await refreshCalendarForOwner(env,f.fetchImpl,A,{full:true}),'OK');
+ const created=f.writes.find(x=>x.u&&x.options.method==='POST');assert.equal(created.u.searchParams.get('conferenceDataVersion'),'1');assert.equal(created.u.searchParams.get('sendUpdates'),'none');assert.equal(created.args.conferenceData.createRequest.conferenceSolutionKey.type,'hangoutsMeet');assert(!Object.hasOwn(created.args,'attendees'));
+ const saved=f.writes.find(x=>x.p_action==='meeting');assert.equal(saved.p_owner,A);assert.equal(saved.p_data.state,'ready');assert.equal(saved.p_data.url,'https://meet.google.com/abc-defg-hij');
+ const busyReads=f.calls.filter(c=>c.u.pathname.endsWith('/freeBusy')).length;assert.equal(await refreshCalendarForOwner(env,f.fetchImpl,A,{full:true}),'OK');assert.equal(f.calls.filter(c=>c.u.pathname.endsWith('/freeBusy')).length,busyReads,'automatic export reuses freshly verified availability');assert.equal(f.writes.filter(x=>x.u&&x.options.method==='POST').length,1);
+ rows[0].title='Présentation modifiée';await refreshCalendarForOwner(env,f.fetchImpl,A,{full:true});const update=f.writes.find(x=>x.u&&x.options.method==='PUT');assert.equal(googleMeetURL(update.args),saved.p_data.url);assert.equal(f.writes.filter(x=>x.p_action==='meeting').length,1);
+});
+test('pending Meet creation is retried by reconciliation without creating a second conference',async()=>{
+ const f=await fixture({connected:true,meet:'pending',rows:[{id:ID,kind:'appointment',title:'Visio',starts_at:start,ends_at:end,needs_meet:true}]});assert.equal(await refreshCalendarForOwner(env,f.fetchImpl,A,{full:true}),'PENDING');assert.equal(f.writes.find(x=>x.p_action==='meeting').p_data.state,'pending');
+ f.events[0].conferenceData={conferenceSolution:{key:{type:'hangoutsMeet'}},entryPoints:[{entryPointType:'video',uri:'https://meet.google.com/abc-defg-hij'}]};assert.equal(await refreshCalendarForOwner(env,f.fetchImpl,A,{full:true}),'OK');assert.equal(f.writes.filter(x=>x.u&&x.options.method==='POST').length,1);assert.equal(f.writes.filter(x=>x.p_action==='meeting').at(-1).p_data.state,'ready');
+});
+test('unsupported Google calendars keep the appointment export and report that a manual link is needed',async()=>{
+ const f=await fixture({connected:true,meet:'unsupported',rows:[{id:ID,kind:'appointment',title:'Visio',starts_at:start,ends_at:end,needs_meet:true}]});assert.equal(await refreshCalendarForOwner(env,f.fetchImpl,A,{full:true}),'OK');const saved=f.writes.find(x=>x.p_action==='meeting');assert.equal(saved.p_data.state,'unavailable');assert.equal(saved.p_data.url,null);assert.equal(Object.hasOwn(f.writes.find(x=>x.u&&x.options.method==='POST').args,'conferenceData'),false);
+ for(const uri of ['https://meet.google.com.evil.example/abc-defg-hij','https://user@meet.google.com/abc-defg-hij','javascript:alert(1)'])assert.equal(googleMeetURL({conferenceData:{conferenceSolution:{key:{type:'hangoutsMeet'}},entryPoints:[{entryPointType:'video',uri}]}}),null);
+});
+
+
+test('automatic export skips a redundant FreeBusy sweep and scheduled mail plus six Meet writes stay below the Worker request limit',async()=>{
+ const rows=Array.from({length:6},(_,i)=>({id:'cccccccc-cccc-4ccc-8ccc-'+String(i+1).padStart(12,'0'),kind:'appointment',title:'Visio',starts_at:start,ends_at:end,needs_meet:true}));
+ const f=await fixture({connected:true,rows,expired:true});
+ const job={id:ID,claim:session,professional_id:A,entity_kind:'appointment',event_kind:'confirmed',email:'parent@example.test',first_name:'Parent',model:{title:'Accompagnement',starts_at:start,ends_at:end,modality:'video',price_cents:0}},mail=familyFixture({responses:{naitea_claim_family_mail:job}});
+ await Promise.all([scheduledCalendarSync(env,{fetchImpl:f.fetchImpl}),scheduledFamilyMail(env,{fetchImpl:mail.fetchImpl})]);assert(f.calls.length+mail.calls.length<=50);assert.equal(f.writes.filter(x=>x.p_action==='meeting').length,6);
+ const exportOnly=await fixture({connected:true,rows:[{id:ID,kind:'workshop',title:'Atelier',starts_at:start,ends_at:end}]});
+ await calendarAfterMutation(new Request(origin+'/api/workshops',{method:'PATCH',headers:{Authorization:'Bearer a.a.a'}}),env,{fetchImpl:exportOnly.fetchImpl});assert.equal(exportOnly.calls.filter(c=>c.u.pathname.endsWith('/freeBusy')).length,0);assert(exportOnly.writes.some(x=>x.u&&x.options.method==='POST'));
 });

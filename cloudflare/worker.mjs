@@ -19,6 +19,7 @@ import {createCancellationHandler} from '../server/cancellations.mjs';
 import {bookingConfig} from '../server/booking-config.mjs';
 import {createStripeTestHandler} from '../server/stripe-test-connect.mjs';
 import { createAccountHandler } from '../server/account-profile.mjs';
+import {createProfessionalProfileHandler} from '../server/professional-profile.mjs';
 import { createAccessHandler, accessEnabled } from '../server/cohort-access.mjs';
 import { preparationOnly, preparationBlocked, preparationResponse,legacyFamilyEntryBlocked } from '../server/beta-preparation.mjs';
 import {familyModeRequested} from '../server/family-mode.mjs';
@@ -48,6 +49,7 @@ const unavailable = () => json({ error: 'Bientôt disponible. Cette fonction est
 const invoiceAutomationHandler=createInvoiceAutomationHandler();
 const googleCalendarHandler=createGoogleCalendarHandler();
 const accountHandler = createAccountHandler();
+const professionalProfileHandler=createProfessionalProfileHandler();
 const accountExportHandler = createAccountExportHandler();
 const familyBookingSettingsHandler=createFamilyBookingSettingsHandler();
 const bookingConnectionCheckHandler=createBookingConnectionCheckHandler();
@@ -223,6 +225,7 @@ async function route(request, env, ctx, pathname) {
   // Family beta never exposes the old test-only manual/waitlist workflows.
   if(bookingConfig(env)?.mode==='family'&&['/api/manual-bookings','/api/waitlist','/api/service-description'].includes(pathname))return unavailable();
   if (pathname === '/api/account') return accountHandler(request, env);
+  if(pathname==='/api/professional-profile')return professionalProfileHandler(request,env);
   if (pathname === '/api/account/export') return accountExportHandler(request, env);
   if(pathname==='/api/family-preview'||pathname.startsWith('/professionnelle/'))return professionalFamilyHandler(request,env);
   if (['/api/access','/api/admin','/api/admin/support'].includes(pathname)) return accessHandler(request,env);

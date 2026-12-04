@@ -1,7 +1,8 @@
 // Requires the synthetic full-schema fixture in a local PostgreSQL 17 cluster.
 // Unix socket only; this script cannot target a hosted Supabase database.
 const {spawn,execFileSync}=require('node:child_process'),fs=require('node:fs'),assert=require('node:assert/strict'),{randomUUID}=require('node:crypto');
-const socket='/tmp/naitea-postgres/socket',psql='/tmp/naitea-postgres/root/usr/lib/postgresql/17/bin/psql',args=['-h',socket,'-p','55439','-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1','-At'];
+const database=process.env.NAITEA_TEST_PG_DATABASE||'postgres';if(!/^(?:postgres|naitea_test_[a-z0-9_]+)$/.test(database))throw Error('Synthetic local database required');
+const socket='/tmp/naitea-postgres/socket',psql='/tmp/naitea-postgres/root/usr/lib/postgresql/17/bin/psql',args=['-h',socket,'-p','55439','-U','postgres','-d',database,'-v','ON_ERROR_STOP=1','-At'];
 const query=sql=>execFileSync(psql,[...args,'-c',sql],{encoding:'utf8'}).trim();
 async function race(sql1,sql2){
  const first=spawn(psql,args,{stdio:['pipe','pipe','pipe']});let out='',error='',started=false,second;

@@ -1,7 +1,7 @@
 // A configuration-only beta: authenticated business setup remains available,
 // while all family entrypoints and financial operations stop before any fetch.
 export const preparationOnly = (env = {}) => env.NAITEA_BETA_SETUP_ONLY === 'true';
-const SETUP_APIS = new Set(['/api/account', '/api/account/export', '/api/billing-profile', '/api/family-booking-settings', '/api/family-booking-check', '/api/family-booking-email-test', '/api/access', '/api/admin', '/api/admin/support', '/api/workshops', '/api/deployment', '/api/public-config', '/api/font', '/api/family-preview']);
+const SETUP_APIS = new Set(['/api/account', '/api/professional-profile', '/api/account/export', '/api/billing-profile', '/api/family-booking-settings', '/api/family-booking-check', '/api/family-booking-email-test', '/api/access', '/api/admin', '/api/admin/support', '/api/workshops', '/api/deployment', '/api/public-config', '/api/font', '/api/family-preview']);
 // These routes are the browser-only prototype, not canonical professional pages
 // or the server-backed reservation forms. Keep them closed in the family beta.
 export const legacyFamilyEntryBlocked=(pathname,searchParams)=>['/familles','/familles/'].includes(pathname)||['vue','atelier','embed','boutique-cadeaux','gift-preview'].some(key=>searchParams.has(key));
