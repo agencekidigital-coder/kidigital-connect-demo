@@ -174,6 +174,7 @@ card.append(text('p',a.family_name||'Famille'),text('p',optionLabel(a)),text('p'
    const dayItems=items.filter(a=>dayOf(a.starts_at)===day);
    if(!dayItems.length&&agendaView!=='month')col.append(text('p',absent?'Aucune nouvelle réservation possible.':'Aucun événement'));
    const shown=agendaView==='month'?dayItems.slice(0,3):dayItems;
+   for(const b of agendaData.google_busy||[]){if(dayOf(b.starts_at)<=day&&dayOf(new Date(Date.parse(b.ends_at)-1))>=day){const block=text('p','Google · Occupé · '+hour(b.starts_at)+' – '+hour(b.ends_at));block.className='naitea-agenda-google-busy';col.append(block);}}
    for(const a of shown){
     const entry=button('',()=>openDetail(a));entry.className='naitea-agenda-event '+a.kind+(a.status==='cancelled'?' is-cancelled':'')+(a.status==='pending'?' is-pending':'');entry.dataset.eventKey=a.kind+':'+a.id;
     entry.setAttribute('aria-label',hour(a.starts_at)+' · '+a.title+' · '+(a.kind==='workshop'?'Atelier':'Rendez-vous'));
@@ -195,10 +196,12 @@ card.append(text('p',a.family_name||'Famille'),text('p',optionLabel(a)),text('p'
   for(const b of viewButtons.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.agendaView===agendaView));
   if(!force&&cache.has(key)&&Date.now()-cache.get(key).at<30000){agendaData=cache.get(key).data;agendaStatus.textContent='';calendar.setAttribute('aria-busy','false');paintAgenda();return;}
   agendaData=null;weekGrid.replaceChildren();detail.hidden=true;layout.classList.remove('has-detail');summary.textContent='';agendaStatus.textContent='Chargement de l’agenda…';calendar.setAttribute('aria-busy','true');
+  let calendarWarning='';
   try{
+   try{const session=await d.client.auth.getSession();if(session.data?.session?.access_token){const check=await fetch('/api/google-calendar',{method:'POST',credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(16000),headers:{Authorization:'Bearer '+session.data.session.access_token,'Content-Type':'application/json'},body:JSON.stringify({action:'busy'})});if(check.status>=500)calendarWarning='Les disponibilités Google n’ont pas pu être actualisées. Les nouveaux créneaux concernés restent bloqués par sécurité. ';check.body?.cancel().catch(()=>{});}}catch{calendarWarning='La vérification Google est momentanément indisponible. ';}
    const r=await d.client.rpc('naitea_my_agenda',{p_day:period.start,p_days:period.days});if(!alive()||n!==agendaSeq)return;
    const data=r.data;if(r.error||!data||!['workshops','appointments','absences'].every(k=>Array.isArray(data[k])))throw Error();
-   agendaData=data;lastRead=Date.now();cache.set(key,{data,at:lastRead});if(cache.size>6)cache.delete(cache.keys().next().value);agendaStatus.textContent='';paintAgenda();
+   agendaData=data;lastRead=Date.now();cache.set(key,{data,at:lastRead});if(cache.size>6)cache.delete(cache.keys().next().value);agendaStatus.textContent=calendarWarning;paintAgenda();
   }catch{if(alive()&&n===agendaSeq)agendaStatus.textContent='Agenda indisponible. Clique sur Actualiser pour réessayer.';}
   finally{if(alive()&&n===agendaSeq)calendar.setAttribute('aria-busy','false');}
  }

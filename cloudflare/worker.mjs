@@ -1,3 +1,4 @@
+import {createGoogleCalendarHandler,calendarConfigured,scheduledCalendarSync,calendarAfterMutation} from '../server/google-calendar.mjs';
 import {createInvoiceAutomationHandler} from '../server/invoice-automation.mjs';
 import publicConfig from '../server/public-config.cjs';
 import { createWorkshopsHandler } from '../server/workshops.mjs';
@@ -45,6 +46,7 @@ const JSON_HEADERS = { 'Content-Type': 'application/json; charset=utf-8', 'Cache
 const json = (body, status = 200, headers = {}) => new Response(JSON.stringify(body), { status, headers: { ...JSON_HEADERS, ...headers } });
 const unavailable = () => json({ error: 'Bientôt disponible. Cette fonction est désactivée dans cet aperçu.', code: 'FEATURE_UNAVAILABLE' }, 423);
 const invoiceAutomationHandler=createInvoiceAutomationHandler();
+const googleCalendarHandler=createGoogleCalendarHandler();
 const accountHandler = createAccountHandler();
 const accountExportHandler = createAccountExportHandler();
 const familyBookingSettingsHandler=createFamilyBookingSettingsHandler();
@@ -225,6 +227,7 @@ async function route(request, env, ctx, pathname) {
   if(pathname==='/api/family-preview'||pathname.startsWith('/professionnelle/'))return professionalFamilyHandler(request,env);
   if (['/api/access','/api/admin','/api/admin/support'].includes(pathname)) return accessHandler(request,env);
   if (pathname === '/api/stripe-test-connect') return stripeTestHandler(request,env);
+  if(['/api/google-calendar','/api/google-calendar/callback'].includes(pathname))return googleCalendarHandler(request,env);
   if (pathname === '/api/workshops') return workshopsHandler(request, env);
   if (pathname === '/api/service-description') {
     const config=bookingConfig(env);
@@ -265,7 +268,7 @@ async function route(request, env, ctx, pathname) {
   if (pathname === '/api/deployment') {
     const persistence = env.NAITEA_AUTH_ENABLED === 'true' && env.NAITEA_WORKSHOPS_ENABLED === 'true' && !!publicConfig.readPublicConfig(env);
     const familyBeta=bookingConfig(env)?.mode==='family'&&url.origin===bookingConfig(env).origin;
-    return json({ ...capabilities, commit:buildInfo.commit, businessData:persistence?'account-business-data':'fictional-browser-only', preparationOnly: preparationOnly(env), professionalSetup: preparationOnly(env) && persistence && accessEnabled(env), servicePersistence: persistence, publicProfilePersistence: persistence, familyProfile:familyProfileEnabled(env), familyProfileReadOnly:familyProfileEnabled(env)&&!familyBeta, familyBookingSetup:familyBookingSetupEnabled(env),familyBeta, publicFamilyProfileConfigured:publicFamilyProfileConfigured(env), professionalDataExport:accountExportEnabled(env), privacyNoticeVersion:PRIVACY_VERSION, billingProfileSetup:billingSetupEnabled(env),
+    return json({ ...capabilities, googleCalendarConfigured:calendarConfigured(env),commit:buildInfo.commit, businessData:persistence?'account-business-data':'fictional-browser-only', preparationOnly: preparationOnly(env), professionalSetup: preparationOnly(env) && persistence && accessEnabled(env), servicePersistence: persistence, publicProfilePersistence: persistence, familyProfile:familyProfileEnabled(env), familyProfileReadOnly:familyProfileEnabled(env)&&!familyBeta, familyBookingSetup:familyBookingSetupEnabled(env),familyBeta, publicFamilyProfileConfigured:publicFamilyProfileConfigured(env), professionalDataExport:accountExportEnabled(env), privacyNoticeVersion:PRIVACY_VERSION, billingProfileSetup:billingSetupEnabled(env),
       cohortAccess:accessEnabled(env), testInvoicesAvailable:checkoutEnabled(env)&&url.origin===bookingConfig(env)?.origin, testInvoicesConfigured:testInvoicesEnabled(env)&&url.origin===bookingConfig(env)?.origin, manualReceiptsConfigured:manualReceiptsEnabled(env)&&url.origin===bookingConfig(env)?.origin, workshopCheckoutConfigured:checkoutEnabled(env)&&url.origin===bookingConfig(env)?.origin, realBookings: !!bookingConfig(env) && url.origin===bookingConfig(env).origin, workshopPublication: (!preparationOnly(env)||familyProfileEnabled(env)) && env.NAITEA_PUBLICATION_ENABLED === 'true' && persistence, workshopPersistence: persistence, accountProfile: env.NAITEA_AUTH_ENABLED === 'true' && env.NAITEA_PROFILE_ENABLED === 'true' && !!publicConfig.readPublicConfig(env) });
   }
   if (pathname === '/api/public-config') {
@@ -296,6 +299,7 @@ async function route(request, env, ctx, pathname) {
   if (['/mes-ateliers', '/mes-ateliers.html'].includes(pathname)) return asset(env, request, '/mes-ateliers.html');
   if (['/compte', '/compte.html'].includes(pathname)) return asset(env, request, '/compte.html');
   if (['/parametres-facturation', '/parametres-facturation.html'].includes(pathname)) return asset(env, request, '/parametres-facturation.html');
+  if(['/parametres-agenda','/parametres-agenda.html'].includes(pathname))return asset(env,request,'/parametres-agenda.html');
   if (['/parametres-reservations', '/parametres-reservations.html'].includes(pathname)) return asset(env, request, '/parametres-reservations.html');
   if (pathname.startsWith('/assets/')) return asset(env, request, pathname);
   return new Response('Page introuvable.', { status: 404, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } });
@@ -308,11 +312,12 @@ export default {
     const pathname = validPath(url.pathname);
     try { response = pathname?domainRedirect(request):null;response??=await route(request, env, ctx, pathname); }
     catch { response = json({ error: 'Le service est temporairement indisponible.' }, 503); }
+    if(response.ok&&['POST','PATCH'].includes(request.method)&&(['/api/workshops','/api/cancellations'].includes(pathname)||/^\/(?:accompagnement[/-]|atelier\/)/.test(pathname)))ctx.waitUntil(calendarAfterMutation(request,env));
     return guard(response, request, {
-      auth: ['/connexion.html', '/bienvenue', '/bienvenue.html', '/compte', '/compte.html', '/parametres-facturation', '/parametres-facturation.html', '/parametres-reservations', '/parametres-reservations.html', '/mes-ateliers', '/mes-ateliers.html', '/administration', '/administration.html', '/invitation', '/invitation.html'].includes(pathname),
-      account: ['/compte', '/compte.html', '/parametres-facturation', '/parametres-facturation.html', '/parametres-reservations', '/parametres-reservations.html', '/mes-ateliers', '/mes-ateliers.html', '/administration', '/administration.html', '/invitation', '/invitation.html'].includes(pathname),
+      auth: ['/parametres-agenda','/parametres-agenda.html','/connexion.html', '/bienvenue', '/bienvenue.html', '/compte', '/compte.html', '/parametres-facturation', '/parametres-facturation.html', '/parametres-reservations', '/parametres-reservations.html', '/mes-ateliers', '/mes-ateliers.html', '/administration', '/administration.html', '/invitation', '/invitation.html'].includes(pathname),
+      account: ['/parametres-agenda','/parametres-agenda.html','/compte', '/compte.html', '/parametres-facturation', '/parametres-facturation.html', '/parametres-reservations', '/parametres-reservations.html', '/mes-ateliers', '/mes-ateliers.html', '/administration', '/administration.html', '/invitation', '/invitation.html'].includes(pathname),
       embed: ['/', '/pro', '/pro/', '/familles', '/familles/', '/index.html', '/pro.html'].includes(pathname) && (url.searchParams.has('embed') || url.searchParams.get('boutique-cadeaux') === '1'),
     });
   },
-  async scheduled(_event,env,ctx){ctx.waitUntil(scheduledFamilyMail(env));},
+  async scheduled(_event,env,ctx){ctx.waitUntil(scheduledFamilyMail(env));ctx.waitUntil(scheduledCalendarSync(env));},
 };

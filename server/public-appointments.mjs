@@ -1,6 +1,7 @@
+import {refreshCalendarForBooking} from './google-calendar.mjs';
 import {reservationBillingEnabled,reservationBillingFields,readReservationBilling,reserveWithBilling} from './reservation-billing.mjs';
 import {bookingConfig,bookingRecipientAllowed} from './booking-config.mjs';
-import {familyContext,familyPolicyFields,readVisitAddress,visitAddressFields,HEX} from './family-booking-tools.mjs';
+import {familyContext,familyPolicyFields,privacyAcknowledged,readVisitAddress,visitAddressFields,HEX} from './family-booking-tools.mjs';
 import {dispatchFamilyMail} from './family-mail.mjs';
 import {esc,html,bytes,headers} from './public-workshop.mjs';
 import {familyDetails} from './bookings.mjs';
@@ -103,6 +104,7 @@ export function createPublicAppointmentHandler({fetchImpl=globalThis.fetch}={}){
    if(request.method!=='POST'){
     const today=dayOf(),requested=url.searchParams.get('date'),month=url.searchParams.get('month')||(requested?requested.slice(0,7):today.slice(0,7)),embed=url.searchParams.get('embed')==='1',max=plusDay(today,365);
     if(!/^\d{4}-\d{2}$/.test(month)||!validDay(month+'-01')||month<today.slice(0,7)||month>max.slice(0,7)||requested&&(!validDay(requested)||requested<today||requested>max||requested.slice(0,7)!==month))return fail(link,'Choisissez une date comprise dans les 365 prochains jours.');
+    if(c.mode==='family')await refreshCalendarForBooking(env,fetchImpl,keyLink);
     const available=await rpc('naitea_public_appointment_month',{p_link:keyLink,p_month:month+'-01'});
     if(available===null)return box('Accompagnement indisponible','Ce lien n’est plus actif.','',404);
     if(!Array.isArray(available)||available.length>31||available.some(a=>!validDay(a.date)||a.date.slice(0,7)!==month||!Array.isArray(a.modalities)))throw Error('Calendar');
@@ -121,6 +123,7 @@ export function createPublicAppointmentHandler({fetchImpl=globalThis.fetch}={}){
    const recipient=(f.get('parent_email')||'').trim().toLowerCase(),key=f.get('request_key')||'',challenge=f.get('cf-turnstile-response')||'',parts=(f.get('slot')||'').split('|'),[rule,modality,start]=parts,price=Number(f.get('price')),duration=Number(f.get('duration'));
    if(!bookingRecipientAllowed(c,recipient))return fail(link,c.mode==='family'?'Renseignez une adresse email valide.':'Les réservations sont limitées à l’adresse email de test autorisée.',403);
    if(parts.length!==3||!UUID.test(rule)||!Object.hasOwn(MODES,modality)||!start||start.length>50||!Number.isFinite(Date.parse(start))||!UUID.test(key)||!Number.isInteger(price)||price<0||!Number.isInteger(duration)||duration<15||duration>480||f.get('ack')!=='yes'||!challenge||challenge.length>2048)return fail(link,'Vérifiez les champs et sélectionnez un créneau.');
+   if(c.mode==='family'){if(!privacyAcknowledged(f))return fail(link,'Lisez la politique de confidentialité et confirmez en avoir pris connaissance.');}
    const verify=await call('https://challenges.cloudflare.com/turnstile/v0/siteverify',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({secret:c.secret,response:challenge})});
    if(!verify.ok)return fail(link,'Vérification anti-spam indisponible.',503);
    const checked=JSON.parse(new TextDecoder().decode(await bytes(verify,16384)));
@@ -138,7 +141,8 @@ export function createPublicAppointmentHandler({fetchImpl=globalThis.fetch}={}){
    }
    if(['online','choice','deposit'].includes(mode)&&!checkoutEnabled(env))return fail(link,c.mode==='family'?'Le paiement en ligne n’est pas encore ouvert. Contactez la professionnelle.':'Le paiement de test n’est pas activé.',423);
    if(selected==='online')return await startAppointmentCheckout({c,env,fetchImpl,args,mode,deposit:service.deposit_cents??null,billing});
-   const a=c.mode==='family'?await rpc('naitea_book_family_appointment',args):billing?await reserveWithBilling(rpc,'appointment',args,billing):await rpc('naitea_book_online_appointment_with_coparent',args);
+   if(c.mode==='family')await refreshCalendarForBooking(env,fetchImpl,keyLink,true);
+   const a=c.mode==='family'?await rpc('naitea_book_family_appointment_with_privacy',{...args,p_privacy_version:f.get('privacy_version')}):billing?await reserveWithBilling(rpc,'appointment',args,billing):await rpc('naitea_book_online_appointment_with_coparent',args);
    if(a?.code==='ALREADY_REQUESTED')return box('Demande déjà enregistrée','Aucun nouveau rendez-vous n’a été créé. Vérifiez votre email ou contactez la professionnelle.',back(link));
    if(a?.code==='FULL')return fail(link,'Ce créneau vient d’être occupé. Choisissez un autre horaire.',409);
    if(a?.code==='CHANGED')return fail(link,'Le tarif ou la durée a changé. Vérifiez la nouvelle proposition.',409);

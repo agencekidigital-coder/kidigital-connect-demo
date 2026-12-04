@@ -237,7 +237,7 @@ function create(d){
   const tabs=node('nav','naitea-workspace-tabs');tabs.setAttribute('aria-label','Organisation de l’agenda');
   for(const [key,label] of [['calendar','Agenda'],['availability','Disponibilités'],['absences','Absences']]){
    const b=button(label,()=>{if(key===agendaTab)return;agendaTab=key;ruleEdit=null;paint();});b.className='naitea-workspace-tab';b.setAttribute('aria-current',key===agendaTab?'page':'false');b.dataset.planningTab=key;tabs.append(b);
-  }const bar=node('div','naitea-planning-topbar'),actions=node('div');bar.append(tabs,actions);panel.append(bar);
+  }const bar=node('div','naitea-planning-topbar'),actions=node('div');const google=document.createElement('a');google.href='/parametres-agenda';google.className='btn secondary';google.textContent='Google Agenda';actions.append(google);bar.append(tabs,actions);panel.append(bar);
   if(agendaTab==='calendar'){
    const v=generation,uid=owner;
    agendaMount=root.NaiteaAppointments.mount({client,services,preparationOnly,familyBeta,isCurrent:()=>safe(v,uid),mutate,goFamilies:()=>d.go('familles'),goWorkshop:()=>d.createWorkshop?.(),openWorkshop:id=>d.openWorkshop?.(id),actionsHost:actions,initialView:calendarView,onPeriodChange:(day,view)=>{agendaDay=day;calendarView=view;},initialDay:agendaDay});panel.append(agendaMount);

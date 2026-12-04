@@ -17,14 +17,14 @@ begin
  pol:=(public.naitea_family_booking_context('appointment',link::text))->'policy';
  if pol is null then raise exception 'STAGING_POLICY_FAILED';end if;
  select * into slot from naitea_private.appointment_slots_for_owner(owner,service,nextday) limit 1;
- result:=public.naitea_book_family_appointment(link,rule,slot.starts_at,'home',gen_random_uuid(),'parent@example.invalid','Parent','Fictif','+33612345678',2500,60,'no','{"street":"1 rue Exemple","postalCode":"59000","city":"Lille","country":"France"}',pol->>'version');
+ result:=public.naitea_book_family_appointment_with_privacy(link,rule,slot.starts_at,'home',gen_random_uuid(),'parent@example.invalid','Parent','Fictif','+33612345678',2500,60,'no','{"street":"1 rue Exemple","postalCode":"59000","city":"Lille","country":"France"}',pol->>'version','family-privacy-2026-12-03');
  if result->>'code'<>'CONFIRMED' then raise exception 'STAGING_APPOINTMENT_FAILED: %',result->>'code';end if;aid:=(result->>'id')::uuid;
- result:=public.naitea_book_family_appointment(link,rule,slot.starts_at,'home',gen_random_uuid(),'parent@example.invalid','Parent','Fictif','+33612345678',2500,60,'no','{"street":"1 rue Exemple","postalCode":"59000","city":"Lille","country":"France"}',pol->>'version');
+ result:=public.naitea_book_family_appointment_with_privacy(link,rule,slot.starts_at,'home',gen_random_uuid(),'parent@example.invalid','Parent','Fictif','+33612345678',2500,60,'no','{"street":"1 rue Exemple","postalCode":"59000","city":"Lille","country":"France"}',pol->>'version','family-privacy-2026-12-03');
  if result->>'code'<>'FULL' then raise exception 'STAGING_SLOT_CONFLICT_FAILED';end if;
  details:='{"first_name":"Parent","last_name":"Fictif","phone":"+33612345678","coparent":false,"child":false,"newsletter":false}';
- result:=public.naitea_book_family_workshop(workshop,'parent@example.invalid',1,gen_random_uuid(),repeat('a',64),details,pol->>'version',2500);
+ result:=public.naitea_book_family_workshop_with_privacy(workshop,'parent@example.invalid',1,gen_random_uuid(),repeat('a',64),details,pol->>'version',2500,'family-privacy-2026-12-03');
  if result->>'code'<>'CONFIRMED' then raise exception 'STAGING_WORKSHOP_FAILED: %',result->>'code';end if;bid:=(result->>'id')::uuid;
- result:=public.naitea_book_family_workshop(workshop,'other@example.invalid',1,gen_random_uuid(),repeat('b',64),details,pol->>'version',2500);
+ result:=public.naitea_book_family_workshop_with_privacy(workshop,'other@example.invalid',1,gen_random_uuid(),repeat('b',64),details,pol->>'version',2500,'family-privacy-2026-12-03');
  if result->>'code'<>'FULL' then raise exception 'STAGING_CAPACITY_FAILED';end if;
  if (select count(*) from public.naitea_families where professional_id=owner)<>1 then raise exception 'STAGING_CRM_DUPLICATE';end if;
  if (select is_test from public.naitea_appointments where id=aid) or (select is_test from public.naitea_bookings where id=bid) then raise exception 'STAGING_REAL_MARKER_FAILED';end if;

@@ -1,0 +1,177 @@
+import publicConfig from './public-config.cjs';
+import {bytes} from './public-workshop.mjs';
+import {familyRPC,UUID} from './family-booking-tools.mjs';
+const BASE='https://www.googleapis.com/calendar/v3',SCOPES=['https://www.googleapis.com/auth/calendar.app.created','https://www.googleapis.com/auth/calendar.freebusy'];
+const COOKIE='__Host-naitea-calendar-flow',CALLBACK='/api/google-calendar/callback',MAX_WRITES=6;
+const encode=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const decode=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+const random=()=>encode(crypto.getRandomValues(new Uint8Array(32)));
+export async function digest(value){return [...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value)))].map(b=>b.toString(16).padStart(2,'0')).join('');}
+function dbConfig(env){const c=publicConfig.readPublicConfig(env),service=env.NAITEA_BOOKING_SUPABASE_SECRET;return c&&/^sb_secret_[A-Za-z0-9_-]{20,200}$/.test(service||'')?{...c,service}:null;}
+export function calendarConfigured(env){return !!(dbConfig(env)&&env.NAITEA_GOOGLE_CALENDAR_ENABLED==='true'&&env.NAITEA_BETA_SETUP_ONLY!=='true'&&env.NAITEA_AUTH_ENABLED==='true'&&env.NAITEA_COHORT_ACCESS_ENABLED==='true'&&/^https:\/\/[a-z0-9.-]+$/.test(env.NAITEA_BOOKING_ORIGIN||'')&&/^[a-zA-Z0-9_.-]+\.apps\.googleusercontent\.com$/.test(env.GOOGLE_CALENDAR_CLIENT_ID||'')&&typeof env.GOOGLE_CALENDAR_CLIENT_SECRET==='string'&&env.GOOGLE_CALENDAR_CLIENT_SECRET.length>=12&&/^[A-Za-z0-9_-]{43}$/.test(env.GOOGLE_CALENDAR_ENCRYPTION_KEY||''));}
+export async function seal(env,purpose,owner,value){
+ const key=await crypto.subtle.importKey('raw',decode(env.GOOGLE_CALENDAR_ENCRYPTION_KEY),'AES-GCM',false,['encrypt']),iv=crypto.getRandomValues(new Uint8Array(12));
+ const data=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:new TextEncoder().encode('naitea-calendar:v1:'+purpose+':'+owner)},key,new TextEncoder().encode(JSON.stringify(value)));
+ return 'v1.'+encode(iv)+'.'+encode(data);
+}
+export async function unseal(env,purpose,owner,value){
+ if(typeof value!=='string'||value.length>30000||!/^v1\.[A-Za-z0-9_-]{16}\.[A-Za-z0-9_-]+$/.test(value))throw Error('CALENDAR_CRYPTO');
+ const [,iv,data]=value.split('.'),key=await crypto.subtle.importKey('raw',decode(env.GOOGLE_CALENDAR_ENCRYPTION_KEY),'AES-GCM',false,['decrypt']);
+ return JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:decode(iv),additionalData:new TextEncoder().encode('naitea-calendar:v1:'+purpose+':'+owner)},key,decode(data))));
+}
+const serverRPC=(env,fetchImpl)=>{const c=dbConfig(env);if(!c)throw Error('CALENDAR_UNAVAILABLE');const rpc=familyRPC(c,fetchImpl);return(action,owner=null,data={})=>rpc('naitea_calendar_server',{p_action:action,p_owner:owner,p_data:data});};
+async function provider(fetchImpl,url,options={}){
+ const r=await fetchImpl(url,{...options,redirect:'manual',signal:AbortSignal.timeout(12000)});
+ const data=r.status===204?null:JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await bytes(r,1800000)));
+ if(!r.ok){const e=Error('CALENDAR_PROVIDER');e.status=r.status;throw e;}return data;
+}
+async function accessToken(env,fetchImpl,c,rpc){
+ let t=await unseal(env,'tokens',c.professional_id,c.tokens);
+ if(!t?.refresh||typeof t.refresh!=='string'||typeof t.access!=='string'||!Number.isFinite(t.expires))throw Error('CALENDAR_TOKENS');
+ if(t.expires<Date.now()+90000){
+  const value=await provider(fetchImpl,'https://oauth2.googleapis.com/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({client_id:env.GOOGLE_CALENDAR_CLIENT_ID,client_secret:env.GOOGLE_CALENDAR_CLIENT_SECRET,refresh_token:t.refresh,grant_type:'refresh_token'})});
+  if(typeof value.access_token!=='string'||!Number.isFinite(value.expires_in)||value.expires_in<60)throw Error('CALENDAR_TOKENS');
+  t={access:value.access_token,refresh:value.refresh_token||t.refresh,expires:Date.now()+value.expires_in*1000};
+  if(!(await rpc('tokens',c.professional_id,{generation:c.generation,lease:c.lease,tokens:await seal(env,'tokens',c.professional_id,t)})))throw Error('CALENDAR_CHANGED');
+ }
+ return t.access;
+}
+async function refreshBusy(fetchImpl,c,token,rpc){
+ const from=new Date(Date.now()-86400000).toISOString(),until=new Date(Date.now()+367*86400000).toISOString();
+ const data=await provider(fetchImpl,BASE+'/freeBusy',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({timeMin:from,timeMax:until,timeZone:'UTC',items:[{id:'primary'}]})});
+ const cal=data?.calendars?.primary;
+ if(!cal||cal.errors?.length||!Array.isArray(cal.busy)||cal.busy.length>10000||cal.busy.some(b=>!Number.isFinite(Date.parse(b.start))||!Number.isFinite(Date.parse(b.end))||Date.parse(b.end)<=Date.parse(b.start)))throw Error('CALENDAR_BUSY_UNAVAILABLE');
+ if(!(await rpc('busy',c.professional_id,{generation:c.generation,lease:c.lease,from,until,blocks:cal.busy.map(({start,end})=>({start,end}))})))throw Error('CALENDAR_CHANGED');
+}
+export async function eventModel(owner,row){
+ if(!UUID.test(row.id||'')||!['appointment','workshop'].includes(row.kind)||typeof row.title!=='string'||!Number.isFinite(Date.parse(row.starts_at))||!Number.isFinite(Date.parse(row.ends_at))||Date.parse(row.starts_at)>=Date.parse(row.ends_at))throw Error('CALENDAR_SNAPSHOT');
+ const id='naitea'+await digest(owner+':'+row.kind+':'+row.id),ownerHash=await digest(owner);
+ const body={summary:row.title.slice(0,160),description:'Géré dans Naïtea. Modifie ou annule cet événement depuis ton espace professionnel.',start:{dateTime:new Date(row.starts_at).toISOString(),timeZone:'Europe/Paris'},end:{dateTime:new Date(row.ends_at).toISOString(),timeZone:'Europe/Paris'},visibility:'private',transparency:'opaque',status:'confirmed',extendedProperties:{private:{naitea_owner:ownerHash,naitea_entity:row.kind+':'+row.id}}};
+ return {id,body};
+}
+function sameEvent(a,b){return a.status!=='cancelled'&&a.summary===b.summary&&a.description===b.description&&Date.parse(a.start?.dateTime)===Date.parse(b.start.dateTime)&&Date.parse(a.end?.dateTime)===Date.parse(b.end.dateTime)&&a.visibility===b.visibility&&a.transparency===b.transparency;}
+async function reconcile(fetchImpl,c,token,rpc){
+ const rows=await rpc('snapshot',c.professional_id,{generation:c.generation,lease:c.lease});
+ if(!Array.isArray(rows)||rows.length>500)throw Error('CALENDAR_SNAPSHOT');
+ const desired=await Promise.all(rows.map(row=>eventModel(c.professional_id,row))),ownerHash=await digest(c.professional_id);
+ const root=BASE+'/calendars/'+encodeURIComponent(c.calendar_id)+'/events',headers={Authorization:'Bearer '+token,'Content-Type':'application/json'};
+ const query=new URLSearchParams({maxResults:'2500',showDeleted:'true',timeMin:new Date(Date.now()-86400000).toISOString(),timeMax:new Date(Date.now()+367*86400000).toISOString()});
+ const found=await provider(fetchImpl,root+'?'+query,{headers});
+ if(found?.nextPageToken||!Array.isArray(found?.items)||found.items.length>2500)throw Error('CALENDAR_CAPACITY');
+ const existing=new Map(found.items.map(e=>[e.id,e])),managed=e=>e?.extendedProperties?.private?.naitea_owner===ownerHash;
+ let writes=0,pending=false;
+ for(const event of desired){
+  const old=existing.get(event.id);if(old&&(!managed(old)||old.extendedProperties.private.naitea_entity!==event.body.extendedProperties.private.naitea_entity))throw Error('CALENDAR_EVENT_CONFLICT');
+  if(old&&sameEvent(old,event.body))continue;
+  if(writes>=MAX_WRITES){pending=true;continue;}writes++;
+  if(old)await provider(fetchImpl,root+'/'+event.id+'?sendUpdates=none',{method:'PUT',headers,body:JSON.stringify(event.body)});
+  else await provider(fetchImpl,root+'?sendUpdates=none',{method:'POST',headers,body:JSON.stringify({id:event.id,...event.body})});
+ }
+ const ids=new Set(desired.map(e=>e.id));
+ for(const old of found.items){
+  // Preserve historical events, external events and already-cancelled events.
+  if(!managed(old)||!/^naitea[a-f0-9]{64}$/.test(old.id)||ids.has(old.id)||old.status==='cancelled'||!(Date.parse(old.start?.dateTime)>Date.now()))continue;
+  if(writes>=MAX_WRITES){pending=true;continue;}writes++;
+  try{await provider(fetchImpl,root+'/'+old.id+'?sendUpdates=none',{method:'DELETE',headers});}catch(e){if(e.status!==404&&e.status!==410)throw e;}
+ }
+ return pending?'PENDING':'OK';
+}
+async function syncConnection(env,fetchImpl,connection,{full=false,force=false}={}){
+ const rpc=serverRPC(env,fetchImpl),owner=connection.professional_id;
+ if(!UUID.test(owner||'')||!UUID.test(connection.generation||''))throw Error('CALENDAR_CONNECTION');
+ if(!full&&!force&&Date.parse(connection.busy_checked_at)>Date.now()-120000&&Date.parse(connection.busy_until)>Date.now()+365*86400000)return 'CACHED';
+ if(!calendarConfigured(env))throw Error('CALENDAR_NOT_CONFIGURED');
+ const c=await rpc('claim',owner,{generation:connection.generation});if(!c)throw Error('CALENDAR_SYNC_IN_PROGRESS');
+ let result='ERROR';
+ try{const token=await accessToken(env,fetchImpl,c,rpc);await refreshBusy(fetchImpl,c,token,rpc);result=full?await reconcile(fetchImpl,c,token,rpc):'BUSY_ONLY';return result;}
+ finally{await rpc('finish',owner,{generation:c.generation,lease:c.lease,result});}
+}
+// Booking links are resolved on the server; never accept an owner from a public form.
+export async function refreshCalendarForBooking(env,fetchImpl,link,force=false){
+ if(env.NAITEA_GOOGLE_CALENDAR_ENABLED!=='true')return;
+ const rpc=serverRPC(env,fetchImpl),c=await rpc('resolve',null,{link});
+ if(c)await syncConnection(env,fetchImpl,c,{force});
+}
+export async function refreshCalendarForOwner(env,fetchImpl,owner,{full=false,force=false}={}){
+ if(env.NAITEA_GOOGLE_CALENDAR_ENABLED!=='true'||!dbConfig(env))return 'DISCONNECTED';
+ const c=await serverRPC(env,fetchImpl)('load',owner);return c?syncConnection(env,fetchImpl,c,{full,force}):'DISCONNECTED';
+}
+export async function scheduledCalendarSync(env,{fetchImpl=globalThis.fetch}={}){
+ if(!calendarConfigured(env))return {processed:0};
+ try{const c=await serverRPC(env,fetchImpl)('next');if(!c)return {processed:0};await syncConnection(env,fetchImpl,c,{full:true,force:true});return {processed:1};}catch{return {processed:0,failed:true};}
+}
+const response=(status,body,extra={})=>new Response(JSON.stringify(body),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'private, no-store','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff',...extra}});
+export function createGoogleCalendarHandler({fetchImpl=globalThis.fetch}={}){return async(request,env={})=>{
+ const c=dbConfig(env),url=new URL(request.url),configured=calendarConfigured(env),callback=url.pathname===CALLBACK;
+ const fail=(status,code)=>response(status,{code});
+ if(!c||env.NAITEA_AUTH_ENABLED!=='true'||env.NAITEA_COHORT_ACCESS_ENABLED!=='true'||env.NAITEA_BETA_SETUP_ONLY==='true')return fail(423,'CALENDAR_DISABLED');
+ if(callback){
+  const clear=COOKIE+'=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0';
+  const back=code=>new Response(null,{status:303,headers:{Location:'/parametres-agenda?result='+code,'Set-Cookie':clear,'Cache-Control':'no-store','Referrer-Policy':'no-referrer'}});
+  if(!configured||request.method!=='GET'||url.origin!==env.NAITEA_BOOKING_ORIGIN)return back('failed');
+  try{
+   if([...url.searchParams.keys()].some(k=>!['code','state','scope','authuser','prompt','error','error_description','hd'].includes(k))||['state','code','error'].some(k=>url.searchParams.getAll(k).length>1)||url.search.length>12000)return back('failed');
+   const cookies=(request.headers.get('cookie')||'').split(';').map(s=>s.trim()).filter(s=>s.startsWith(COOKIE+'='));if(cookies.length!==1)return back('failed');
+   const flow=await unseal(env,'oauth',url.origin,cookies[0].slice(COOKIE.length+1));
+   if(!UUID.test(flow.owner||'')||!UUID.test(flow.session||'')||!Number.isFinite(flow.expires)||flow.expires<Date.now()||flow.state!==url.searchParams.get('state')||!/^[-_A-Za-z0-9]{43}$/.test(flow.state||'')||!/^[-_A-Za-z0-9]{43}$/.test(flow.verifier||''))return back('failed');
+   const rpc=serverRPC(env,fetchImpl),hash=await digest(flow.state);
+   if(!(await rpc('consume',flow.owner,{hash,session:flow.session})))return back('failed');
+   if(url.searchParams.get('error'))return back('cancelled');
+   const code=url.searchParams.get('code');if(!code||code.length>4000)return back('failed');
+   const tokens=await provider(fetchImpl,'https://oauth2.googleapis.com/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({code,client_id:env.GOOGLE_CALENDAR_CLIENT_ID,client_secret:env.GOOGLE_CALENDAR_CLIENT_SECRET,redirect_uri:env.NAITEA_BOOKING_ORIGIN+CALLBACK,code_verifier:flow.verifier,grant_type:'authorization_code'})});
+   if(!SCOPES.every(s=>(tokens.scope||'').split(' ').includes(s))||typeof tokens.refresh_token!=='string'||typeof tokens.access_token!=='string'||!Number.isFinite(tokens.expires_in)||tokens.expires_in<60)return back('failed');
+   let calendar;const old=await rpc('load',flow.owner);
+   if(old?.calendar_id){try{calendar=await provider(fetchImpl,BASE+'/calendars/'+encodeURIComponent(old.calendar_id),{headers:{Authorization:'Bearer '+tokens.access_token}});}catch(e){if(![403,404].includes(e.status))throw e;}}
+   if(!calendar)calendar=await provider(fetchImpl,BASE+'/calendars',{method:'POST',headers:{Authorization:'Bearer '+tokens.access_token,'Content-Type':'application/json'},body:JSON.stringify({summary:'Naïtea',description:'Rendez-vous et ateliers gérés dans Naïtea',timeZone:'Europe/Paris'})});
+   if(typeof calendar.id!=='string'||calendar.id.length>300||calendar.id.length<5)return back('failed');
+   const saved=await rpc('connect',flow.owner,{hash,calendar:calendar.id,tokens:await seal(env,'tokens',flow.owner,{access:tokens.access_token,refresh:tokens.refresh_token,expires:Date.now()+tokens.expires_in*1000})});
+   return back(saved?.code==='CONNECTED'?'connected':'failed');
+  }catch{return back('failed');}
+ }
+ if(url.pathname!=='/api/google-calendar'||url.search)return fail(400,'CALENDAR_INVALID');
+ if(!['GET','POST'].includes(request.method))return response(405,{code:'METHOD_NOT_ALLOWED'},{Allow:'GET, POST'});
+ if(request.headers.get('sec-fetch-site')==='cross-site'||request.headers.get('origin')&&request.headers.get('origin')!==url.origin||request.method==='POST'&&request.headers.get('origin')!==url.origin)return fail(403,'ORIGIN_FORBIDDEN');
+ const bearer=request.headers.get('authorization')||'';if(!/^Bearer [A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(bearer)||bearer.length>8200)return fail(401,'AUTH_REQUIRED');
+ let action='state';if(request.method==='POST'){
+  if(request.headers.get('content-type')?.split(';')[0]!=='application/json')return fail(415,'JSON_REQUIRED');
+  try{const input=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await bytes(request,2048)));if(Object.keys(input).length!==1||!['connect','sync','disconnect','busy'].includes(input.action))throw Error();action=input.action;}catch{return fail(400,'CALENDAR_INVALID');}
+ }
+ try{
+  const headers={apikey:c.publishableKey,Authorization:bearer,'Content-Type':'application/json',Accept:'application/json'},auth=await provider(fetchImpl,c.url+'/auth/v1/user',{headers});
+  if(!UUID.test(auth?.id||'')||auth.is_anonymous===true)return fail(401,'AUTH_REQUIRED');
+  const own=async(name,args={})=>provider(fetchImpl,c.url+'/rest/v1/rpc/'+name,{method:'POST',headers,body:JSON.stringify(args)});
+  if(env.NAITEA_GOOGLE_CALENDAR_ENABLED!=='true'){const access=await own('naitea_access_state');if(access?.ownerId!==auth.id||access.status!=='active')return fail(403,'ACCESS_REQUIRED');return action==='state'?response(200,{ownerId:auth.id,connected:false,configured:false,busy_checked_at:null,last_sync_at:null,sync_error:null}):fail(423,'CALENDAR_NOT_CONFIGURED');}
+  const state=await own('naitea_calendar_state');if(state?.ownerId!==auth.id||typeof state.connected!=='boolean')return fail(403,'ACCESS_REQUIRED');
+  if(action==='state')return response(200,{...state,configured});
+  if(action==='disconnect'){
+   const result=await own('naitea_calendar_disconnect');if(result?.code!=='DISCONNECTED')throw Error('CALENDAR_CHANGED');
+   // Local deletion is immediate. Google-side access can also be revoked in the Google account.
+   return response(200,result);
+  }
+  if(!configured||url.origin!==env.NAITEA_BOOKING_ORIGIN)return fail(423,'CALENDAR_NOT_CONFIGURED');
+  if(action==='connect'){
+   const nonce=random(),verifier=random(),proof=await digest(nonce),flow=await own('naitea_calendar_begin',{p_nonce_hash:proof});
+   if(flow?.ownerId!==auth.id||!UUID.test(flow.sessionId||''))throw Error('CALENDAR_FLOW');
+   const challenge=encode(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier))),cookie=await seal(env,'oauth',url.origin,{state:nonce,verifier,owner:auth.id,session:flow.sessionId,expires:Date.now()+600000});
+   const target=new URL('https://accounts.google.com/o/oauth2/v2/auth');target.search=new URLSearchParams({client_id:env.GOOGLE_CALENDAR_CLIENT_ID,redirect_uri:env.NAITEA_BOOKING_ORIGIN+CALLBACK,response_type:'code',scope:SCOPES.join(' '),access_type:'offline',prompt:'consent select_account',state:nonce,code_challenge:challenge,code_challenge_method:'S256'}).toString();
+   return response(200,{url:target.href},{'Set-Cookie':COOKIE+'='+cookie+'; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=600'});
+  }
+  const result=await refreshCalendarForOwner(env,fetchImpl,auth.id,{full:action==='sync',force:action==='busy'});return response(200,{code:result});
+ }catch(e){return fail(e.status===401?401:e.status===403?403:503,e.status===401?'AUTH_REQUIRED':e.status===403?'ACCESS_REQUIRED':'CALENDAR_SYNC_UNAVAILABLE');}
+};}
+
+// Best-effort near-immediate reconciliation after an accepted mutation. The cron retries.
+export async function calendarAfterMutation(request,env,{fetchImpl=globalThis.fetch}={}){
+ if(!calendarConfigured(env))return;
+ try{
+  const path=new URL(request.url).pathname,rpc=serverRPC(env,fetchImpl);let c;
+  const ap=/^\/(?:accompagnement\/([a-f0-9-]{36})|accompagnement-([a-z0-9-]+))$/.exec(path),ws=/^\/atelier\/([a-z0-9-]+)\/reserver$/.exec(path);
+  if(ap||ws)c=await rpc('resolve',null,{link:ap?(ap[1]||ap[2]):ws[1],kind:ws?'workshop':'appointment'});
+  else {
+   const bearer=request.headers.get('authorization')||'';if(!/^Bearer [A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(bearer))return;
+   const config=dbConfig(env),auth=await provider(fetchImpl,config.url+'/auth/v1/user',{headers:{apikey:config.publishableKey,Authorization:bearer}});if(!UUID.test(auth?.id||'')||auth.is_anonymous===true)return;
+   c=await rpc('load',auth.id);
+  }
+  if(c&&!(Date.parse(c.last_sync_at)>Date.now()-15000))await syncConnection(env,fetchImpl,c,{full:true,force:true});
+ }catch{/* Calendar errors never roll back a confirmed reservation. */}
+}

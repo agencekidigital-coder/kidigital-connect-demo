@@ -28,3 +28,9 @@ test('workshop search ignores accents and includes location, without changing ch
  const rows=[row('b','published','2026-12-03T10:00:00Z','Cercle parents',{venue_city:'Évry'}),row('a','published','2026-12-02T10:00:00Z','Massage bébé')],now=Date.parse('2026-11-29T12:00:00Z');
  assert.deepEqual(filterWorkshops(rows,'all','bebe',now).map(r=>r.id),['a']);assert.deepEqual(filterWorkshops(rows,'all','evry',now).map(r=>r.id),['b']);assert.deepEqual(filterWorkshops(rows,'all','',now).map(r=>r.id),['a','b']);assert.equal(rows[0].id,'b');
 });
+
+test('archived workshops leave active tabs, calendar and search and remain in Archives',()=>{
+ const {upcomingRows,rowsOnDate}=require('../assets/pro-workshops.js');const now=Date.parse('2026-12-01T00:00:00Z');
+ const rows=[{id:'a',title:'Atelier archivé',status:'published',starts_at:'2026-12-03T10:00:00Z',archived_at:'2026-12-01T10:00:00Z'},{id:'b',title:'Brouillon',status:'draft',starts_at:null,archived_at:null}];
+ assert.equal(filterWorkshops(rows,'all','',now).length,1);assert.deepEqual(filterWorkshops(rows,'archived','archive',now).map(x=>x.id),['a']);assert.equal(filterWorkshops(rows,'upcoming','',now).length,0);assert.equal(upcomingRows(rows,now).length,0);assert.equal(rowsOnDate(rows,'2026-12-03').length,0);assert.equal(rows[0].status,'published');
+});

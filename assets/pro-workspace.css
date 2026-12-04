@@ -158,3 +158,5 @@
  .naitea-professional-ui #app .naitea-service-grid{gap:20px}
  .naitea-professional-ui #app .naitea-planning-topbar{gap:20px;margin-bottom:26px}
 }
+
+.naitea-agenda-google-busy{padding:10px 12px;border:1px dashed #87615f;border-radius:12px;background:#f3e8e4;color:#5e3443;font-size:.85rem;margin:10px 0;}

@@ -16,18 +16,19 @@ function calendarDates(value,view){
   return Array.from({length:count},(_,i)=>{const d=new Date(date);d.setDate(d.getDate()+i);return localDate(d).slice(0,10);});
 }
 function upcomingRows(rows,now=Date.now()){
-  return rows.filter(w=>['draft','published'].includes(w.status)&&w.starts_at&&Number.isFinite(Date.parse(w.starts_at))&&Date.parse(w.starts_at)>=now).sort((a,b)=>Date.parse(a.starts_at)-Date.parse(b.starts_at)||a.id.localeCompare(b.id));
+  return rows.filter(w=>!w.archived_at&&['draft','published'].includes(w.status)&&w.starts_at&&Number.isFinite(Date.parse(w.starts_at))&&Date.parse(w.starts_at)>=now).sort((a,b)=>Date.parse(a.starts_at)-Date.parse(b.starts_at)||a.id.localeCompare(b.id));
 }
 function rowsOnDate(rows,date){
-  return rows.filter(w=>['draft','published'].includes(w.status)&&w.starts_at&&localDate(w.starts_at).slice(0,10)===date).sort((a,b)=>Date.parse(a.starts_at)-Date.parse(b.starts_at)||a.id.localeCompare(b.id));
+  return rows.filter(w=>!w.archived_at&&['draft','published'].includes(w.status)&&w.starts_at&&localDate(w.starts_at).slice(0,10)===date).sort((a,b)=>Date.parse(a.starts_at)-Date.parse(b.starts_at)||a.id.localeCompare(b.id));
 }
 function filterWorkshops(rows,filter='upcoming',query='',now=Date.now()){
  const normal=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
  const q=normal(query).trim();
  return rows.filter(w=>{
+  if(filter==='archived'?!w.archived_at:!!w.archived_at)return false;
   const upcoming=w.status==='published'&&Number.isFinite(Date.parse(w.starts_at))&&Date.parse(w.starts_at)>=now;
   const past=w.status==='published'&&Number.isFinite(Date.parse(w.starts_at))&&Date.parse(w.starts_at)<now;
-  return (filter==='all'||filter==='upcoming'&&upcoming||filter==='draft'&&w.status==='draft'||filter==='past'&&past||filter==='cancelled'&&w.status==='cancelled')&&normal([w.title,w.category,w.venue_city,w.venue_name].join(' ')).includes(q);
+  return (filter==='archived'||filter==='all'||filter==='upcoming'&&upcoming||filter==='draft'&&w.status==='draft'||filter==='past'&&past||filter==='cancelled'&&w.status==='cancelled')&&normal([w.title,w.category,w.venue_city,w.venue_name].join(' ')).includes(q);
  }).sort((a,b)=>(Date.parse(a.starts_at)||Infinity)-(Date.parse(b.starts_at)||Infinity)||a.id.localeCompare(b.id));
 }
 const COVER_BUCKET='naitea-workshop-covers', COVER_LIMIT=2097152, INPUT_LIMIT=12*1024*1024;
@@ -115,8 +116,8 @@ function create(d){
     const c=new AbortController();controller=c;const timeout=setTimeout(()=>c.abort(),18000);
     try{
       const response=await fetch('/api/workshops',{method,credentials:'omit',cache:'no-store',signal:c.signal,headers:{Authorization:'Bearer '+session.access_token,...(payload?{'Content-Type':'application/json'}:{})},...(payload?{body:JSON.stringify(payload)}:{})});
-      if(!response.ok)throw Error('Enregistrement ou lecture non confirmé ('+response.status+').');
       const result=await response.json();
+      if(!response.ok){const e=Error(result.code==='WORKSHOP_HAS_ACTIVE_BOOKINGS'?'Annule d’abord les inscriptions de cet atelier à venir avant de l’archiver.':result.code==='GOOGLE_CALENDAR_BUSY'?'Ce créneau est occupé dans Google Agenda ou ses disponibilités doivent être actualisées. Synchronise ton agenda puis choisis un horaire libre.':'Enregistrement ou lecture non confirmé ('+response.status+').');e.known=response.status<500;throw e;}
       if(!Array.isArray(result.workshops))throw Error('Réponse invalide.');
       return revision===version?result:null;
     }finally{clearTimeout(timeout);if(controller===c)controller=null;}
@@ -380,6 +381,15 @@ function create(d){
       }catch{}
     })();
   }
+  async function archiveWorkshop(w){
+    if(!ready||busy||uncertain||!owner||!d.isPage())return;
+    const archive=!w.archived_at;
+    if(!window.confirm(archive?'Archiver cet atelier ? Il sera retiré de ta fiche et de ton agenda. L’historique des inscriptions sera conservé.':'Restaurer cet atelier ? Un atelier à venir devra être publié à nouveau pour recevoir des inscriptions.'))return;
+    const version=revision;busy=true;decorate();
+    try{const result=await api('PATCH',{id:w.id,archived:archive},version);if(!result)return;rows=result.workshops;truncated=result.truncated;workshopFilter=archive?'archived':'all';message=archive?'Atelier archivé. Son historique reste accessible dans Archives.':'Atelier restauré.';root.NaiteaProfileEditor?.changed();}
+    catch(e){if(version===revision){uncertain=!e.known;message=e.message;}}
+    finally{if(version===revision){busy=false;decorate();}}
+  }
   async function changeStatus(w,status){
     if(!publication||!ready||busy||uncertain||!owner||!d.isPage())return;
     if(status==='published'&&pendingOnline(w)){message='Les paiements en ligne sont en préparation. Ce brouillon est conservé ; choisis le paiement sur place pour le publier dès maintenant.';decorate();return;}
@@ -392,7 +402,7 @@ function create(d){
       const saved=result.workshops[0];if(!saved||saved.id!==w.id||saved.status!==status)throw Error('Publication non confirmée');
       rows=[saved,...rows.filter(r=>r.id!==saved.id)];workshopFilter=status==='draft'?'draft':Date.parse(saved.starts_at)>=Date.now()?'upcoming':'past';workshopQuery='';listPage=0;message=status==='published'?'Atelier publié ! Son lien est prêt à être partagé.':'Atelier dépublié. Son lien public est désactivé.';
       root.NaiteaProfileEditor?.changed();
-    }catch{if(version===revision){uncertain=true;message='Changement non confirmé. Actualise pour vérifier le statut avant de réessayer.';}}
+    }catch(error){if(version===revision){uncertain=!error.known;message=error.known?error.message:'Changement non confirmé. Actualise pour vérifier le statut avant de réessayer.';}}
     finally{if(version===revision){busy=false;decorate();}}
   }
   async function shareCatalog(){
@@ -828,14 +838,14 @@ function create(d){
     const headline=text('h3',w.title);headline.className='eventtitle';
     const date=w.starts_at?new Intl.DateTimeFormat('fr-FR',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',timeZone:'Europe/Paris'}).format(new Date(w.starts_at)):'Date à préciser';
     const meta=document.createElement('div');meta.className='naitea-workshop-meta';
-    const state=text('span',w.status==='draft'?'Brouillon':w.status==='published'?'Publié':'Annulé');state.className='naitea-workshop-state '+w.status;
+    const state=text('span',w.archived_at?'Archivé':w.status==='draft'?'Brouillon':w.status==='published'?'Publié':'Annulé');state.className='naitea-workshop-state '+w.status;
     meta.append(state,text('span',w.category||'Atelier'));content.append(meta,headline);
     const when=text('p',date);when.className='naitea-workshop-date';content.append(when);
     content.append(text('p',w.modality==='video'?'En visio · '+(w.video_platform||''): [w.venue_name,w.venue_city].filter(Boolean).join(' · ')||'Lieu à préciser'));
     const price=text('p',(w.price_cents/100).toLocaleString('fr-FR',{style:'currency',currency:'EUR'})+(w.pricing_unit==='duo'?' / duo parent-enfant':' / personne'));price.className='naitea-workshop-price';content.append(price);
     const actions=document.createElement('div');actions.className='eventactions';
-    if(w.status==='draft'){const edit=button('Modifier',()=>open(w));edit.disabled=!ready||busy||uncertain;actions.append(edit);}
-    if(publication&&['draft','published'].includes(w.status)){
+    if(!w.archived_at&&w.status==='draft'){const edit=button('Modifier',()=>open(w));edit.disabled=!ready||busy||uncertain;actions.append(edit);}
+    if(!w.archived_at&&publication&&['draft','published'].includes(w.status)){
       const preview=button('Aperçu',()=>preparationOnly&&familyProfile?root.open('/apercu-familles','_blank','noopener'):previewWorkshop(w));preview.disabled=!ready||busy;actions.append(preview);
       const publish=button(w.status==='draft'?(preparationOnly?'Afficher sur ma fiche':'Publier'):'Dépublier',()=>changeStatus(w,w.status==='draft'?'published':'draft'));publish.disabled=!ready||busy||uncertain;
       if(w.status==='draft')publish.className='btn';
@@ -844,12 +854,13 @@ function create(d){
     if(w.status==='published'){const share=button('Partager',()=>shareWorkshop(w));share.disabled=!ready||busy||uncertain;actions.append(share);}
     }
     if(w.status==='cancelled'&&w.cancellation_reason){content.append(text('p','Motif : '+w.cancellation_reason));if(w.cancelled_at)content.append(text('p','Annulé le '+new Date(w.cancelled_at).toLocaleString('fr-FR')));}
-    if(manualEnabled&&!familyBeta&&['published','draft'].includes(w.status)&&Date.parse(w.starts_at)>Date.now()){const reminder=button('Rappels',()=>editReminders(w));reminder.disabled=busy||uncertain;actions.append(reminder);content.append(text('p',w.reminder_hours?.length?'Rappels : '+w.reminder_hours.slice().sort((a,b)=>b-a).map(h=>h+' h').join(' · ')+' avant l’atelier':'Rappels désactivés'));}
-    if(manualEnabled&&['published','draft'].includes(w.status)&&Date.parse(w.starts_at)>Date.now()){const cancel=button('Annuler l’atelier',()=>cancelWorkshop(w));cancel.className='btn secondary small naitea-cancel-danger';cancel.disabled=busy||uncertain;actions.append(cancel);}
+    if(!w.archived_at&&manualEnabled&&!familyBeta&&['published','draft'].includes(w.status)&&Date.parse(w.starts_at)>Date.now()){const reminder=button('Rappels',()=>editReminders(w));reminder.disabled=busy||uncertain;actions.append(reminder);content.append(text('p',w.reminder_hours?.length?'Rappels : '+w.reminder_hours.slice().sort((a,b)=>b-a).map(h=>h+' h').join(' · ')+' avant l’atelier':'Rappels désactivés'));}
+    if(!w.archived_at&&manualEnabled&&['published','draft'].includes(w.status)&&Date.parse(w.starts_at)>Date.now()){const cancel=button('Annuler l’atelier',()=>cancelWorkshop(w));cancel.className='btn secondary small naitea-cancel-danger';cancel.disabled=busy||uncertain;actions.append(cancel);}
     if(ready&&publication&&!preparationOnly){const bookings=button('Inscriptions',()=>showBookings(w));bookings.disabled=busy||uncertain;actions.append(bookings);}
     if(publication){const fill=document.createElement('div');fill.className='naitea-fill';fill.dataset.naiteaFill=w.id;paintBookingCount(fill,w);content.append(fill);}
+    const archive=button(w.archived_at?'Restaurer':'Archiver',()=>archiveWorkshop(w));archive.disabled=!ready||busy||uncertain;actions.append(archive);
     const primary=document.createElement('div');primary.className='naitea-workshop-primary';
-    const preferred=preparationOnly?(w.status==='draft'?['Modifier','Afficher sur ma fiche']:['Partager','Aperçu']):w.status==='draft'?['Modifier','Inscriptions']:w.status==='published'?['Inscriptions','Partager']:['Inscriptions','Aperçu'];
+    const preferred=w.archived_at?['Restaurer','Inscriptions']:preparationOnly?(w.status==='draft'?['Afficher sur ma fiche','Modifier']:['Partager','Aperçu']):w.status==='draft'?['Publier','Modifier']:w.status==='published'?['Inscriptions','Partager']:['Inscriptions','Aperçu'];
     for(const label of preferred){const action=[...actions.children].find(b=>b.textContent===label);if(action){action.className='btn'+(primary.children.length?' secondary':'');primary.append(action);}}
     if(actions.children.length){const more=document.createElement('details');more.className='naitea-workshop-more';more.append(text('summary','Autres actions'),actions);primary.append(more);}
     content.append(primary);
@@ -897,7 +908,7 @@ function create(d){
     if(activity){
       const title=text('h2','Activité récente'), heading=document.createElement('div');heading.className='sectionhead';heading.append(title);
       const list=document.createElement('div');list.className='card list';
-      const recent=ready?rows.filter(w=>['draft','published'].includes(w.status)&&w.created_at&&Number.isFinite(Date.parse(w.created_at))).slice().sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at)).slice(0,4):[];
+      const recent=ready?rows.filter(w=>!w.archived_at&&['draft','published'].includes(w.status)&&w.created_at&&Number.isFinite(Date.parse(w.created_at))).slice().sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at)).slice(0,4):[];
       for(const w of recent){const line=document.createElement('div');line.className='activity';const body=document.createElement('div');body.append(text('strong','Atelier créé : '+w.title),text('p',new Date(w.created_at).toLocaleString('fr-FR')));line.append(body);list.append(line);}
       if(!recent.length)list.append(text('p',ready?'Aucune création enregistrée.':'Activité non chargée.'));
       activity.replaceChildren(heading,list);
@@ -926,7 +937,7 @@ function create(d){
     const search=document.createElement('input');search.type='search';search.placeholder='Titre, catégorie ou ville';search.value=workshopQuery;search.maxLength=100;searchLabel.append(search);
     const body=document.createElement('div'),count=text('p','');count.setAttribute('role','status');count.className='fine';
     const pagination=document.createElement('div');pagination.className='naitea-workshop-pagination';
-    const filters=[['upcoming','À venir'],['draft','Brouillons'],['past','Passés'],['cancelled','Annulés'],['all','Tous']];
+    const filters=[['upcoming','À venir'],['draft','Brouillons'],['past','Passés'],['cancelled','Annulés'],['all','Tous'],['archived','Archives']];
     for(const [value,label] of filters){const b=button(label+' ('+filterWorkshops(rows,value).length+')',()=>{workshopFilter=value;listPage=0;paintList();});b.className='naitea-workspace-tab';b.dataset.workshopFilter=value;tabs.append(b);}
     function paintList(){
       const list=filterWorkshops(rows,workshopFilter,workshopQuery),pages=Math.max(1,Math.ceil(list.length/12));listPage=Math.min(listPage,pages-1);

@@ -6,7 +6,7 @@ export const day=new Date(Date.now()+3*86400000).toISOString().slice(0,10),start
 export const workshop={id:ID,slug:'atelier-parentalite',title:'Atelier parentalité',description:'Un atelier non médical',starts_at:start,capacity:4,price_cents:2500,pricing_unit:'person',status:'published',modality:'venue',timezone_name:'Europe/Paris',category:'Parentalité',venue_name:'Maison des parents',venue_street:'1 rue Fictive',venue_postal_code:'59000',venue_city:'Lille',payment_mode:'onsite'};
 export const slot={rule_id:RULE,modality:'home',location_label:'À domicile',location_details:'Lille',starts_at:start,ends_at:end};
 export const service={id:ID,title:'Soutien parental',description:'Un accompagnement non médical',price_cents:4500,duration_minutes:60,payment_mode:'onsite',deposit_cents:null,slots:[slot]};
-export const fields={first_name:'Parent',last_name:'Exemple',parent_email:'parent@example.test',phone:'06 12 34 56 78',request_key:ID,ack:'yes',policy_ack:'yes',policy_version:policy.version,'cf-turnstile-response':'synthetic-challenge'};
+export const fields={first_name:'Parent',last_name:'Exemple',parent_email:'parent@example.test',phone:'06 12 34 56 78',request_key:ID,ack:'yes',privacy_ack:'yes',privacy_version:'family-privacy-2026-12-03',policy_ack:'yes',policy_version:policy.version,'cf-turnstile-response':'synthetic-challenge'};
 export function fixture({responses={},configuration=env}={}){
  const calls=[],writes=[];let owner=A;
  const fetchImpl=async(input,options={})=>{
@@ -16,14 +16,15 @@ export function fixture({responses={},configuration=env}={}){
   if(u.hostname==='api.brevo.com')return Response.json({messageId:'synthetic-message'},{status:201});
   if(u.pathname==='/auth/v1/user')return Response.json({id:owner,email:'pro@example.test'});
   if(name==='naitea_access_state')return Response.json({ownerId:owner,status:'active'});
+  if(name==='naitea_calendar_server')return Response.json(null);
   if(name==='naitea_family_booking_context')return Response.json({kind:args.p_kind,offer_id:ID,policy});
   if(name==='naitea_public_workshop_slug')return Response.json(workshop);
   if(name==='naitea_available_workshop_seats')return Response.json(4);
   if(name==='naitea_resolve_appointment_link')return Response.json({link:ID,slug:'accompagnement-parentalite-lille'});
   if(name==='naitea_public_appointment_month')return Response.json([{date:day,modalities:['home']}]);
   if(name==='naitea_public_appointment_service')return Response.json(service);
-  if(name==='naitea_book_family_workshop'){writes.push({name,args});return Response.json({code:'CONFIRMED',send:true,id:ID});}
-  if(name==='naitea_book_family_appointment'){writes.push({name,args});return Response.json({code:'CONFIRMED',id:ID,title:service.title,starts_at:start,ends_at:end,modality:'home',price_cents:4500,visit_address:args.p_visit_address});}
+  if(name==='naitea_book_family_workshop_with_privacy'){writes.push({name,args});return Response.json({code:'CONFIRMED',send:true,id:ID});}
+  if(name==='naitea_book_family_appointment_with_privacy'){writes.push({name,args});return Response.json({code:'CONFIRMED',id:ID,title:service.title,starts_at:start,ends_at:end,modality:'home',price_cents:4500,visit_address:args.p_visit_address});}
   if(name==='naitea_claim_family_mail')return Response.json(null);
   if(name==='naitea_record_family_mail')return Response.json(true);
   if(name==='naitea_cleanup_family_mail')return Response.json(0);

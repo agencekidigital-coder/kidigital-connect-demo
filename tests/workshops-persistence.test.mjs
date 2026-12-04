@@ -37,3 +37,12 @@ test('publication transitions are gated and owner scoped',async()=>{
   const draft=setup();assert.equal((await draft.handler(request('PATCH',{id:w,status:'draft'}),enabled)).status,200);assert.equal(new URL(draft.calls[1][0]).searchParams.get('status'),'eq.published');
   const forged=setup();assert.equal((await forged.handler(request('PATCH',{...p,professional_id:b}),enabled)).status,400);assert.equal(forged.calls.length,0);
 });
+
+test('archive uses the authenticated owner RPC and reloads the history without deleting bookings',async()=>{
+ const calls=[],handler=createWorkshopsHandler({fetchImpl:async(u,o)=>{calls.push([new URL(u),o]);if(calls.length===1)return json({id:a});if(new URL(u).pathname.endsWith('/naitea_archive_workshop'))return json({code:'SAVED'});return json([{...row,archived_at:'2026-12-03T10:00:00Z'}]);}});
+ const res=await handler(request('PATCH',{id:w,archived:true}),env);assert.equal(res.status,200);assert.equal((await res.json()).workshops[0].archived_at,'2026-12-03T10:00:00Z');assert.deepEqual(JSON.parse(calls[1][1].body),{p_id:w,p_archive:true});assert.equal(calls[1][1].headers.Authorization,'Bearer a.b.c');assert.equal(calls[2][0].searchParams.get('professional_id'),'eq.'+a);assert.equal(calls[2][1].method,'GET');assert(calls.every(([u])=>!u.pathname.includes('bookings')));
+});
+test('archive refuses forged payloads and reports future registered attendees as a recoverable conflict',async()=>{
+ for(const body of [{id:w,archived:'true'},{id:w,archived:true,professional_id:b}]){const {handler,calls}=setup();assert.equal((await handler(request('PATCH',body),env)).status,400);assert.equal(calls.length,0);}
+ let n=0;const handler=createWorkshopsHandler({fetchImpl:async()=>++n===1?json({id:a}):Response.json({message:'WORKSHOP_HAS_ACTIVE_BOOKINGS'},{status:400})});const res=await handler(request('PATCH',{id:w,archived:true}),env);assert.equal(res.status,409);assert.equal((await res.json()).code,'WORKSHOP_HAS_ACTIVE_BOOKINGS');
+});

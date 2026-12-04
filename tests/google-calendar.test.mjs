@@ -1,0 +1,74 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createGoogleCalendarHandler,calendarConfigured,seal,unseal,digest,eventModel,refreshCalendarForBooking,scheduledCalendarSync,refreshCalendarForOwner} from '../server/google-calendar.mjs';
+import {env as base,A,B,ID,origin,start,end} from './helpers/family-booking-fixture.mjs';
+const env={...base,NAITEA_GOOGLE_CALENDAR_ENABLED:'true',GOOGLE_CALENDAR_CLIENT_ID:'synthetic.apps.googleusercontent.com',GOOGLE_CALENDAR_CLIENT_SECRET:'fixture-client-secret',GOOGLE_CALENDAR_ENCRYPTION_KEY:Buffer.alloc(32,7).toString('base64url')};
+const session='dddddddd-dddd-4ddd-8ddd-dddddddddddd',scopes='https://www.googleapis.com/auth/calendar.app.created https://www.googleapis.com/auth/calendar.freebusy';
+const request=(action=null,extra={})=>new Request(origin+'/api/google-calendar',{method:action?'POST':'GET',headers:{Authorization:'Bearer a.a.a',Origin:origin,...(action?{'Content-Type':'application/json'}:{}),...extra},...(action?{body:JSON.stringify({action})}:{})});
+async function fixture({connected=false,events=[],rows=[],busy=[],expired=false}={}){
+ const calls=[],writes=[];let owner=A,nonce='',consumed=false,connection=connected?{professional_id:A,generation:ID,calendar_id:'calendar@example.test',tokens:await seal(env,'tokens',A,{access:'fake-access',refresh:'fake-refresh',expires:expired?0:Date.now()+3600000}),busy_checked_at:null}:null;
+ const fetchImpl=async(input,options={})=>{
+  const u=new URL(input),args=typeof options.body==='string'?JSON.parse(options.body):options.body instanceof URLSearchParams?Object.fromEntries(options.body):null;calls.push({u,options,args});
+  if(u.pathname==='/auth/v1/user')return Response.json({id:owner});
+  const name=u.pathname.split('/').at(-1);
+  if(name==='naitea_access_state')return Response.json({ownerId:owner,status:'active'});
+  if(name==='naitea_calendar_state')return Response.json({ownerId:owner,connected:!!connection&&owner===A,last_sync_at:connection?.last_sync_at||null});
+  if(name==='naitea_calendar_begin'){nonce=args.p_nonce_hash;return Response.json({ownerId:owner,sessionId:session});}
+  if(name==='naitea_calendar_disconnect'){connection=null;return Response.json({code:'DISCONNECTED'});}
+  if(name==='naitea_calendar_server'){
+   const {p_action:action,p_owner:uid,p_data:data}=args;
+   if(action==='consume'){if(consumed||uid!==owner||data.hash!==nonce||data.session!==session)return Response.json(null);consumed=true;return Response.json({ownerId:uid});}
+   if(action==='connect'){connection={professional_id:uid,calendar_id:data.calendar,tokens:data.tokens,generation:ID};writes.push(args);return Response.json({code:'CONNECTED'});}
+   if(['load','resolve','next'].includes(action))return Response.json(connection&&(!uid||uid===A)?connection:null);
+   if(action==='claim'){connection.lease=session;return Response.json(connection);}
+   if(action==='snapshot')return Response.json(rows);
+   if(action==='busy'){writes.push(args);connection.busy_checked_at=new Date().toISOString();connection.busy_until=data.until;return Response.json({code:'SAVED'});}
+   if(action==='tokens'){writes.push(args);connection.tokens=data.tokens;return Response.json({code:'SAVED'});}
+   if(action==='finish'){connection.last_sync_at=new Date().toISOString();return Response.json({code:'SAVED'});}
+   throw Error('Unexpected RPC action '+action);
+  }
+  if(u.origin==='https://oauth2.googleapis.com')return Response.json({access_token:'new-fake-access',refresh_token:'new-fake-refresh',expires_in:3600,scope:scopes});
+  if(u.origin==='https://www.googleapis.com'){
+   if(u.pathname.endsWith('/freeBusy'))return Response.json({calendars:{primary:{busy}}});
+   if(u.pathname.endsWith('/calendars'))return Response.json({id:'calendar@example.test'});
+   if(u.pathname.endsWith('/events')&&!options.method)return Response.json({items:events});
+   if(u.pathname.includes('/events')){writes.push({u,options,args});return options.method==='DELETE'?new Response(null,{status:204}):Response.json(args);}
+   if(u.pathname.includes('/calendars/'))return Response.json({id:'calendar@example.test'});
+  }
+  throw Error('Unexpected fixture request '+u.origin+u.pathname);
+ };
+ return {calls,writes,fetchImpl,handler:createGoogleCalendarHandler({fetchImpl}),setOwner:v=>{owner=v;},get connection(){return connection;}};
+}
+test('calendar requires the scoped credentials and remains disabled in preparation previews',()=>{assert.equal(calendarConfigured(env),true);for(const field of ['GOOGLE_CALENDAR_CLIENT_ID','GOOGLE_CALENDAR_CLIENT_SECRET','GOOGLE_CALENDAR_ENCRYPTION_KEY'])assert.equal(calendarConfigured({...env,[field]:''}),false);assert.equal(calendarConfigured({...env,NAITEA_BETA_SETUP_ONLY:'true'}),false);});
+test('calendar encryption authenticates owner, purpose and content and never exposes plaintext tokens',async()=>{const text=await seal(env,'tokens',A,{refresh:'sensitive-token'});assert(!text.includes('sensitive'));assert.deepEqual(await unseal(env,'tokens',A,text),{refresh:'sensitive-token'});await assert.rejects(()=>unseal(env,'tokens',B,text));await assert.rejects(()=>unseal(env,'oauth',A,text));await assert.rejects(()=>unseal(env,'tokens',A,text.slice(0,-5)+'AAAAA'));});
+test('OAuth uses Calendar-only scopes, PKCE, a protected cookie and a server-bound one-use flow',async()=>{
+ const f=await fixture(),r=await f.handler(request('connect'),env);assert.equal(r.status,200);const cookie=r.headers.get('set-cookie'),data=await r.json(),target=new URL(data.url);assert(cookie.includes('HttpOnly; Secure; SameSite=Lax'));assert.equal(target.searchParams.get('scope'),scopes);assert.equal(target.searchParams.get('redirect_uri'),origin+'/api/google-calendar/callback');assert.equal(target.searchParams.get('code_challenge_method'),'S256');assert(!data.url.includes('fake-refresh'));
+ const state=target.searchParams.get('state'),flow=await unseal(env,'oauth',origin,cookie.split(';')[0].split('=')[1]);assert.equal(target.searchParams.get('code_challenge'),Buffer.from(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(flow.verifier))).toString('base64url'));
+ const callback=()=>new Request(origin+'/api/google-calendar/callback?code=synthetic-code&state='+state,{headers:{Cookie:cookie.split(';')[0]}});
+ const result=await f.handler(callback(),env);assert.equal(result.status,303);assert.equal(result.headers.get('location'),'/parametres-agenda?result=connected');
+ const stored=f.writes.find(x=>x.p_action==='connect').p_data;assert(!stored.tokens.includes('fake'));assert.equal((await unseal(env,'tokens',A,stored.tokens)).refresh,'new-fake-refresh');
+ const before=f.calls.filter(c=>c.u.hostname==='oauth2.googleapis.com').length;assert.equal((await f.handler(callback(),env)).headers.get('location'),'/parametres-agenda?result=failed');assert.equal(f.calls.filter(c=>c.u.hostname==='oauth2.googleapis.com').length,before);
+});
+test('forged owner fields, cross-origin requests and unknown operations cannot start OAuth',async()=>{
+ const f=await fixture();assert.equal((await f.handler(request('connect',{Origin:'https://evil.example'}),env)).status,403);
+ assert.equal((await f.handler(new Request(origin+'/api/google-calendar',{method:'POST',headers:{Origin:origin,Authorization:'Bearer a.a.a','Content-Type':'application/json'},body:JSON.stringify({action:'connect',ownerId:B})}),env)).status,400);
+ assert.equal((await f.handler(request(null,{Authorization:''}),env)).status,401);assert.equal(f.calls.length,0);
+ const bad=await f.handler(new Request(origin+'/api/google-calendar/callback?state=forged&code=bad'),env);assert.equal(bad.status,303);assert.equal(f.calls.length,0);
+});
+test('a connection cannot be transferred to another signed-in professional during the callback',async()=>{const f=await fixture(),r=await f.handler(request('connect'),env),data=await r.json(),cookie=r.headers.get('set-cookie').split(';')[0];f.setOwner(B);const u=new URL(data.url);const result=await f.handler(new Request(origin+'/api/google-calendar/callback?code=fake&state='+u.searchParams.get('state'),{headers:{Cookie:cookie}}),env);assert.equal(result.headers.get('location'),'/parametres-agenda?result=failed');assert(!f.calls.some(c=>c.u.hostname==='oauth2.googleapis.com'));});
+test('bidirectional refresh stores only occupied intervals and uses canonical events without family identities or Google invitations',async()=>{
+ const row={id:ID,kind:'appointment',title:'Soutien parental',starts_at:start,ends_at:end,family_name:'Never export',email:'private@example.test'},managed=await eventModel(A,{...row,id:B}),past=await eventModel(A,{...row,id:A,starts_at:'2020-01-01T10:00:00Z',ends_at:'2020-01-01T11:00:00Z'});
+ const f=await fixture({connected:true,rows:[row],busy:[{start,end}],events:[{id:managed.id,...managed.body},{id:'foreign',summary:'Personnel',start:{dateTime:start}},{id:past.id,...past.body}]});
+ await refreshCalendarForOwner(env,f.fetchImpl,A,{full:true});const saved=f.writes.find(x=>x.p_action==='busy');assert.deepEqual(saved.p_data.blocks,[{start,end}]);
+ const providerWrites=f.writes.filter(x=>x.u);assert.equal(providerWrites.length,2);const insert=providerWrites.find(x=>x.options.method==='POST');assert.equal(insert.u.searchParams.get('sendUpdates'),'none');assert(!JSON.stringify(insert.args).includes('Never export'));assert(!JSON.stringify(insert.args).includes('private@example'));assert.equal(insert.args.attendees,undefined);assert.equal(insert.args.visibility,'private');assert(providerWrites.find(x=>x.options.method==='DELETE').u.pathname.endsWith(managed.id));
+});
+test('sync is idempotent and corrects Google edits to canonical Naïtea times',async()=>{const row={id:ID,kind:'workshop',title:'Portage',starts_at:start,ends_at:end},model=await eventModel(A,row);let f=await fixture({connected:true,rows:[row],events:[{id:model.id,...model.body}]});await refreshCalendarForOwner(env,f.fetchImpl,A,{full:true});assert.equal(f.writes.filter(x=>x.u).length,0);f=await fixture({connected:true,rows:[row],events:[{id:model.id,...model.body,summary:'Google edit'}]});await refreshCalendarForOwner(env,f.fetchImpl,A,{full:true});assert.equal(f.writes.filter(x=>x.u)[0].options.method,'PUT');});
+test('a sync processes a bounded number of writes and cannot overwrite an unrelated event',async()=>{const rows=Array.from({length:10},(_,i)=>({id:ID.slice(0,-3)+String(i).padStart(3,'0'),kind:'workshop',title:'Atelier',starts_at:start,ends_at:end}));let f=await fixture({connected:true,rows});assert.equal(await refreshCalendarForOwner(env,f.fetchImpl,A,{full:true}),'PENDING');assert.equal(f.writes.filter(x=>x.u).length,6);const model=await eventModel(A,rows[0]);f=await fixture({connected:true,rows:[rows[0]],events:[{id:model.id,summary:'unrelated'}]});await assert.rejects(()=>refreshCalendarForOwner(env,f.fetchImpl,A,{full:true}));assert.equal(f.writes.filter(x=>x.u).length,0);});
+test('invalid free/busy responses fail closed before booking, and refresh tokens are rotated only as ciphertext',async()=>{const f=await fixture({connected:true,expired:true});await refreshCalendarForBooking(env,f.fetchImpl,ID,true);const stored=f.writes.find(x=>x.p_action==='tokens').p_data.tokens;assert.equal((await unseal(env,'tokens',A,stored)).access,'new-fake-access');assert(!stored.includes('new-fake-access'));const fetchImpl=(u,o)=>new URL(u).pathname.endsWith('/freeBusy')?Promise.resolve(Response.json({calendars:{primary:{errors:[{reason:'forbidden'}]}}})):f.fetchImpl(u,o);await assert.rejects(()=>refreshCalendarForBooking(env,fetchImpl,ID,true));});
+test('missing configuration is shown honestly and disabled background jobs make no provider calls',async()=>{const f=await fixture(),bad={...env,GOOGLE_CALENDAR_CLIENT_SECRET:''};const r=await f.handler(request(),bad);assert.equal((await r.json()).configured,false);assert.equal((await f.handler(request('connect'),bad)).status,423);const count=f.calls.length;assert.equal((await scheduledCalendarSync(bad,{fetchImpl:f.fetchImpl})).processed,0);assert.equal(f.calls.length,count);});
+
+test('the delivered disabled flag preserves bookings before Google schema installation',async()=>{
+ const f=await fixture(),off={...env,NAITEA_GOOGLE_CALENDAR_ENABLED:'false'};
+ await refreshCalendarForBooking(off,f.fetchImpl,ID,true);assert.equal(f.calls.length,0);
+ const r=await f.handler(request(),off);assert.equal(r.status,200);assert.equal((await r.json()).configured,false);assert(!f.calls.some(c=>c.u.pathname.endsWith('/naitea_calendar_server')||c.u.pathname.endsWith('/naitea_calendar_state')));
+});

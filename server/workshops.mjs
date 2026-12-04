@@ -1,9 +1,10 @@
+import {refreshCalendarForOwner} from './google-calendar.mjs';
 import publicConfig from './public-config.cjs';
 import {checkoutEnabled} from './workshop-checkout.mjs';
 import {preparationOnly} from './beta-preparation.mjs';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const EXTRA = ['category','duration_label','timezone_name','modality','venue_name','venue_street','venue_postal_code','venue_city','video_platform','target_audiences','child_age_min','child_age_max','child_age_unit'];
-const FIELDS = ['id','professional_id','title','description','starts_at','capacity','price_cents','status','created_at','public_slug','pricing_unit','payment_mode','deposit_cents','cancellation_reason','cancelled_at','reminder_hours','reminder_instructions',...EXTRA].join(',');
+const FIELDS = ['id','professional_id','title','description','starts_at','capacity','price_cents','status','created_at','archived_at','public_slug','pricing_unit','payment_mode','deposit_cents','cancellation_reason','cancelled_at','reminder_hours','reminder_instructions',...EXTRA].join(',');
 const AUDIENCES = new Set(['Future maman','Futurs parents','Jeune maman','Jeunes parents','Co-parent','Bébés','Enfants','Adolescents','Toute la famille']);
 function extraFields(input) {
   if(!EXTRA.some(k=>Object.hasOwn(input,k)))return {};
@@ -84,13 +85,16 @@ export function createWorkshopsHandler({fetchImpl=globalThis.fetch}={}) {
     if(url.search)return fail(400,'INVALID_REQUEST');
     const token=/^Bearer ([A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)$/i.exec(request.headers.get('authorization')||'');
     if(!token||token[1].length>8192)return fail(401,'AUTH_REQUIRED');
-    let payload,input,transition=false,reminderOnly=false;
+    let payload,input,transition=false,reminderOnly=false,archive=false;
     if(method!=='GET'){
       if(request.headers.get('origin')!==url.origin)return fail(403,'ORIGIN_FORBIDDEN');
       if((request.headers.get('content-type')||'').split(';')[0].trim().toLowerCase()!=='application/json')return fail(415,'JSON_REQUIRED');
       try {
         input=await bounded(request.body,32768);
-        if(method==='PATCH'&&input&&Object.hasOwn(input,'status')){
+        if(method==='PATCH'&&input&&Object.hasOwn(input,'archived')){
+          if(Object.keys(input).length!==2||!UUID.test(input.id||'')||typeof input.archived!=='boolean')throw Error('archive');
+          archive=true;
+        }else if(method==='PATCH'&&input&&Object.hasOwn(input,'status')){
           if(preparationOnly(env)&&env.NAITEA_FAMILY_PROFILE_ENABLED!=='true'&&input.status==='published')return fail(423,'BETA_PREPARATION_ONLY');
           if(env.NAITEA_PUBLICATION_ENABLED!=='true')return fail(423,'PUBLICATION_DISABLED');
           if(Object.keys(input).length!==2||typeof input.id!=='string'||!UUID.test(input.id)||!['draft','published'].includes(input.status))throw Error('transition');
@@ -110,24 +114,33 @@ export function createWorkshopsHandler({fetchImpl=globalThis.fetch}={}) {
       if(typeof user.id!=='string'||!UUID.test(user.id)||user.is_anonymous===true)return fail(401,'AUTH_REQUIRED');
       const owner=user.id.toLowerCase(), endpoint=new URL('/rest/v1/naitea_workshops',config.url);
       endpoint.searchParams.set('select',FIELDS);
-      if(method==='GET'){
+      if(archive){
+        const saved=await requestProvider(config.url+'/rest/v1/rpc/naitea_archive_workshop',{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify({p_id:input.id,p_archive:input.archived})});
+        const result=await bounded(saved.body,16384);
+        if(!saved.ok){const code=['WORKSHOP_HAS_ACTIVE_BOOKINGS','WORKSHOP_NOT_FOUND'].includes(result?.message)?result.message:'WORKSHOPS_UNAVAILABLE';return fail(code==='WORKSHOP_HAS_ACTIVE_BOOKINGS'?409:code==='WORKSHOP_NOT_FOUND'?404:503,code);}
+        if(!['SAVED','ALREADY_SAVED'].includes(result?.code))return fail(503,'WORKSHOPS_UNAVAILABLE');
+      }
+      if(method==='GET'||archive){
         endpoint.searchParams.set('professional_id','eq.'+owner);
-        endpoint.searchParams.set('order','created_at.desc,id.asc');
+        endpoint.searchParams.set('order','archived_at.asc.nullsfirst,created_at.desc,id.asc');
         endpoint.searchParams.set('limit','101');
       }
+      if(transition&&input.status==='published')await refreshCalendarForOwner(env,fetchImpl,owner,{force:true});
       if(method==='POST')payload={...payload,professional_id:owner,status:'draft'};
-      if(method==='PATCH'){
+      if(method==='PATCH'&&!archive){
         endpoint.searchParams.set('professional_id','eq.'+owner);
         endpoint.searchParams.set('id','eq.'+input.id);
+        endpoint.searchParams.set('archived_at','is.null');
         endpoint.searchParams.set('status',reminderOnly?'in.(draft,published)':transition&&input.status==='draft'?'eq.published':'eq.draft');
         if(transition&&input.status==='published')endpoint.searchParams.set('payment_mode',checkoutEnabled(env)&&env.NAITEA_BOOKING_ORIGIN===url.origin?'in.(onsite,free,online,choice,deposit)':'in.(onsite,free)');
       }
-      const response=await requestProvider(endpoint.href,{method,headers:method==='GET'?headers:{...headers,'Content-Type':'application/json',Prefer:'return=representation'},...(payload?{body:JSON.stringify(payload)}:{})});
-      if(!response.ok){response.body?.cancel().catch(()=>{});if(transition&&[400,409].includes(response.status))return fail(400,'WORKSHOP_NOT_PUBLISHABLE');return fail(response.status===401?401:response.status===403?403:503,'WORKSHOPS_UNAVAILABLE');}
+      const read=method==='GET'||archive;
+      const response=await requestProvider(endpoint.href,{method:read?'GET':method,headers:read?headers:{...headers,'Content-Type':'application/json',Prefer:'return=representation'},...(payload?{body:JSON.stringify(payload)}:{})});
+      if(!response.ok){if(transition&&[400,409].includes(response.status)){const error=await bounded(response.body,16384);if(error?.message==='GOOGLE_CALENDAR_BUSY')return fail(409,'GOOGLE_CALENDAR_BUSY');return fail(400,'WORKSHOP_NOT_PUBLISHABLE');}response.body?.cancel().catch(()=>{});return fail(response.status===401?401:response.status===403?403:503,'WORKSHOPS_UNAVAILABLE');}
       const rows=await bounded(response.body,3*1024*1024);
       if(!Array.isArray(rows)||rows.some(r=>typeof r.id!=='string'||!UUID.test(r.id)||r.professional_id!==owner))return fail(503,'INVALID_RESPONSE');
-      if(method!=='GET'&&rows.length!==1)return fail(rows.length===0?404:503,'WORKSHOP_NOT_SAVED');
-      if(method==='PATCH'&&(rows[0].id.toLowerCase()!==input.id.toLowerCase()||transition&&rows[0].status!==input.status))return fail(503,'INVALID_RESPONSE');
+      if(!read&&rows.length!==1)return fail(rows.length===0?404:503,'WORKSHOP_NOT_SAVED');
+      if(method==='PATCH'&&!archive&&(rows[0].id.toLowerCase()!==input.id.toLowerCase()||transition&&rows[0].status!==input.status))return fail(503,'INVALID_RESPONSE');
       const safe=rows.slice(0,100).map(row=>Object.fromEntries(FIELDS.split(',').filter(key=>key!=='professional_id').map(key=>[key,row[key]??null])));
       return reply(method==='POST'?201:200,{workshops:safe,truncated:rows.length>100});
     }catch{return fail(503,'WORKSHOPS_UNAVAILABLE');}

@@ -6,7 +6,7 @@ import { validBillingProfile } from './test-invoice-model.mjs';
 const UUID = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 const TABLES = [
   ['services', 'naitea_services', 'id,professional_id,title,description,duration_minutes,buffer_minutes,price_cents,modality,location,status,modalities,modality_details,audience,extra,booking_city,booking_slug,booking_instructions,payment_mode,deposit_cents,created_at,updated_at'],
-  ['workshops', 'naitea_workshops', 'id,professional_id,title,description,starts_at,timezone_name,duration_label,price_cents,pricing_unit,capacity,status,category,modality,venue_name,venue_street,venue_postal_code,venue_city,video_platform,target_audiences,child_age_min,child_age_max,child_age_unit,public_slug,reminder_hours,reminder_instructions,payment_mode,deposit_cents,created_at'],
+  ['workshops', 'naitea_workshops', 'id,professional_id,title,description,starts_at,timezone_name,duration_label,price_cents,pricing_unit,capacity,status,archived_at,category,modality,venue_name,venue_street,venue_postal_code,venue_city,video_platform,target_audiences,child_age_min,child_age_max,child_age_unit,public_slug,reminder_hours,reminder_instructions,payment_mode,deposit_cents,created_at'],
   ['availability', 'naitea_service_availability', 'id,professional_id,service_id,weekday,start_minute,end_minute,modality,location_label,location_details,options,created_at'],
   ['closed_days', 'naitea_service_closed_days', 'id,professional_id,closed_date,end_date,created_at'],
 ];

@@ -2,7 +2,7 @@ import {workshopEmail} from './workshop-email.mjs';
 import {checkoutEnabled,startWorkshopCheckout} from './workshop-checkout.mjs';
 import {reservationBillingEnabled,reservationBillingFields,readReservationBilling,reserveWithBilling} from './reservation-billing.mjs';
 import {bookingConfig,bookingRecipientAllowed} from './booking-config.mjs';
-import {familyContext,familyPolicyFields,HEX as POLICY_HEX} from './family-booking-tools.mjs';
+import {familyContext,familyPolicyFields,privacyAcknowledged,HEX as POLICY_HEX} from './family-booking-tools.mjs';
 import {dispatchFamilyMail} from './family-mail.mjs';
 import {esc,html,bytes,format,SLUG} from './public-workshop.mjs';
 const UUID=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
@@ -98,7 +98,7 @@ export function createBookingHandler({fetchImpl=globalThis.fetch}={}){
    let details;try{if(c.mode==='family'&&([...new Set(f.keys())].some(k=>f.getAll(k).length!==1)||f.get('mode')!=='booking'))throw Error();details=familyDetails(f);}catch{return error('Renseignez un prénom, un nom et un téléphone valides, et vérifiez les autres informations.');}
    if(email.length>254||!EMAIL.test(email)||!Number.isInteger(seats)||seats<1||seats>10||!UUID.test(key)||f.get('ack')!=='yes'||!challenge||challenge.length>2048)return error('Vérifiez les informations et recommencez depuis la fiche de l’atelier.');
    if(!bookingRecipientAllowed(c,email))return error(c.mode==='family'?'Renseignez une adresse email valide.':'Les inscriptions sont limitées à une adresse de test autorisée.',403);
-   if(c.mode==='family'){details.newsletter=false;if(f.getAll('policy_ack').length!==1||f.get('policy_ack')!=='yes'||f.getAll('policy_version').length!==1||!POLICY_HEX.test(f.get('policy_version')||''))return error('Lisez et acceptez les conditions d’annulation avant de réserver.');}
+   if(c.mode==='family'){details.newsletter=false;if(!privacyAcknowledged(f))return error('Lisez la politique de confidentialité et confirmez en avoir pris connaissance.');if(f.getAll('policy_ack').length!==1||f.get('policy_ack')!=='yes'||f.getAll('policy_version').length!==1||!POLICY_HEX.test(f.get('policy_version')||''))return error('Lisez et acceptez les conditions d’annulation avant de réserver.');}
    let billing;try{billing=readReservationBilling(f,billingRequired&&f.get('mode')!=='waitlist');}catch{return error('Renseignez une adresse de facturation complète en France, ou indiquez votre opposition.');}
    stage='anti-spam';
    const verify=await fetchImpl('https://challenges.cloudflare.com/turnstile/v0/siteverify',{method:'POST',redirect:'manual',signal:AbortSignal.timeout(10000),headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({secret:c.secret,response:challenge})});
@@ -125,7 +125,7 @@ export function createBookingHandler({fetchImpl=globalThis.fetch}={}){
    const t=token();
    const args={p_workshop_id:w.id,p_parent_email:email,p_seats:seats,p_request_key:key,p_hash:await hash(t),p_details:details};
    if(c.mode==='family'){args.p_policy_version=f.get('policy_version');args.p_price=Number(f.get('price'));if(!Number.isSafeInteger(args.p_price)||args.p_price<0)return error('Rouvrez la fiche pour vérifier le tarif.');}
-   const result=c.mode==='family'?await privateRPC('naitea_book_family_workshop',args):billing?await reserveWithBilling(privateRPC,'workshop',args,billing):await privateRPC('naitea_instant_full_booking',args);
+   const result=c.mode==='family'?await privateRPC('naitea_book_family_workshop_with_privacy',{...args,p_privacy_version:f.get('privacy_version')}):billing?await reserveWithBilling(privateRPC,'workshop',args,billing):await privateRPC('naitea_instant_full_booking',args);
    if(result?.code==='FULL')return box('Atelier complet',c.mode==='family'?'Il ne reste pas assez de places. Contactez la professionnelle pour connaître les prochaines dates.':'Il ne reste pas assez de places. Revenez à la fiche de l’atelier pour vérifier les disponibilités et rejoindre la liste d’attente si l’atelier est complet.',goBack(slug),409);
    if(result?.code==='RATE_LIMIT')return error('Trop de demandes. Réessayez plus tard.',429);
    if(result?.code==='POLICY_CHANGED'||result?.code==='CHANGED')return error('Le tarif ou les conditions ont changé. Rouvrez la fiche avant de réserver.',409);
