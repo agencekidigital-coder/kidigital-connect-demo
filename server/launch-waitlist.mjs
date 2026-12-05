@@ -65,7 +65,9 @@ export async function launchWaitlist(request, env) {
       method: 'POST',
       headers: { 'api-key': env.NAITEA_WAITLIST_BREVO_KEY, 'Content-Type': 'application/json' },
       body: JSON.stringify(contact),
-      redirect: 'error',
+      // Workers with older compatibility dates reject redirect: 'error'.
+      // Never follow redirects with the Brevo API key; non-2xx is rejected below.
+      redirect: 'manual',
       signal: AbortSignal.timeout(8000),
     });
     if (!response.ok) console.warn('[naitea-waitlist] brevo_rejected', { status: response.status });
