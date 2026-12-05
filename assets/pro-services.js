@@ -57,7 +57,7 @@ function create(d){
  }
  async function mutate(action,success,status){
   if(!loaded||busy||!owner||!current())return;
-  const v=generation,uid=owner;busy=true;status.textContent='Enregistrement…';const panel=document.getElementById('naiteaPrivateServices');const controls=[...panel.querySelectorAll('button,input,select,textarea')];const prev=controls.map(e=>e.disabled);controls.forEach(e=>e.disabled=true);
+  const v=generation,uid=owner;busy=true;status.textContent='Enregistrement…';const panel=document.getElementById('naiteaPrivateServices'),forms=[...panel.querySelectorAll('form')];forms.forEach(f=>f.dataset.panelSaving='true');const controls=[...panel.querySelectorAll('button,input,select,textarea')];const prev=controls.map(e=>e.disabled&&e.dataset.aiBusy!=='true');controls.forEach(e=>e.disabled=true);
   try{
    const auth=await client.auth.getUser();if(!safe(v,uid))return;if(auth.error||auth.data?.user?.id!==uid)throw Error('Session expirée.');
    const result=await action(uid);if(!safe(v,uid))return;
@@ -65,7 +65,7 @@ function create(d){
    if(!result.data||Array.isArray(result.data)&&result.data.length!==1)throw Error('Modification non confirmée. Actualise la page.');
    root.NaiteaProfileEditor?.changed();edit=null;ruleEdit=null;detailId=null;if(result.nextFilter)offerFilter=result.nextFilter;if(result.appointmentDay)agendaDay=result.appointmentDay;busy=false;await load();if(current()&&owner===uid&&loaded){notice=success+(result.coverWarning?' '+result.coverWarning:'');paint();}
   }catch(e){if(safe(v,uid))status.textContent=e.message||'Action non confirmée.';}
-  finally{if(safe(v,uid)){busy=false;controls.forEach((e,i)=>e.disabled=prev[i]);}}
+  finally{if(safe(v,uid)){busy=false;forms.forEach(f=>f.dataset.panelSaving='false');controls.forEach((e,i)=>e.disabled=prev[i]||e.dataset.aiBusy==='true');}}
  }
  function field(label,name,type,value,opts={}){
   const wrap=node('label','field');wrap.append(text('span',label));const input=node(type==='textarea'?'textarea':'input');if(type!=='textarea')input.type=type;else input.rows=4;input.name=name;input.value=value??'';for(const [k,v] of Object.entries(opts)){if(k==='required')input.required=v;else input.setAttribute(k,String(v));}wrap.append(input);return wrap;
@@ -120,23 +120,9 @@ function create(d){
    const other=form.querySelector('.v11-other-video');other.hidden=!selected.includes('En visio')||form.elements.videoPlatform.value!=='Autre';other.querySelector('input').disabled=other.hidden;other.querySelector('input').required=!other.hidden;
   };
   form.addEventListener('change',sync);sync();
-  const aiStatus=statusLine(),draftButton=button('Aide à la rédaction IA',async()=>{
-   if(busy||!current()||!form.isConnected)return;
-   const title=form.elements.title.value.trim(),audience=form.elements.audience.value.trim();
-   if(!title){aiStatus.textContent='Renseigne d’abord le nom de ta prestation.';return;}
-   if(!confirm('Envoyer uniquement le titre et le public concerné au service IA ? N’indique aucune donnée personnelle ou de santé.'))return;
-   const v=generation,uid=owner,before=form.elements.description.value;draftButton.disabled=true;aiStatus.textContent='Préparation du brouillon…';
-   try{
-    const {data,error}=await client.auth.getSession();if(error||data?.session?.user?.id!==uid||!safe(v,uid))throw Error('Reconnecte-toi.');
-    const r=await fetch('/api/service-description',{method:'POST',credentials:'omit',cache:'no-store',headers:{'Content-Type':'application/json',Authorization:'Bearer '+data.session.access_token},body:JSON.stringify({title,audiences:audience?[audience]:[],consent:true})});
-    const result=await r.json();if(!safe(v,uid)||!form.isConnected)return;
-    if(!r.ok||typeof result.text!=='string')throw Error(result.error||'IA indisponible.');
-    if(form.elements.description.value!==before||before.trim()){if(!confirm('Remplacer ta description par cette proposition IA ?')){aiStatus.textContent='Description conservée.';return;}}
-    form.elements.description.value=result.text;aiStatus.textContent='Brouillon IA à relire et personnaliser avant enregistrement.';
-   }catch(e){if(safe(v,uid)&&form.isConnected)aiStatus.textContent=e.message||'IA indisponible.';}
-   finally{if(safe(v,uid)&&form.isConnected)draftButton.disabled=false;}
-  });
-  form.elements.description.closest('.field').append(draftButton,aiStatus);
+  root.NaiteaOfferDescription?.attach(form.elements.description);
+  const draftVersion=generation,draftOwner=owner;
+  root.NaiteaWorkshopDrafting?.attach({form,client,owner:draftOwner,task:'service',isCurrent:()=>safe(draftVersion,draftOwner)});
   const photoField=form.elements.offerCover.closest('.field');photoField.replaceChildren(text('label','Photo de couverture'));
   const preview=node('img','v6-cover naitea-service-cover');preview.alt='Aperçu de la couverture';preview.hidden=true;
   const file=node('input');file.type='file';file.accept='image/jpeg,image/png,image/webp';
@@ -195,7 +181,7 @@ function create(d){
   const actions=node('div','naitea-family-actions');actions.append(button('← Mes accompagnements',()=>{detailId=null;paint();}),button('Modifier',()=>{edit=s.id;paint();},true));if(s.status!=='archived')actions.append(button('Disponibilités',()=>{openAvailability(s.id);}));panel.append(actions);
   const photo=node('img','naitea-service-detail-cover');photo.alt='Couverture de '+s.title;photo.hidden=true;panel.append(photo);attachImage(s,photo);
   const head=node('div','naitea-service-summary');head.append(text('h2',s.title),text('strong',money(s.price_cents)+' · '+s.duration_minutes+' min'),text('p',STATES[s.status]),text('p',PAYMENT_MODES[s.price_cents===0?'free':s.payment_mode||'onsite']+(s.payment_mode==='deposit'?' · '+money(s.deposit_cents)+' d’acompte · '+money(s.price_cents-s.deposit_cents)+' sur place':'')));panel.append(head);
-  const content=node('section','naitea-family-detail naitea-service-description');content.append(text('h3','Description'),text('p',s.description||'Pas de description.'));if(s.audience)content.append(text('h3','Public concerné'),text('p',s.audience));if(s.extra)content.append(text('h3','Informations complémentaires'),text('p',s.extra));if(s.booking_city)content.append(text('h3','Ville de référence'),text('p',s.booking_city));if(s.booking_instructions)content.append(text('h3','Informations utiles envoyées aux familles'),text('p',s.booking_instructions));panel.append(content);
+  const content=node('section','naitea-family-detail naitea-service-description'),description=node('div','naitea-formatted-description');if(root.NaiteaOfferDescription)description.innerHTML=root.NaiteaOfferDescription.render(s.description||'Pas de description.');else description.textContent=s.description||'Pas de description.';content.append(text('h3','Description'),description);if(s.audience)content.append(text('h3','Public concerné'),text('p',s.audience));if(s.extra)content.append(text('h3','Informations complémentaires'),text('p',s.extra));if(s.booking_city)content.append(text('h3','Ville de référence'),text('p',s.booking_city));if(s.booking_instructions)content.append(text('h3','Informations utiles envoyées aux familles'),text('p',s.booking_instructions));panel.append(content);
   const modes=node('div','naitea-service-grid'),detail=s.modality_details||{};
   for(const k of modesOf(s)){const card=node('section','naitea-family-detail');card.append(text('h3',MODES[k]));if(k==='practice'&&detail.office?.address)card.append(text('p',detail.office.address));if(k==='home'){if(detail.home?.zone)card.append(text('p',detail.home.zone));const f=detail.home?.fees;if(f?.enabled)card.append(text('p','Frais de déplacement : '+[f.perKm?money(Math.round(f.perKm*100))+'/km':'',f.fixed?money(Math.round(f.fixed*100))+' forfait':'',f.includedKm?f.includedKm+' km inclus':''].filter(Boolean).join(' · ')));}if(k==='video'&&detail.video?.platform)card.append(text('p',detail.video.other||detail.video.platform));if(k==='phone'&&detail.phone?.number)card.append(text('p',detail.phone.number));modes.append(card);}
   panel.append(modes,text('p','Pause entre séances : '+s.buffer_minutes+' min · '+rules.filter(r=>r.service_id===s.id).length+' plage(s) hebdomadaire(s)'));
@@ -232,7 +218,7 @@ function create(d){
    const titleButton=button(s.title,()=>{edit=s.id;paint();});titleButton.className='naitea-offer-title';h.append(titleButton);body.append(h);
    const line=node('div','naitea-offer-price');line.append(text('strong',money(s.price_cents)),text('span',s.duration_minutes+' min'));body.append(line);
    const list=node('ul','naitea-offer-modalities');list.setAttribute('aria-label','Modalités');for(const k of modesOf(s))list.append(text('li',MODES[k]));body.append(list);
-   if(s.description)body.append(text('p',s.description.length>180?s.description.slice(0,177)+'…':s.description,'naitea-offer-description'));
+   if(s.description){const summary=root.NaiteaOfferDescription?.plain(s.description)||s.description;body.append(text('p',summary.length>180?summary.slice(0,177)+'…':summary,'naitea-offer-description'));}
    const footer=node('div','naitea-offer-footer naitea-workshop-primary'),status=statusLine();footer.append(button('Modifier',()=>{edit=s.id;paint();}));
    if(s.status!=='archived')footer.append(button(s.status==='active'?'Dépublier':'Publier',()=>setServiceStatus(s,s.status==='active'?'draft':'active',status),s.status!=='active'));
    const more=node('details','naitea-workshop-more');more.append(text('summary','Autres actions'));const secondary=node('div','eventactions');secondary.append(button('Détails et partage',open),button(s.status==='archived'?'Restaurer le brouillon':'Archiver',()=>setServiceStatus(s,s.status==='archived'?'draft':'archived',status)));more.append(secondary);footer.append(more);body.append(footer,status);c.append(body);grid.append(c);

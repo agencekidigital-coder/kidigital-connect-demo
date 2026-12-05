@@ -268,6 +268,7 @@ function create(d){
 
     d.showModal(w?'Modifier mon atelier':'Créer un atelier',w?.status==='published'?'Les modifications sont enregistrées sur l’atelier publié. Avec des inscriptions confirmées, l’horaire et le tarif restent protégés.':preparationOnly?'Enregistre ton brouillon pour le retrouver dans ton aperçu privé côté familles.':'Enregistre ton brouillon, puis publie-le lorsque tout est prêt.',container.innerHTML);
     const active=el('naiteaPrivateWorkshopForm');fields(active);
+    root.NaiteaOfferDescription?.attach(active.elements.description);
     const draftVersion=revision,draftOwner=owner;
     root.NaiteaWorkshopDrafting?.attach({form:active,client,owner:draftOwner,isCurrent:()=>revision===draftVersion&&owner===draftOwner});
     active.addEventListener('change',event=>{syncReminders(active,event.target);fields(active);});
@@ -344,7 +345,7 @@ function create(d){
     const tag=text('span',w.category||'Atelier');tag.className='tag';
     let when='Date à préciser';if(w.starts_at){try{when=new Intl.DateTimeFormat('fr-FR',{dateStyle:'full',timeStyle:'short',timeZone:w.timezone_name||'Europe/Paris'}).format(new Date(w.starts_at));}catch{}}
     const location=w.modality==='video'?'À distance · '+(w.video_platform||'Visioconférence'):[w.venue_name,w.venue_street,[w.venue_postal_code,w.venue_city].filter(Boolean).join(' ')].filter(Boolean).join(' · ');
-    const desc=text('p',w.description||'');desc.className='naitea-public-description';
+    const desc=document.createElement('div');desc.className='naitea-public-description naitea-formatted-description';if(root.NaiteaOfferDescription)desc.innerHTML=root.NaiteaOfferDescription.render(w.description||'');else desc.textContent=w.description||'';
     const time=text('p',[when,w.duration_label].filter(Boolean).join(' · '));time.className='naitea-public-date';
     const audiences=w.target_audiences||[],age=w.child_age_unit&&w.child_age_min!=null&&w.child_age_max!=null?'de '+w.child_age_min+' à '+w.child_age_max+' '+(w.child_age_unit==='years'?'ans':'mois'):'';
     const audience=document.createElement('p');

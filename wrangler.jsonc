@@ -22,6 +22,7 @@
   },
   "vars": {
     "NAITEA_WORKSHOP_AI_ENABLED": "true",
+    "NAITEA_SERVICE_AI_ENABLED": "true",
     "NAITEA_BETA_SETUP_ONLY": "false",
     "NAITEA_GOOGLE_CALENDAR_ENABLED": "true",
     "NAITEA_FAMILY_PROFILE_ENABLED": "true",
@@ -50,6 +51,7 @@
   "previews": {
     "vars": {
       "NAITEA_WORKSHOP_AI_ENABLED": "false",
+      "NAITEA_SERVICE_AI_ENABLED": "false",
       "NAITEA_BETA_SETUP_ONLY": "true",
       "NAITEA_GOOGLE_CALENDAR_ENABLED": "false",
       "NAITEA_FAMILY_PROFILE_ENABLED": "true",

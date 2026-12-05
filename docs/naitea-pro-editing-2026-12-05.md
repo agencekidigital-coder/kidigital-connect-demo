@@ -21,6 +21,16 @@ Le Worker utilise le binding natif Cloudflare `AI`, avec `@cf/mistralai/mistral-
 
 Références : [binding AI](https://developers.cloudflare.com/workers-ai/configuration/bindings/), [modèle](https://developers.cloudflare.com/workers-ai/models/mistral-small-3.1-24b-instruct/), [limitation](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/), [données](https://developers.cloudflare.com/workers-ai/platform/data-usage/), [tarifs](https://developers.cloudflare.com/workers-ai/platform/pricing/).
 
+## Complément : mise en forme et accompagnements
+
+Le formulaire d’accompagnement a une marge intérieure de 28 px sur ordinateur et 18 × 16 px sur mobile. Les cases de modalités sont alignées et espacées. Ces marges remplacent l’ancienne surcharge `padding:0`.
+
+Les champs Description des ateliers et accompagnements utilisent un éditeur avec un bouton Gras. `offer-description.js` partage un rendu limité aux paragraphes, gras et listes entre éditeurs, propositions IA, aperçus et pages publiques. Les anciens textes contenant `**Titre**` sont présentés en gras sans réécriture automatique des lignes en base. Le stockage reste textuel ; aucun HTML fourni par un utilisateur ou par le modèle n’est interprété. Le collage accepte uniquement du texte et passe par le même échappement. Les limites de longueur sont vérifiées avant sauvegarde, et le champ visible est désactivé pendant l’enregistrement.
+
+`NAITEA_SERVICE_AI_ENABLED=true` active `POST /api/service-description` sur la bêta familles. Ce point d’entrée utilise le même modèle, la même vérification de session et d’admission, les mêmes limites partagées et la même validation explicite de la proposition que les ateliers. Il reçoit uniquement `title`, `audiences`, `consent`, sans la description existante. Le mode de prévisualisation conserve ce drapeau à `false`. `/api/deployment` expose aussi `serviceDescriptionAI`.
+
+Le prompt prévoit des titres courts en gras et interdit explicitement les tranches d’âge, l’expérience, les qualifications ou les origines historiques inventées. Cela guide la génération ; la relecture professionnelle reste nécessaire.
+
 ## Vérification
 
 `npm run check:cloudflare` exécute la suite Node, construit les assets puis valide le bundle et les nouveaux bindings sans déployer. `tests/workshop-description.test.mjs` utilise uniquement des fournisseurs fictifs et couvre accès refusé, origine, taille et schéma, entrée non fiable, données minimales, limites, erreurs et sortie vide.

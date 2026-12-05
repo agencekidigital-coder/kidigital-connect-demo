@@ -6,6 +6,9 @@ const env={NAITEA_AUTH_ENABLED:'true',NAITEA_WORKSHOPS_ENABLED:'true',NAITEA_PUB
 const request=new Request('https://beta.example/atelier/'+id);
 const workshop={id,title:'<script>alert(1)</script>',description:'<img onerror=x>',category:'Éveil',starts_at:'2026-12-15T13:00:00Z',timezone_name:'Europe/Paris',capacity:8,price_cents:3500,modality:'video',video_platform:'Zoom',business_name:'Test',cover_path:owner+'/'+id+'.jpg',professional_id:owner};
 const setup=(row,photo=null)=>{const calls=[];const handler=createPublicWorkshopHandler({fetchImpl:async(url,opts)=>{calls.push([url,opts]);return url.includes('/storage/')?photo:new Response(JSON.stringify(row));}});return {handler,calls};};
+test('published descriptions display bold headings and lists with escaped contents',async()=>{
+ const s=setup({...workshop,description:'**Au programme**\n- **Découverte** : échange\n\n**<img src=x>**'}),res=await s.handler(request,env,id),html=await res.text();assert.equal(res.status,200);assert.match(html,/<strong>Au programme<\/strong>/);assert.match(html,/<li><strong>Découverte<\/strong>/);assert.match(html,/<strong>&lt;img src=x&gt;<\/strong>/);assert.equal(html.includes('**'),false);assert(html.includes('offer-description.css'));
+});
 test('disabled flag and missing/draft projection produce no public page',async()=>{const s=setup(null);assert.equal((await s.handler(request,{},id)).status,404);assert.equal(s.calls.length,0);assert.equal((await s.handler(request,env,id)).status,404);assert.equal((await s.handler(request,env,id,true)).status,404);});
 test('public page escapes database values and never exposes private owner, uses original stylesheet and no reservation',async()=>{
  const s=setup(workshop);const res=await s.handler(request,env,id);const html=await res.text();

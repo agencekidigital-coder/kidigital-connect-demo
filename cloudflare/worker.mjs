@@ -33,8 +33,7 @@ import {createBookingEmailTestHandler} from '../server/booking-email-test.mjs';
 import {createFamilyNoticeHandler} from '../server/family-notice.mjs';
 import {scheduledFamilyMail} from '../server/family-mail.mjs';
 import fontHandler from '../api/font.js';
-import draftHandler from '../api/review-reply.js';
-import {createWorkshopDescriptionHandler,workshopAIConfigured} from '../server/workshop-description.mjs';
+import {createWorkshopDescriptionHandler,workshopAIConfigured,serviceAIConfigured} from '../server/workshop-description.mjs';
 import videoSizes from '../dist/video-sizes.json' with { type: 'json' };
 import buildInfo from '../dist/build-info.json' with { type: 'json' };
 
@@ -52,6 +51,7 @@ const googleCalendarHandler=createGoogleCalendarHandler();
 const accountHandler = createAccountHandler();
 const professionalProfileHandler=createProfessionalProfileHandler();
 const workshopDescriptionHandler=createWorkshopDescriptionHandler();
+const serviceDescriptionHandler=createWorkshopDescriptionHandler({task:'service'});
 const accountExportHandler = createAccountExportHandler();
 const familyBookingSettingsHandler=createFamilyBookingSettingsHandler();
 const bookingConnectionCheckHandler=createBookingConnectionCheckHandler();
@@ -225,7 +225,7 @@ async function route(request, env, ctx, pathname) {
   if(pathname==='/api/family-booking-check')return bookingConnectionCheckHandler(request,env);
   if(pathname==='/api/family-booking-email-test')return bookingEmailTestHandler(request,env);
   // Family beta never exposes the old test-only manual/waitlist workflows.
-  if(bookingConfig(env)?.mode==='family'&&['/api/manual-bookings','/api/waitlist','/api/service-description'].includes(pathname))return unavailable();
+  if(bookingConfig(env)?.mode==='family'&&['/api/manual-bookings','/api/waitlist'].includes(pathname))return unavailable();
   if (pathname === '/api/account') return accountHandler(request, env);
   if(pathname==='/api/professional-profile')return professionalProfileHandler(request,env);
   if (pathname === '/api/account/export') return accountExportHandler(request, env);
@@ -235,21 +235,7 @@ async function route(request, env, ctx, pathname) {
   if(['/api/google-calendar','/api/google-calendar/callback'].includes(pathname))return googleCalendarHandler(request,env);
   if (pathname === '/api/workshops') return workshopsHandler(request, env);
   if (pathname === '/api/workshop-description') return workshopDescriptionHandler(request, env);
-  if (pathname === '/api/service-description') {
-    const config=bookingConfig(env);
-    if(!config||url.origin!==config.origin||env.NAITEA_SERVICE_AI_ENABLED!=='true')return json({error:'Aide IA non activée pour cette bêta.'},503);
-    if(request.method!=='POST')return json({error:'Méthode non autorisée.'},405);
-    if(request.headers.get('Origin')!==url.origin)return json({error:'Origine non autorisée.'},403);
-    if(!request.headers.get('Content-Type')?.startsWith('application/json'))return json({error:'Format invalide.'},400);
-    const reader=request.body?.getReader();if(!reader)return json({error:'Requête vide.'},400);let size=0,parts=[];
-    try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>4096){await reader.cancel();return json({error:'Requête trop longue.'},413);}parts.push(value);}}catch{return json({error:'Requête invalide.'},400);}
-    const bytes=new Uint8Array(size);let pos=0;for(const p of parts){bytes.set(p,pos);pos+=p.length;}
-    let body;try{body=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));}catch{return json({error:'Requête invalide.'},400);}
-    const handler=draftHandler.createHandler({task:'service',env:{...env,VERCEL_OIDC_TOKEN:undefined}});
-    let status=200,content;const headers=new Headers();
-    await handler({method:'POST',headers:{origin:url.origin,host:url.host,authorization:request.headers.get('Authorization')||''},body},{setHeader(k,v){headers.set(k,String(v));},status(s){status=s;return this;},json(v){content=v;return this;}});
-    return json(content||{error:'Service indisponible.'},status,Object.fromEntries(headers));
-  }
+  if (pathname === '/api/service-description') return serviceDescriptionHandler(request,env);
   if (pathname === '/api/payment-notifications') return paymentNotificationsHandler(request, env);
   if (pathname === '/api/financial-summary') return financialSummaryHandler(request, env);
   if (pathname === '/api/manual-receipts'||pathname==='/api/manual-receipts/correct') return manualReceiptsHandler(request,env);
@@ -274,7 +260,7 @@ async function route(request, env, ctx, pathname) {
   if (pathname === '/api/deployment') {
     const persistence = env.NAITEA_AUTH_ENABLED === 'true' && env.NAITEA_WORKSHOPS_ENABLED === 'true' && !!publicConfig.readPublicConfig(env);
     const familyBeta=bookingConfig(env)?.mode==='family'&&url.origin===bookingConfig(env).origin;
-    return json({ ...capabilities, remoteAI:workshopAIConfigured(env),workshopDescriptionAI:workshopAIConfigured(env),googleCalendarConfigured:calendarConfigured(env),commit:buildInfo.commit, businessData:persistence?'account-business-data':'fictional-browser-only', preparationOnly: preparationOnly(env), professionalSetup: preparationOnly(env) && persistence && accessEnabled(env), servicePersistence: persistence, publicProfilePersistence: persistence, familyProfile:familyProfileEnabled(env), familyProfileReadOnly:familyProfileEnabled(env)&&!familyBeta, familyBookingSetup:familyBookingSetupEnabled(env),familyBeta, publicFamilyProfileConfigured:publicFamilyProfileConfigured(env), professionalDataExport:accountExportEnabled(env), privacyNoticeVersion:PRIVACY_VERSION, billingProfileSetup:billingSetupEnabled(env),
+    return json({ ...capabilities, remoteAI:workshopAIConfigured(env)||serviceAIConfigured(env),workshopDescriptionAI:workshopAIConfigured(env),serviceDescriptionAI:serviceAIConfigured(env),googleCalendarConfigured:calendarConfigured(env),commit:buildInfo.commit, businessData:persistence?'account-business-data':'fictional-browser-only', preparationOnly: preparationOnly(env), professionalSetup: preparationOnly(env) && persistence && accessEnabled(env), servicePersistence: persistence, publicProfilePersistence: persistence, familyProfile:familyProfileEnabled(env), familyProfileReadOnly:familyProfileEnabled(env)&&!familyBeta, familyBookingSetup:familyBookingSetupEnabled(env),familyBeta, publicFamilyProfileConfigured:publicFamilyProfileConfigured(env), professionalDataExport:accountExportEnabled(env), privacyNoticeVersion:PRIVACY_VERSION, billingProfileSetup:billingSetupEnabled(env),
       cohortAccess:accessEnabled(env), testInvoicesAvailable:checkoutEnabled(env)&&url.origin===bookingConfig(env)?.origin, testInvoicesConfigured:testInvoicesEnabled(env)&&url.origin===bookingConfig(env)?.origin, manualReceiptsConfigured:manualReceiptsEnabled(env)&&url.origin===bookingConfig(env)?.origin, workshopCheckoutConfigured:checkoutEnabled(env)&&url.origin===bookingConfig(env)?.origin, realBookings: !!bookingConfig(env) && url.origin===bookingConfig(env).origin, workshopPublication: (!preparationOnly(env)||familyProfileEnabled(env)) && env.NAITEA_PUBLICATION_ENABLED === 'true' && persistence, workshopPersistence: persistence, accountProfile: env.NAITEA_AUTH_ENABLED === 'true' && env.NAITEA_PROFILE_ENABLED === 'true' && !!publicConfig.readPublicConfig(env) });
   }
   if (pathname === '/api/public-config') {
