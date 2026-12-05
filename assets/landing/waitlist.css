@@ -1,0 +1,51 @@
+.pricing-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(14px, 2vw, 26px);
+  max-width: none;
+}
+.pricing-grid .price-card { min-width: 0; padding: clamp(20px, 2.5vw, 34px); }
+.price-card h3 { font-size: clamp(24px, 2.4vw, 32px); }
+.price-card .price-description { min-height: 3em; }
+.price-includes { font-weight: 700; margin: 12px 0 0; }
+.price-card li strong { display: block; }
+.price-card .button { width: 100%; text-align: center; justify-content: center; }
+.closing-panel { align-items: flex-start; }
+.closing-panel > div { flex: 1; }
+.waitlist-form { display: grid; gap: 9px; flex: 1; min-width: 0; max-width: 430px; }
+.waitlist-form label { font-weight: 700; }
+.waitlist-form label span { font-weight: 400; }
+.waitlist-form input, .waitlist-form select {
+  font: inherit;
+  color: var(--plum);
+  background: var(--cream);
+  border: 1px solid transparent;
+  padding: 11px 12px;
+  min-height: 46px;
+  width: 100%;
+  border-radius: 8px;
+  margin-bottom: 5px;
+}
+.waitlist-form .button { margin: 5px 0; justify-content: center; text-align: center; }
+.closing-panel .waitlist-note, #waitlist-status { margin: 0; font-size: 15px; }
+.waitlist-note a { color: inherit; text-decoration: underline; }
+@media (max-width: 900px) {
+  .pricing-grid { grid-template-columns: 1fr; max-width: 630px; }
+  .price-card .price-description { min-height: auto; }
+}
+@media (max-width: 760px) {
+  .closing-panel { flex-direction: column; gap: 24px; }
+  .waitlist-form { width: 100%; }
+}
+
+.price-card .price-badge {
+  align-self: flex-start;
+  display: inline-block;
+  max-width: 100%;
+  margin: 0 0 12px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: var(--plum);
+  color: var(--cream);
+  font-size: 15px;
+  font-weight: 700;
+}

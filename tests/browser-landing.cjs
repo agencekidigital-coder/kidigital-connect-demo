@@ -71,8 +71,9 @@ const artifacts = process.env.ARTIFACT_DIR || '/workspace/artifacts/naitea-landi
     for (const answer of await page.locator('.faq-list article p').all()) assert(await answer.isVisible());
     assert.match(await page.locator('#creatrice').innerText(), /maman d’un petit garçon de 2 ans/);
     assert.match(await page.locator('[data-preview-testimonials]').innerText(), /Exemples fictifs/);
-    assert.match(await page.locator('#tarifs').innerText(), /50 premières abonnées/);
-    assert.match(await page.locator('#tarifs').innerText(), /12 mois, puis 14,90/);
+    assert.equal(await page.locator('#tarifs .price-card').count(), 3);
+    assert.match(await page.locator('#tarifs').innerText(), /La formule préférée des pros/);
+    assert.match(await page.locator('#tarifs').innerText(), /19,90/);
     // Hero navigation also transfers keyboard focus to the visible panel.
     await page.locator('.hero .demo-link').focus(); await page.keyboard.press('Enter');
     assert.equal(await page.evaluate(() => document.activeElement.id), 'demo-pro');
@@ -142,19 +143,19 @@ const artifacts = process.env.ARTIFACT_DIR || '/workspace/artifacts/naitea-landi
       }
     }
     assert.deepEqual(errors, []); assert.deepEqual(external, []); assert.deepEqual(failures, []);
-    // Actual hosted form must initialise, without creating a real account.
-    await page.locator('#hero-signup').click();
-    await page.locator('#signupTab[aria-selected="true"]').waitFor();
-    await page.waitForFunction(() => !document.getElementById('submitBtn').disabled || document.getElementById('status').classList.contains('error'));
-    if (BASE.startsWith('https://')) assert(await page.locator('#submitBtn').isEnabled());
-    assert.equal(await page.locator('#password').getAttribute('autocomplete'), 'new-password'); assert(await page.locator('#nameGroup').isVisible());
-    assert.match(await page.locator('#offerSummary').innerText(), /essai de 30 jours/); assert.match(await page.locator('#offerSummary').innerText(), /9,90/);
-    assert.equal(await page.locator('#backLink').getAttribute('href'), '/decouvrir'); await page.screenshot({ path: path.join(artifacts, 'signup-mobile.png') });
-    await page.goto(BASE + '/connexion.html?mode=signup&from=landing&offre=fiche'); assert.match(await page.locator('#offerSummary').innerText(), /Ma fiche : gratuit/);
+    await page.route('**/api/launch-waitlist', async route => {
+      assert.equal(new URLSearchParams(route.request().postData()).get('offre'), 'pro');
+      await route.fulfill({ json: { message: 'Votre inscription à la liste d’attente est enregistrée.' } });
+    });
+    await page.locator('[data-offer="pro"]').click();
+    assert.equal(await page.locator('#waitlist-offer').inputValue(), 'pro');
+    await page.locator('#waitlist-email').fill('landing@example.test');
+    await page.locator('#closing-signup').click();
+    assert.match(await page.locator('#waitlist-status').innerText(), /inscription.*enregistrée/);
     const isolated = await browser.newContext({ viewport: { width: 390, height: 844 } });
     await isolated.route('**/api/public-config', route => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ url: 'https://auth.example.test', publishableKey: 'test-placeholder' }) }));
     await isolated.route('https://cdn.jsdelivr.net/**', route => route.fulfill({ contentType: 'text/javascript', body: 'export function createClient(){return {auth:{getUser:async()=>({data:{user:null}}),onAuthStateChange:()=>{},signUp:async input=>{window.__signupInput=input;return {data:{session:null},error:null}},signInWithPassword:async()=>{throw Error("Wrong mode")}}}}' }));
-    const signup = await isolated.newPage(); await signup.goto(BASE + '/connexion.html?mode=signup&from=landing&offre=complet&essai=30');
+    const signup = await isolated.newPage(); await signup.goto(BASE + '/connexion.html?mode=signup');
     await signup.waitForFunction(() => !document.getElementById('submitBtn').disabled);
     await signup.locator('#loginTab').click(); assert.equal(await signup.locator('#offerSummary').isVisible(), false);
     await signup.locator('#forgotBtn').click(); await signup.locator('#signupTab').click(); assert(await signup.locator('#authForm').isVisible());
