@@ -8,7 +8,7 @@
   ],
   "workers_dev": true,
   "ai": { "binding": "AI", "remote": false },
-  "ratelimits": [{ "name": "WORKSHOP_AI_RATE_LIMITER", "namespace_id": "194101", "simple": { "limit": 6, "period": 60 } }],
+  "ratelimits": [{ "name": "WORKSHOP_AI_RATE_LIMITER", "namespace_id": "194101", "simple": { "limit": 6, "period": 60 } }, { "name": "LAUNCH_WAITLIST_RATE_LIMITER", "namespace_id": "194102", "simple": { "limit": 5, "period": 60 } }],
   "triggers": { "crons": ["* * * * *"] },
   "assets": {
     "directory": "./dist/public",
@@ -21,6 +21,7 @@
     "command": "npm test && npm run build:cloudflare"
   },
   "vars": {
+    "NAITEA_WAITLIST_BREVO_LIST_ID": "3",
     "NAITEA_WORKSHOP_AI_ENABLED": "true",
     "NAITEA_SERVICE_AI_ENABLED": "true",
     "NAITEA_BETA_SETUP_ONLY": "false",

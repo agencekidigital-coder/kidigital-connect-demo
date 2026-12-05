@@ -14,6 +14,7 @@ import {createTestInvoicesHandler,testInvoicesEnabled,billingSetupEnabled} from 
 import {createBillingAddressHandler} from '../server/billing-address.mjs';
 import {createPublicAppointmentHandler} from '../server/public-appointments.mjs';
 import {createManualBookingHandler} from '../server/manual-bookings.mjs';
+import {launchWaitlist} from '../server/launch-waitlist.mjs';
 import {createWaitlistHandler} from '../server/waitlist.mjs';
 import {createCancellationHandler} from '../server/cancellations.mjs';
 import {bookingConfig} from '../server/booking-config.mjs';
@@ -217,6 +218,11 @@ async function font(request, env, ctx) {
 async function route(request, env, ctx, pathname) {
   const url = new URL(request.url);
   if (!pathname) return json({ error: 'Adresse invalide.' }, 400);
+  if (pathname === '/api/launch-waitlist') return launchWaitlist(request, env);
+  if (pathname === '/connexion.html' && url.searchParams.get('mode') === 'signup'
+      && (url.searchParams.get('from') === 'landing' || url.searchParams.get('essai') === '30')) {
+    return new Response(null, { status: 302, headers: { Location: '/#liste-attente', 'Cache-Control': 'no-store' } });
+  }
   if (preparationOnly(env) && preparationBlocked(pathname, url.searchParams)) return preparationResponse(pathname);
   if(familyModeRequested(env)&&legacyFamilyEntryBlocked(pathname,url.searchParams))return preparationResponse(pathname);
   if (/^\/(?:confidentialite|informations-legales)(?:\/|\.html)?$/.test(pathname)) return legalResponse(request,{familyOpen:bookingConfig(env)?.mode==='family'});
