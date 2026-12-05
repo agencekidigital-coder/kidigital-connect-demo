@@ -108,3 +108,7 @@ Les tests PostgreSQL manuels utilisent PGlite 0.6.1 déjà installé dans `/tmp/
 `docs/sql/cohort_access_rollback.sql` désactive le filtre et restitue les définitions originales ainsi que les seules politiques précédentes, sans suppression des données et journaux. Désactiver l'indicateur de l'aperçu avant son utilisation. Le scénario de retour arrière est testé dans la base isolée ; il n'a pas été exécuté à distance.
 
 La [protection contre les mots de passe compromis](https://supabase.com/docs/guides/auth/password-security#password-strength-and-leaked-password-protection) reste l'avertissement de sécurité antérieur à ce lot. Aucun abonnement Supabase ou service payant supplémentaire n'a été activé.
+
+## Capacité ajustée, 5 décembre 2026
+
+À la demande explicite de la fondatrice, la capacité a été portée de cinq à **six professionnelles, hors compte fondatrice**. L’accès sur invitation reste activé. Cette valeur est une configuration conservée en base ; les valeurs initiales de la migration ne doivent pas être réappliquées lors d’une livraison. L’administration affiche désormais la capacité réelle.
