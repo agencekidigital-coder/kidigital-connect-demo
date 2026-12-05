@@ -40,17 +40,27 @@ export async function launchWaitlist(request, env) {
   const unavailable = 'L’inscription est momentanément indisponible. Réessayez dans un instant.';
   const listId = Number(env.NAITEA_WAITLIST_BREVO_LIST_ID);
   if (!env.NAITEA_WAITLIST_BREVO_KEY || !Number.isSafeInteger(listId) || listId < 1) {
+    console.warn('[naitea-waitlist] configuration_invalid', { hasApiKey: Boolean(env.NAITEA_WAITLIST_BREVO_KEY), validListId: Number.isSafeInteger(listId) && listId > 0 });
     return respond(503, unavailable);
   }
 
+  let stage = 'rate_limit';
   try {
     const ip = request.headers.get('CF-Connecting-IP');
-    if (!ip) return respond(503, unavailable);
+    if (!ip) {
+      console.warn('[naitea-waitlist] missing_client_ip');
+      return respond(503, unavailable);
+    }
+    if (typeof env.LAUNCH_WAITLIST_RATE_LIMITER?.limit !== 'function') {
+      console.warn('[naitea-waitlist] missing_rate_limiter');
+      return respond(503, unavailable);
+    }
     const { success } = await env.LAUNCH_WAITLIST_RATE_LIMITER.limit({ key: ip });
     if (!success) return respond(429, 'Trop de tentatives. Réessayez dans un instant.');
 
     const contact = { email, listIds: [listId], updateEnabled: true };
     if (offer) contact.attributes = { NAITEA_OFFRE: offer };
+    stage = 'brevo_request';
     const response = await fetch('https://api.brevo.com/v3/contacts', {
       method: 'POST',
       headers: { 'api-key': env.NAITEA_WAITLIST_BREVO_KEY, 'Content-Type': 'application/json' },
@@ -58,9 +68,12 @@ export async function launchWaitlist(request, env) {
       redirect: 'error',
       signal: AbortSignal.timeout(8000),
     });
+    if (!response.ok) console.warn('[naitea-waitlist] brevo_rejected', { status: response.status });
+    stage = 'brevo_response';
     await response.body?.cancel();
     if (!response.ok) return respond(503, unavailable);
   } catch {
+    console.warn('[naitea-waitlist] request_failed', { stage });
     return respond(503, unavailable);
   }
 
