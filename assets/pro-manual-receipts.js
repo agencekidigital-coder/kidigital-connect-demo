@@ -11,7 +11,7 @@ function create(deps){
  const doc=deps.document||root.document,browser=deps.browser||root,fetchImpl=deps.fetchImpl||((...args)=>browser.fetch(...args));
  let dialog=null,serial=0,controller=null,state=null;
  const node=(tag,value,cls)=>{const e=doc.createElement(tag);if(value!==undefined)e.textContent=value;if(cls)e.className=cls;return e;};
- function reset(){serial++;controller?.abort();controller=null;dialog?.remove();dialog=null;state=null;}
+ function reset(){serial++;controller?.abort();controller=null;if(root.NaiteaWorkspacePanels)root.NaiteaWorkspacePanels.remove(dialog);else dialog?.remove();dialog=null;state=null;}
  function close(refresh=false){const trigger=state?.trigger,uncertain=state?.uncertain;reset();if(trigger?.isConnected)trigger.focus();if(refresh||uncertain)deps.onRefresh('Vérifie le relevé avant une nouvelle déclaration.');}
  function open(row,correct=false){
   reset();const owner=deps.getOwner();if(!UUID.test(owner||'')||!deps.isCurrent(owner))return;
@@ -71,7 +71,7 @@ function create(deps){
     if(serial===version&&state){state.busy=false;controller=null;submit.disabled=back.disabled=false;if(known&&!state.uncertain)for(const control of form.elements)control.disabled=false;}
    }
   });
-  dialog.showModal();(correct?reason:amount).focus();
+  if(!root.NaiteaWorkspacePanels?.open(dialog))dialog.showModal();(correct?reason:amount).focus();
  }
  return {record:row=>open(row),correct:row=>open(row,true),reset,isOpen:()=>!!dialog};
 }

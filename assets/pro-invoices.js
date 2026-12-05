@@ -36,7 +36,8 @@ function create(deps){
   const v=version;try{if(status)status.textContent='Préparation du PDF…';const blob=await request('/api/test-invoices/'+d.id+'/pdf',{pdf:true});if(!current(v))return;const url=browser.URL.createObjectURL(blob);urls.add(url);const a=node('a');a.href=url;a.download=d.number+'.pdf';doc.body.append(a);a.click();a.remove();browser.setTimeout(()=>{browser.URL.revokeObjectURL(url);urls.delete(url);},1000);if(status)status.textContent='PDF de test téléchargé.';}
   catch{if(current(v)&&status?.isConnected)status.textContent='Le PDF n’a pas pu être téléchargé. Réessaie.';}
  }
- function closeDialog(refresh=false){dialog?.remove();dialog=null;if(refresh)load();}
+ function closeDialog(refresh=false){if(root.NaiteaWorkspacePanels)root.NaiteaWorkspacePanels.remove(dialog);else dialog?.remove();dialog=null;if(refresh)load();}
+ function present(box){if(!root.NaiteaWorkspacePanels?.open(box))box.showModal();}
  function modal(title){
   closeDialog();const box=node('dialog',undefined,'naitea-manual-dialog naitea-invoice-dialog');box.setAttribute('aria-labelledby','naiteaInvoiceDialogTitle');const h=node('h2',title);h.id='naiteaInvoiceDialogTitle';box.append(h);doc.body.append(box);dialog=box;return box;
  }
@@ -76,10 +77,10 @@ function create(deps){
    try{const result=await request('/api/billing-profile',{body:payload});if(!current(v))return;if(!['SAVED','ALREADY_SAVED'].includes(result.code)||!UUID.test(result.version||''))throw Error('Invalid');closeDialog();notice='Informations de facturation enregistrées.';await load();}
    catch(error){if(!current(v)||dialog!==box)return;if(error.known){payload=null;state.textContent=error.message;if(error.code==='BILLING_PROFILE_CHANGED'){closeDialog();notice=error.message;await load();return;}for(const input of form.elements)input.disabled=false;}else{state.textContent='Réponse non confirmée. Vérifie ce même enregistrement avant de modifier les champs.';save.textContent='Vérifier cet enregistrement';}}
    finally{busy=false;save.disabled=back.disabled=false;}
-  });box.showModal();form.querySelector('input')?.focus();
+  });present(box);form.querySelector('input')?.focus();
  }
  async function preview(d){
-  const v=version,box=modal(d.label),state=node('p','Chargement du document…');state.setAttribute('role','status');box.append(state);box.addEventListener('cancel',e=>{e.preventDefault();closeDialog();});box.showModal();
+  const v=version,box=modal(d.label),state=node('p','Chargement du document…');state.setAttribute('role','status');box.append(state);box.addEventListener('cancel',e=>{e.preventDefault();closeDialog();});present(box);
   try{const result=await request('/api/test-invoices/'+d.id);if(!current(v)||dialog!==box)return;const item=result.document;if(result.ownerId!==owner||item?.id!==d.id||!item.snapshot?.buyer||!item.snapshot?.seller)throw Error('Invalid');
    state.textContent='Document de test sans valeur fiscale. Cet aperçu ne déclenche aucun envoi. Consulte le suivi des emails dans Facturation.';box.append(node('strong',d.number),node('p',d.familyName+' · '+money(d.amountCents)),node('h3','Aperçu de l’email'),node('p','À : '+item.snapshot.buyer.email),node('p','Objet : '+d.label+' '+d.number));
    box.append(node('pre','Bonjour '+d.familyName+',\n\nVoici votre '+(d.type==='credit'?'avoir':'facture')+' de test '+d.number+' pour « '+d.title+' ».\nMontant : '+money(d.amountCents)+'.\n\nLe PDF est joint à cet aperçu. Ce document est réservé aux tests, sans valeur comptable ni fiscale. Aucun débit ni remboursement réel.\n\n'+item.snapshot.seller.name,'naitea-invoice-email'));
@@ -93,7 +94,7 @@ function create(deps){
   const existing=documents.documents.find(d=>d.sourceKind===kind&&d.sourceId===id&&d.type!=='credit');if(existing)return preview(existing);
   if(!profile.version||profile.missing.length){legalSettings();return;}
   const v=version,box=modal('Préparer une facture de test'),form=node('form');form.id='naiteaTestInvoiceForm';
-  const addressStatus=node('p','Recherche des coordonnées de facturation…'),lookupClose=button('Fermer',()=>closeDialog());addressStatus.setAttribute('role','status');box.append(addressStatus,lookupClose);box.addEventListener('cancel',()=>{if(!box.querySelector('form')){box.remove();if(dialog===box)dialog=null;}});box.showModal();
+  const addressStatus=node('p','Recherche des coordonnées de facturation…'),lookupClose=button('Fermer',()=>closeDialog());addressStatus.setAttribute('role','status');box.append(addressStatus,lookupClose);box.addEventListener('cancel',()=>{if(!box.querySelector('form')){box.remove();if(dialog===box)dialog=null;}});present(box);
   let remembered;
   try{remembered=await request('/api/billing-address?'+new URLSearchParams({source_kind:kind,source_id:id}));if(!current(v)||dialog!==box)return;if(remembered.ownerId!==owner||remembered.details!==null&&typeof remembered.details!=='object')throw Error('Invalid');}
   catch{if(current(v)&&dialog===box)addressStatus.textContent='Les coordonnées de facturation n’ont pas pu être vérifiées. Réessaie avant de préparer la facture.';return;}

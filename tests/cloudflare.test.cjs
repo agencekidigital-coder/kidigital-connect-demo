@@ -187,12 +187,13 @@ test('account routes remain inactive until both flags and public credentials are
 });
 
 test('unconnected Google, AI and legacy payment routes stay blocked independently of environment values', async () => {
-  for (const route of ['/api/google?action=connect', '/api/google-reviews', '/api/workshop-description', '/api/review-reply', '/api/stripe', '/api/bookings']) {
+  for (const route of ['/api/google?action=connect', '/api/google-reviews', '/api/review-reply', '/api/stripe', '/api/bookings']) {
     const response = await request(route, { GOOGLE_PLACES_API_KEY: 'fixture-only', AI_GATEWAY_API_KEY: 'fixture-only' });
     assert.equal(response.status, 423);
     assert.equal((await response.json()).code, 'FEATURE_UNAVAILABLE');
     assert.equal((await request(route, {}, 'POST')).status, 405);
   }
+  for(const method of ['GET','POST'])assert.equal((await request('/api/workshop-description',{AI_GATEWAY_API_KEY:'fixture-only'},method)).status,423);
   const policy = await (await request('/api/deployment')).json();
   assert(policy.commit===null||/^[a-f0-9]{40}$/.test(policy.commit));
   for (const flag of ['realBookings', 'payments', 'admin', 'sms', 'remoteAI', 'google', 'meta']) assert.equal(policy[flag], false);

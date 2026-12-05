@@ -25,7 +25,7 @@ function absenceLabel(r){const format=s=>s.split('-').reverse().join('/');return
 function create(d){
  let client=null,owner=null,enabled=false,familyBeta=false,preparationOnly=false,checkoutConfigured=false,checked=false,active=false,view='',generation=0,loading=false,loaded=false,busy=false,notice='',failed=false,services=[],rules=[],closed=[],edit=null,chosen='',ruleEdit=null,allPlanning=false,parentPreview=false,offerFilter='active',detailId=null,agendaDay=null,agendaTab='calendar',calendarView=null,agendaMount=null;
  const node=(tag,cls)=>{const e=document.createElement(tag);if(cls)e.className=cls;return e;};
- const text=(tag,v)=>{const e=node(tag);e.textContent=v;return e;};
+ const text=(tag,v,cls)=>{const e=node(tag,cls);e.textContent=v;return e;};
  const button=(label,fn,primary=false)=>{const b=text('button',label);b.type='button';b.className=primary?'btn':'btn secondary';b.addEventListener('click',fn);return b;};
  const current=()=>d.isPage()&&active&&d.page()===view;
  const safe=(v,uid)=>current()&&generation===v&&owner===uid;
@@ -85,7 +85,7 @@ function create(d){
  function serviceForm(panel,s){
   const details=s?.modality_details||{},modes=modesOf(s),offer={id:s?.id||'',title:s?.title||'',price:(s?.price_cents||0)/100,duration:String(s?.duration_minutes||60),location:s?.location||'',audience:s?.audience||'',description:s?.description||'',extra:s?.extra||'',modalities:modes.map(k=>MODES[k]),modalityDetails:details};
   const shell=node('div');shell.innerHTML=d.formHtml(offer);const form=shell.querySelector('form');if(!form)throw Error('Formulaire Codex indisponible.');
-  form.id='naiteaPrivateServiceForm';form.classList.add('naitea-service-form');
+  form.id='naiteaPrivateServiceForm';form.classList.remove('v6-form-modal');form.classList.add('naitea-service-form');
   form.querySelectorAll('[data-v6],[data-action]').forEach(e=>e.remove());
   form.elements.offerId?.remove();form.elements.location?.closest('.field')?.remove();
   const duration=form.elements.duration;duration.type='number';duration.min='15';duration.max='480';duration.step='5';duration.required=true;duration.closest('.field').querySelector('label').textContent='Durée (minutes)';
@@ -154,7 +154,7 @@ function create(d){
   });
   remove.addEventListener('change',()=>{if(remove.checked){selection++;preparing=false;selectedFile=null;photoBlob=null;file.value='';clearPreview();photoStatus.textContent='La photo sera retirée à l’enregistrement.';}else{photoStatus.textContent='';attachImage(s,preview,()=>!selectedFile&&!remove.checked);}});
   attachImage(s,preview,()=>!selectedFile&&!remove.checked);
-  const status=statusLine();footer.prepend(button('Retour',()=>{edit=null;if(localPreview)URL.revokeObjectURL(localPreview);localPreview='';paint();}));footer.before(status);panel.append(text('h2',s?'Modifier cet accompagnement':'Nouvel accompagnement'),form);
+  const status=statusLine();footer.prepend(button('Retour',()=>{if(!canLeave())return;edit=null;if(localPreview)URL.revokeObjectURL(localPreview);localPreview='';paint();}));footer.before(status);panel.append(text('h2',s?'Modifier cet accompagnement':'Nouvel accompagnement'),form);
   form.addEventListener('submit',e=>{
    e.preventDefault();e.stopImmediatePropagation();if(busy)return;
    if(preparing||selectedFile&&!photoBlob){status.textContent='Attends que la photo soit prête ou retire le fichier.';return;}
@@ -187,9 +187,9 @@ function create(d){
  }
  function setServiceStatus(s,state,status){
   if(state==='active'&&['online','choice','deposit'].includes(s.payment_mode)&&!(checkoutConfigured&&s.id===PAYMENT_PILOT_ID)){status.textContent='Le paiement en ligne de cet accompagnement n’est pas encore activé en test.';return;}
-  const message=state==='archived'?'Archiver cet accompagnement ? Ses informations et disponibilités sont conservées.':'Réactiver cet accompagnement ? Ses disponibilités enregistrées seront conservées.';
+  const message=state==='archived'?'Archiver cet accompagnement ? Ses informations et disponibilités sont conservées.':state==='draft'?'Dépublier cet accompagnement ? Les rendez-vous déjà pris seront conservés.':'Publier cet accompagnement sur ta fiche côté familles ?';
   if(!confirm(message))return;
-  mutate(async uid=>{const r=await client.from('naitea_services').update({status:state}).eq('id',s.id).eq('professional_id',uid).select('id').single();return {...r,nextFilter:state};},state==='archived'?'Accompagnement archivé.':'Accompagnement réactivé.',status);
+  mutate(async uid=>{const r=await client.from('naitea_services').update({status:state}).eq('id',s.id).eq('professional_id',uid).select('id').single();return {...r,nextFilter:state};},state==='archived'?'Accompagnement archivé.':state==='draft'?'Accompagnement dépublié.':'Accompagnement publié.',status);
  }
  function serviceDetail(panel,s){
   const actions=node('div','naitea-family-actions');actions.append(button('← Mes accompagnements',()=>{detailId=null;paint();}),button('Modifier',()=>{edit=s.id;paint();},true));if(s.status!=='archived')actions.append(button('Disponibilités',()=>{openAvailability(s.id);}));panel.append(actions);
@@ -227,17 +227,22 @@ function create(d){
   const grid=node('div','naitea-service-grid naitea-offer-grid');
   for(const s of visible){
    const c=node('article','naitea-offer-card');const img=node('img','naitea-offer-cover');img.alt='';img.hidden=true;c.append(img);attachImage(s,img);
-   const body=node('div','naitea-offer-body'),h=node('h2'),open=()=>{detailId=s.id;paint();};const titleButton=button(s.title,open);titleButton.className='naitea-offer-title';h.append(titleButton);body.append(h);
+   const body=node('div','naitea-offer-body'),h=node('h2'),open=()=>{detailId=s.id;paint();};
+   const meta=node('div','naitea-workshop-meta');meta.append(text('span',s.status==='active'?'Publié':s.status==='draft'?'Brouillon':'Archivé','naitea-workshop-state '+(s.status==='active'?'published':s.status==='draft'?'draft':'cancelled')),text('span','Accompagnement individuel'));body.append(meta);
+   const titleButton=button(s.title,()=>{edit=s.id;paint();});titleButton.className='naitea-offer-title';h.append(titleButton);body.append(h);
    const line=node('div','naitea-offer-price');line.append(text('strong',money(s.price_cents)),text('span',s.duration_minutes+' min'));body.append(line);
    const list=node('ul','naitea-offer-modalities');list.setAttribute('aria-label','Modalités');for(const k of modesOf(s))list.append(text('li',MODES[k]));body.append(list);
-   const footer=node('div','naitea-offer-footer');const detail=button('Voir les détails →',open);detail.className='btn secondary';footer.append(detail);body.append(footer);c.append(body);grid.append(c);
+   if(s.description)body.append(text('p',s.description.length>180?s.description.slice(0,177)+'…':s.description,'naitea-offer-description'));
+   const footer=node('div','naitea-offer-footer naitea-workshop-primary'),status=statusLine();footer.append(button('Modifier',()=>{edit=s.id;paint();}));
+   if(s.status!=='archived')footer.append(button(s.status==='active'?'Dépublier':'Publier',()=>setServiceStatus(s,s.status==='active'?'draft':'active',status),s.status!=='active'));
+   const more=node('details','naitea-workshop-more');more.append(text('summary','Autres actions'));const secondary=node('div','eventactions');secondary.append(button('Détails et partage',open),button(s.status==='archived'?'Restaurer le brouillon':'Archiver',()=>setServiceStatus(s,s.status==='archived'?'draft':'archived',status)));more.append(secondary);footer.append(more);body.append(footer,status);c.append(body);grid.append(c);
   }panel.append(grid);
  }
  function availability(panel){
   const tabs=node('nav','naitea-workspace-tabs');tabs.setAttribute('aria-label','Organisation de l’agenda');
   for(const [key,label] of [['calendar','Agenda'],['availability','Disponibilités'],['absences','Absences']]){
    const b=button(label,()=>{if(key===agendaTab)return;agendaTab=key;ruleEdit=null;paint();});b.className='naitea-workspace-tab';b.setAttribute('aria-current',key===agendaTab?'page':'false');b.dataset.planningTab=key;tabs.append(b);
-  }const bar=node('div','naitea-planning-topbar'),actions=node('div');const google=document.createElement('a');google.href='/parametres-agenda';google.className='btn secondary';google.textContent='Google Agenda';actions.append(google);bar.append(tabs,actions);panel.append(bar);
+  }const bar=node('div','naitea-planning-topbar'),actions=node('div','naitea-planning-actions');const google=document.createElement('a');google.href='/parametres-agenda';google.className='btn secondary';google.textContent='Connecter à Google Agenda';actions.append(google);bar.append(tabs,actions);panel.append(bar);
   if(agendaTab==='calendar'){
    const v=generation,uid=owner;
    agendaMount=root.NaiteaAppointments.mount({client,services,preparationOnly,familyBeta,isCurrent:()=>safe(v,uid),mutate,goFamilies:()=>d.go('familles'),goWorkshop:()=>d.createWorkshop?.(),openWorkshop:id=>d.openWorkshop?.(id),actionsHost:actions,initialView:calendarView,onPeriodChange:(day,view)=>{agendaDay=day;calendarView=view;},initialDay:agendaDay});panel.append(agendaMount);

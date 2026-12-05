@@ -15,13 +15,13 @@
  function create(){
   let client,uid='',generation=0,token='',panel,form,status,previewStatus,frame,link,conflictBox,base,model,loaded=false,saving=false,dirty=false,blocked=false,sequence=0,timer,previewTimer,subscription;
   let tabId;try{tabId=sessionStorage.getItem('naitea:profile-tab');if(!tabId){tabId=crypto.randomUUID();sessionStorage.setItem('naitea:profile-tab',tabId);}}catch{tabId=Math.random().toString(36).slice(2);}
-  const urls=new Set(),offerURLs=new Set();let photoURL='',photoSequence=0,previewSequence=0,previewDirty=true;
+  const urls=new Set(),offerURLs=new Set();let photoURL='',photoSequence=0,previewSequence=0,previewDirty=true,frameObserver;
   const node=(tag,value,cls)=>{const e=document.createElement(tag);if(value!==undefined)e.textContent=value;if(cls)e.className=cls;return e;};
   const button=(label,fn)=>{const b=node('button',label,'btn secondary');b.type='button';b.addEventListener('click',fn);return b;};
   const key=()=> 'naitea:profile-draft:v1:'+uid+':'+tabId;
   const safe=(g,owner)=>g===generation&&owner===uid;
   const say=value=>{if(status)status.textContent=value;};
-  function reset(){generation++;clearTimeout(timer);clearTimeout(previewTimer);previewSequence++;photoSequence++;urls.forEach(URL.revokeObjectURL);urls.clear();offerURLs.clear();photoURL='';previewDirty=true;token='';panel?.remove();uid='';panel=form=status=frame=base=model=null;loaded=saving=dirty=blocked=false;}
+  function reset(){generation++;clearTimeout(timer);clearTimeout(previewTimer);frameObserver?.disconnect();frameObserver=null;previewSequence++;photoSequence++;urls.forEach(URL.revokeObjectURL);urls.clear();offerURLs.clear();photoURL='';previewDirty=true;token='';panel?.remove();uid='';panel=form=status=frame=base=model=null;loaded=saving=dirty=blocked=false;}
   function values(){return Object.fromEntries([...form.elements].filter(e=>e.name&&e.type!=='file'&&e.type!=='submit').map(e=>[e.name,e.type==='checkbox'?e.checked:e.value]));}
   function fill(raw){for(const [name,value]of Object.entries(raw)){const e=form.elements.namedItem(name);if(!e)continue;if(e.type==='checkbox')e.checked=value===true;else e.value=value??'';}}
   function showProfile(p){const v={};for(const k of Object.keys(fields))v[k]=p[k]??'';v.public_details_enabled=p.public_details_enabled;v.google_reviews_visible=p.google_reviews_visible;for(const k of [...Object.keys(root.NaiteaProfessionalPage.fields),...root.NaiteaProfessionalPage.lists])v['detail_'+k]=Array.isArray(p.profile_details?.[k])?p.profile_details[k].join(', '):p.profile_details?.[k]||'';fill(v);}
@@ -48,8 +48,13 @@
    if(!frame||!base)return;let p;try{p=read();}catch{const v=values();p={...base,...Object.fromEntries(Object.keys(fields).map(k=>[k,v[k]])),profile_details:{...base.profile_details}};for(const k of Object.keys(root.NaiteaProfessionalPage.fields))p.profile_details[k]=String(v['detail_'+k]||'');for(const k of root.NaiteaProfessionalPage.lists)p.profile_details[k]=String(v['detail_'+k]||'').split(',').map(s=>s.trim()).filter(Boolean);}
    const view={...(model||{services:[],workshops:[]}),profile:p,portrait_url:form.elements.remove_portrait.checked?'':photoURL};
    // Render the public projection, so private drafts never masquerade as published offers.
-   let scroll=0;try{scroll=frame.contentWindow?.scrollY||0;}catch{}
-   frame.onload=()=>{try{frame.contentWindow.scrollTo(0,scroll);}catch{}};
+   frameObserver?.disconnect();frameObserver=null;const target=frame;
+   target.onload=()=>{try{
+    if(target!==frame||!target.isConnected)return;
+    const doc=target.contentDocument;doc.documentElement.style.minHeight=doc.body.style.minHeight='0';
+    const size=()=>{if(target!==frame||!target.isConnected)return;const main=doc.querySelector('main'),css=target.contentWindow.getComputedStyle(main);target.style.height=Math.ceil(main.getBoundingClientRect().height+parseFloat(css.marginTop||0)+parseFloat(css.marginBottom||0)+32)+'px';};
+    frameObserver=new ResizeObserver(size);frameObserver.observe(doc.body);size();doc.fonts.ready.then(size);
+   }catch{}};
    frame.srcdoc='<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta http-equiv="Content-Security-Policy" content="default-src &#39;none&#39;; style-src &#39;self&#39;; font-src &#39;self&#39;; img-src &#39;self&#39; blob:; base-uri &#39;none&#39;; form-action &#39;none&#39;"><link rel="stylesheet" href="/assets/professional-page.css"></head><body><main class="family-main">'+root.NaiteaProfessionalPage.render(view,{livePreview:true})+'</main></body></html>';
   }
   function changed(){dirty=true;sequence++;const local=draft();say(local===false?'Le brouillon local est indisponible. Garde cette page ouverte jusqu’à la confirmation d’enregistrement.':'Modifications en cours…');clearTimeout(timer);timer=setTimeout(save,650);clearTimeout(previewTimer);previewTimer=setTimeout(preview,180);}
@@ -94,7 +99,7 @@
   }
   function build(){
    panel=node('section',undefined,'card naitea-service-panel naitea-profile-workspace');panel.id='naiteaPreparationProfile';panel.append(node('h1','Ma fiche professionnelle'),node('p','Tes informations se sauvegardent automatiquement. L’aperçu montre ta fiche au fur et à mesure de la saisie.'));
-   status=node('p','Chargement de ta fiche…');status.setAttribute('role','status');panel.append(status);const grid=node('div',undefined,'naitea-profile-workspace-grid'),editor=node('section'),previewPanel=node('section',undefined,'naitea-profile-live');previewPanel.append(node('h2','Vue côté familles'));previewStatus=node('p','Chargement de l’aperçu…');previewPanel.append(previewStatus);frame=node('iframe');frame.title='Aperçu de ma fiche côté familles';frame.setAttribute('sandbox','allow-same-origin');previewPanel.append(frame);grid.append(editor,previewPanel);panel.append(grid);
+   status=node('p','Chargement de ta fiche…');status.setAttribute('role','status');panel.append(status);const grid=node('div',undefined,'naitea-profile-workspace-grid'),editor=node('section'),previewPanel=node('section',undefined,'naitea-profile-live');previewPanel.append(node('h2','Vue côté familles'));previewStatus=node('p','Chargement de l’aperçu…');previewPanel.append(previewStatus);frame=node('iframe');frame.title='Aperçu de ma fiche côté familles';frame.setAttribute('sandbox','allow-same-origin');frame.setAttribute('scrolling','no');previewPanel.append(frame);grid.append(editor,previewPanel);panel.append(grid);
    form=node('form');form.id='naiteaInlineProfileForm';form.noValidate=true;
    for(const [name,[label,type,max]]of Object.entries(fields)){const wrap=node('label',label),input=node('input');input.name=name;input.id='naiteaInline_'+name;input.type=type;input.maxLength=max;wrap.htmlFor=input.id;if(name==='google_rating'){input.min='1';input.max='5';input.step='0.1';}if(name==='google_review_count'){input.min='1';input.max='10000000';input.step='1';}wrap.append(input);form.append(wrap);}
    function checkbox(name,label){const wrap=node('label',undefined,'checkline'),input=node('input');input.type='checkbox';input.name=name;wrap.append(input,document.createTextNode(' '+label));form.append(wrap);}

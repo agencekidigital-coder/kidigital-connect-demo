@@ -34,6 +34,7 @@ import {createFamilyNoticeHandler} from '../server/family-notice.mjs';
 import {scheduledFamilyMail} from '../server/family-mail.mjs';
 import fontHandler from '../api/font.js';
 import draftHandler from '../api/review-reply.js';
+import {createWorkshopDescriptionHandler,workshopAIConfigured} from '../server/workshop-description.mjs';
 import videoSizes from '../dist/video-sizes.json' with { type: 'json' };
 import buildInfo from '../dist/build-info.json' with { type: 'json' };
 
@@ -50,6 +51,7 @@ const invoiceAutomationHandler=createInvoiceAutomationHandler();
 const googleCalendarHandler=createGoogleCalendarHandler();
 const accountHandler = createAccountHandler();
 const professionalProfileHandler=createProfessionalProfileHandler();
+const workshopDescriptionHandler=createWorkshopDescriptionHandler();
 const accountExportHandler = createAccountExportHandler();
 const familyBookingSettingsHandler=createFamilyBookingSettingsHandler();
 const bookingConnectionCheckHandler=createBookingConnectionCheckHandler();
@@ -232,6 +234,7 @@ async function route(request, env, ctx, pathname) {
   if (pathname === '/api/stripe-test-connect') return stripeTestHandler(request,env);
   if(['/api/google-calendar','/api/google-calendar/callback'].includes(pathname))return googleCalendarHandler(request,env);
   if (pathname === '/api/workshops') return workshopsHandler(request, env);
+  if (pathname === '/api/workshop-description') return workshopDescriptionHandler(request, env);
   if (pathname === '/api/service-description') {
     const config=bookingConfig(env);
     if(!config||url.origin!==config.origin||env.NAITEA_SERVICE_AI_ENABLED!=='true')return json({error:'Aide IA non activée pour cette bêta.'},503);
@@ -271,7 +274,7 @@ async function route(request, env, ctx, pathname) {
   if (pathname === '/api/deployment') {
     const persistence = env.NAITEA_AUTH_ENABLED === 'true' && env.NAITEA_WORKSHOPS_ENABLED === 'true' && !!publicConfig.readPublicConfig(env);
     const familyBeta=bookingConfig(env)?.mode==='family'&&url.origin===bookingConfig(env).origin;
-    return json({ ...capabilities, googleCalendarConfigured:calendarConfigured(env),commit:buildInfo.commit, businessData:persistence?'account-business-data':'fictional-browser-only', preparationOnly: preparationOnly(env), professionalSetup: preparationOnly(env) && persistence && accessEnabled(env), servicePersistence: persistence, publicProfilePersistence: persistence, familyProfile:familyProfileEnabled(env), familyProfileReadOnly:familyProfileEnabled(env)&&!familyBeta, familyBookingSetup:familyBookingSetupEnabled(env),familyBeta, publicFamilyProfileConfigured:publicFamilyProfileConfigured(env), professionalDataExport:accountExportEnabled(env), privacyNoticeVersion:PRIVACY_VERSION, billingProfileSetup:billingSetupEnabled(env),
+    return json({ ...capabilities, remoteAI:workshopAIConfigured(env),workshopDescriptionAI:workshopAIConfigured(env),googleCalendarConfigured:calendarConfigured(env),commit:buildInfo.commit, businessData:persistence?'account-business-data':'fictional-browser-only', preparationOnly: preparationOnly(env), professionalSetup: preparationOnly(env) && persistence && accessEnabled(env), servicePersistence: persistence, publicProfilePersistence: persistence, familyProfile:familyProfileEnabled(env), familyProfileReadOnly:familyProfileEnabled(env)&&!familyBeta, familyBookingSetup:familyBookingSetupEnabled(env),familyBeta, publicFamilyProfileConfigured:publicFamilyProfileConfigured(env), professionalDataExport:accountExportEnabled(env), privacyNoticeVersion:PRIVACY_VERSION, billingProfileSetup:billingSetupEnabled(env),
       cohortAccess:accessEnabled(env), testInvoicesAvailable:checkoutEnabled(env)&&url.origin===bookingConfig(env)?.origin, testInvoicesConfigured:testInvoicesEnabled(env)&&url.origin===bookingConfig(env)?.origin, manualReceiptsConfigured:manualReceiptsEnabled(env)&&url.origin===bookingConfig(env)?.origin, workshopCheckoutConfigured:checkoutEnabled(env)&&url.origin===bookingConfig(env)?.origin, realBookings: !!bookingConfig(env) && url.origin===bookingConfig(env).origin, workshopPublication: (!preparationOnly(env)||familyProfileEnabled(env)) && env.NAITEA_PUBLICATION_ENABLED === 'true' && persistence, workshopPersistence: persistence, accountProfile: env.NAITEA_AUTH_ENABLED === 'true' && env.NAITEA_PROFILE_ENABLED === 'true' && !!publicConfig.readPublicConfig(env) });
   }
   if (pathname === '/api/public-config') {

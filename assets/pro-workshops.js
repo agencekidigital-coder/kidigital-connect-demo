@@ -268,6 +268,8 @@ function create(d){
 
     d.showModal(w?'Modifier mon atelier':'Créer un atelier',w?.status==='published'?'Les modifications sont enregistrées sur l’atelier publié. Avec des inscriptions confirmées, l’horaire et le tarif restent protégés.':preparationOnly?'Enregistre ton brouillon pour le retrouver dans ton aperçu privé côté familles.':'Enregistre ton brouillon, puis publie-le lorsque tout est prêt.',container.innerHTML);
     const active=el('naiteaPrivateWorkshopForm');fields(active);
+    const draftVersion=revision,draftOwner=owner;
+    root.NaiteaWorkshopDrafting?.attach({form:active,client,owner:draftOwner,isCurrent:()=>revision===draftVersion&&owner===draftOwner});
     active.addEventListener('change',event=>{syncReminders(active,event.target);fields(active);});
     active.elements.price.addEventListener('input',()=>syncPayment(active));
     const status=text('p','');status.setAttribute('role','status');active.querySelector('.modalfooter').append(status);active.elements.title?.focus();
@@ -297,7 +299,7 @@ function create(d){
       if(sourceFile&&!selected){status.textContent='La photo n’est pas prête.';return;}
       const photo=selected, removePhoto=removeInput.checked;
       let payload;try{payload=toPayload(active,w);}catch(error){status.textContent=error.message;return;}
-      const version=revision,controls=[...active.elements],previousDisabled=controls.map(field=>field.disabled);busy=true;
+      const version=revision,controls=[...active.elements],previousDisabled=controls.map(field=>field.disabled&&field.dataset.aiBusy!=='true');busy=true;active.dataset.panelSaving='true';
       for(const field of controls)field.disabled=true;status.textContent='Enregistrement…';
       try{
         const result=await api(w?'PATCH':'POST',payload,version);if(!result)return;
@@ -327,7 +329,7 @@ function create(d){
         root.NaiteaProfileEditor?.changed();
         closePrivate();if(d.isPage())decorate();
       }catch(error){if(version===revision){if(error.known){status.textContent=error.message;}else{uncertain=true;message='Enregistrement non confirmé. Actualise avant toute nouvelle tentative.';closePrivate();if(d.isPage())decorate();}}}
-      finally{if(version===revision){busy=false;if(active.isConnected)controls.forEach((field,i)=>field.disabled=previousDisabled[i]);if(d.isPage())decorate();}}
+      finally{if(version===revision){busy=false;active.dataset.panelSaving='false';if(active.isConnected)controls.forEach((field,i)=>field.disabled=previousDisabled[i]||field.dataset.aiBusy==='true');if(d.isPage())decorate();}}
     });
   }
   function button(label,action){const b=text('button',label);b.type='button';b.className='btn secondary';b.addEventListener('click',action);return b;}

@@ -7,6 +7,8 @@
     "nodejs_compat"
   ],
   "workers_dev": true,
+  "ai": { "binding": "AI", "remote": false },
+  "ratelimits": [{ "name": "WORKSHOP_AI_RATE_LIMITER", "namespace_id": "194101", "simple": { "limit": 6, "period": 60 } }],
   "triggers": { "crons": ["* * * * *"] },
   "assets": {
     "directory": "./dist/public",
@@ -19,6 +21,7 @@
     "command": "npm test && npm run build:cloudflare"
   },
   "vars": {
+    "NAITEA_WORKSHOP_AI_ENABLED": "true",
     "NAITEA_BETA_SETUP_ONLY": "false",
     "NAITEA_GOOGLE_CALENDAR_ENABLED": "true",
     "NAITEA_FAMILY_PROFILE_ENABLED": "true",
@@ -46,6 +49,7 @@
   },
   "previews": {
     "vars": {
+      "NAITEA_WORKSHOP_AI_ENABLED": "false",
       "NAITEA_BETA_SETUP_ONLY": "true",
       "NAITEA_GOOGLE_CALENDAR_ENABLED": "false",
       "NAITEA_FAMILY_PROFILE_ENABLED": "true",
