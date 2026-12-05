@@ -3,7 +3,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
 const {sdk,service,workshops,A,B}=require('./browser-workspace-ux.cjs');
 const BASE=process.env.BASE_URL||'http://127.0.0.1:4194',OUT='/workspace/artifacts/naitea-enhancements-2026-12-04';
 if(!['127.0.0.1','localhost'].includes(new URL(BASE).hostname))throw Error('Local fixtures only');
-const initial={business_name:'Camille Accompagnement',public_details_enabled:true,public_email:'pro@example.test',public_phone:'+33612345678',public_website:null,public_google_url:null,google_reviews_visible:false,google_rating:null,google_review_count:null,profile_details:{job:'Doula',city:'Lille',approach:'Un accompagnement adapté à votre famille.'},profile_revision:randomUUID(),public_profile_path:'/professionnelle/camille-accompagnement/doula/lille',workshop_catalog_slug:'cabinet-a'};
+const initial={business_name:'Camille Accompagnement',public_details_enabled:true,public_email:'pro@example.test',public_phone:'+33612345678',public_website:null,public_google_url:null,google_reviews_visible:false,google_rating:null,google_review_count:null,profile_details:{job:'Doula',city:'Lille',approach:'Un accompagnement adapté à votre famille.'},profile_revision:randomUUID(),public_profile_path:'/professionnelle/camille-accompagnement-doula-lille',workshop_catalog_slug:'cabinet-a'};
 (async()=>{
  fs.mkdirSync(OUT,{recursive:true});const browser=await chromium.launch({executablePath:'/usr/bin/chromium',args:['--no-sandbox']}),report=[],errors=[],blocked=[];
  try{for(const viewport of [{width:1440,height:1000},{width:390,height:844},{width:320,height:820}]){

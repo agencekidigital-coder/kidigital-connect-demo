@@ -61,14 +61,14 @@ export function createProfessionalFamilyHandler({fetchImpl=globalThis.fetch}={})
     model.truncated=services.length>100||workshops.length>100;
    }
   }else{
-   const match=/^\/professionnelle\/([a-z0-9-]{1,180}(?:\/[a-z0-9-]{1,80}\/[a-z0-9-]{1,80})??)(?:\/photo\/(portrait|services|workshops)(?:\/([a-f0-9-]{36}))?)?$/.exec(url.pathname);
+   const match=/^\/professionnelle\/([a-z0-9-]{1,260}(?:\/[a-z0-9-]{1,80}\/[a-z0-9-]{1,80})??)(?:\/photo\/(portrait|services|workshops)(?:\/([a-f0-9-]{36}))?)?$/.exec(url.pathname);
    if(!match||match[1].length>260||match[1].split('/').some(s=>!SLUG.test(s))||url.search||match[2]&&((match[2]==='portrait')===!!match[3])||match[3]&&!UUID.test(match[3]))return fail(404);
    const service=env.NAITEA_BOOKING_SUPABASE_SECRET;
    if(!publicFamilyProfileConfigured(env))return fail(503);
    providerHeaders={apikey:service,Accept:'application/json'};
    model=await read('/rest/v1/rpc/naitea_professional_family_page',providerHeaders,2*1024*1024,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({p_slug:match[1]})});
    if(!model||!UUID.test(model.owner_id)||model.profile?.public_details_enabled!==true||!SLUG.test(model.profile.workshop_catalog_slug||'')||!Array.isArray(model.services)||!Array.isArray(model.workshops)||model.services.some(s=>!UUID.test(s.id)||s.status!=='active')||model.workshops.some(w=>!UUID.test(w.id)||w.status!=='published'))return fail(404);
-   if(!match[1].includes('/')&&model.profile.workshop_catalog_slug!==match[1])return fail(404);
+   if(!match[1].includes('/')&&model.profile.workshop_catalog_slug!==match[1]&&model.resolved_route!==match[1])return fail(404);
    const canonical=model.profile.public_profile_path||'/professionnelle/'+model.profile.workshop_catalog_slug;
    if(!/^\/professionnelle\/[a-z0-9]+(?:-[a-z0-9]+)*(?:\/[a-z0-9]+(?:-[a-z0-9]+)*\/[a-z0-9]+(?:-[a-z0-9]+)*)?$/.test(canonical)||canonical.length>280)return fail(404);
    const suffix=match[2]?'/photo/'+match[2]+(match[3]?'/'+match[3]:''):'';
