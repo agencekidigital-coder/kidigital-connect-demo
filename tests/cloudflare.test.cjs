@@ -280,6 +280,7 @@ test('the canonical production sitemap and HTML share eligibility with the serve
     const name = new URL(url).pathname.split('/').at(-1);
     if (name === 'naitea_search_urls') {
       assert.equal(init.headers.apikey, env.NAITEA_BOOKING_SUPABASE_SECRET);
+    assert.equal(init.redirect, 'manual');
       const { p_path, p_kind, p_page, p_workshops, p_services } = JSON.parse(init.body);
       assert.equal(p_services, true);
       assert.equal(p_workshops, true);

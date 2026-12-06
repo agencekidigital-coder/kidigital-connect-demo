@@ -31,7 +31,7 @@ async function dynamicPages(env, kind = null, page = 1, path = null) {
   const config = publicConfig.readPublicConfig(env);
   const booking = bookingConfig(env);
   const response = await fetch(config.url + '/rest/v1/rpc/naitea_search_urls', {
-    method: 'POST', redirect: 'error', signal: AbortSignal.timeout(8000),
+    method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(8000),
     headers: { apikey: env.NAITEA_BOOKING_SUPABASE_SECRET, 'Content-Type': 'application/json', Accept: 'application/json' },
     body: JSON.stringify({ p_path: path, p_kind: kind, p_page: page,
       p_workshops: env.NAITEA_PUBLICATION_ENABLED === 'true',
