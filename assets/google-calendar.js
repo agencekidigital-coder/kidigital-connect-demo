@@ -1,6 +1,6 @@
 (function(){
  'use strict';if(document.body?.dataset.page!=='google-calendar')return;
- const $=id=>document.getElementById(id);let client,owner='',generation=0,state=null,busy=false;const controllers=new Set();
+ const $=id=>document.getElementById(id);let client,owner='',generation=0,state=null,busy=false,whatsappView=null;const controllers=new Set();
  const errors={
   CALENDAR_NOT_CONFIGURED:'La connexion Google est encore en préparation.',AUTH_REQUIRED:'Reconnecte-toi à ton compte professionnel.',ACCESS_REQUIRED:'Ton accès à la bêta doit être actif.',
   CALENDAR_SYNC_UNAVAILABLE:'La synchronisation n’a pas abouti. Actualise puis réessaie.',
@@ -34,7 +34,7 @@
   $('calendarSync').disabled=busy||!state?.configured||!state?.connected;
   $('calendarDisconnect').disabled=busy||!state?.connected;
  }
- function reset(){generation++;controllers.forEach(c=>c.abort());controllers.clear();owner='';state=null;busy=false;$('calendarOwner').textContent='';$('calendarState').textContent='Vérification de ta connexion…';$('calendarResult').textContent='';$('calendarConfiguration').hidden=true;$('calendarLogin').hidden=true;controls();}
+ function reset(){whatsappView?.dispose();whatsappView=null;generation++;controllers.forEach(c=>c.abort());controllers.clear();owner='';state=null;busy=false;$('calendarOwner').textContent='';$('calendarState').textContent='Vérification de ta connexion…';$('calendarResult').textContent='';$('calendarConfiguration').hidden=true;$('calendarLogin').hidden=true;controls();}
  async function api(snapshot,action=null){
   const session=await client.auth.getSession();if(snapshot!==generation||!session.data?.session?.access_token||session.data.session.user?.id!==owner)throw Error('Connexion à vérifier.');
   const controller=new AbortController();controllers.add(controller);const timer=setTimeout(()=>controller.abort(),60000);
@@ -46,7 +46,8 @@
    await refresh(snapshot);if(snapshot!==generation)return;$('calendarResult').textContent=kind==='disconnect'?'Google Agenda est déconnecté.':result.code==='PENDING'?'Les premiers événements sont synchronisés. La suite sera traitée automatiquement.':result.code==='DISCONNECTED'?'Connecte d’abord ton agenda Google.':'Tes disponibilités et tes événements ont été synchronisés.';
   }catch(e){if(snapshot===generation)$('calendarResult').textContent=e.message;}finally{if(snapshot===generation){busy=false;controls();}}
  }
- async function load(snapshot){try{const result=await client.auth.getUser();if(snapshot!==generation)return;if(result.error||!result.data?.user){$('calendarState').textContent='Connecte-toi pour gérer ton agenda.';$('calendarLogin').hidden=false;return;}owner=result.data.user.id;$('calendarOwner').textContent=result.data.user.email||'';await refresh(snapshot);if(callbackResult){const code=callbackResult;callbackResult=null;if(code==='connected'&&state?.connected&&state.configured)await action('sync');else $('calendarResult').textContent=code==='cancelled'?'Connexion annulée.':Object.hasOwn(callbackErrors,callbackReason)?callbackErrors[callbackReason]:'La connexion n’a pas abouti. Réessaie depuis ce bouton.';}}catch(e){if(snapshot===generation)$('calendarState').textContent=e.message;}finally{if(snapshot===generation)controls();}}
+ async function load(snapshot){try{const result=await client.auth.getUser();if(snapshot!==generation)return;if(result.error||!result.data?.user){$('calendarState').textContent='Connecte-toi pour gérer ton agenda.';$('calendarLogin').hidden=false;return;}owner=result.data.user.id;$('calendarOwner').textContent=result.data.user.email||'';if(rootWhatsApp())whatsappView=window.NaiteaWhatsApp.mount($('whatsappWorkspace'),{client,owner,isCurrent:()=>snapshot===generation});await refresh(snapshot);if(callbackResult){const code=callbackResult;callbackResult=null;if(code==='connected'&&state?.connected&&state.configured)await action('sync');else $('calendarResult').textContent=code==='cancelled'?'Connexion annulée.':Object.hasOwn(callbackErrors,callbackReason)?callbackErrors[callbackReason]:'La connexion n’a pas abouti. Réessaie depuis ce bouton.';}}catch(e){if(snapshot===generation)$('calendarState').textContent=e.message;}finally{if(snapshot===generation)controls();}}
+ function rootWhatsApp(){return window.NaiteaWhatsApp&&$('whatsappWorkspace');}
  function schedule(){reset();const snapshot=generation;setTimeout(()=>load(snapshot),0);}
  for(const [id,kind]of [['Connect','connect'],['Sync','sync'],['Disconnect','disconnect']])$('calendar'+id).addEventListener('click',()=>action(kind));$('calendarReload').addEventListener('click',()=>{if(!busy)schedule();});
  async function start(){try{const r=await fetch('/api/public-config',{cache:'no-store'}),config=await r.json();if(!r.ok||!/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(config?.url)||typeof config.publishableKey!=='string')throw Error();const sdk=await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/+esm');client=sdk.createClient(config.url,config.publishableKey);client.auth.onAuthStateChange((event,session)=>{if(owner===session?.user?.id&&['TOKEN_REFRESHED','SIGNED_IN','USER_UPDATED'].includes(event))return;schedule();});schedule();}catch{$('calendarState').textContent='Connexion indisponible. Recharge la page pour réessayer.';}}
