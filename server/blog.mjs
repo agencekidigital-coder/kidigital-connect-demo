@@ -75,27 +75,10 @@ const pages = new Map([
   ...articles.map(article => [`/blog/${article.slug}`, { ...article, body: renderArticle(article) }]),
 ]);
 
-function publicBlog(request) {
-  return new URL(request.url).origin === origin && articles.length > 0;
-}
-
-export function blogIndexable(request) {
-  return publicBlog(request) && pages.has(new URL(request.url).pathname);
-}
-
-export function blogRobots(request) {
-  const robots = 'User-agent: *\nDisallow: /\n';
-  if (!publicBlog(request)) return robots;
-  const assets = ['/assets/blog.css', '/assets/landing/landing.css', '/assets/landing/SourceSans3-Variable.woff2',
-    '/assets/berceau/typographie/NaiteaTitres-Semibold.woff2', '/assets/berceau/transparent/naitea-logo.png'];
-  return robots + ['Allow: /blog$', 'Allow: /blog/', ...assets.map(path => `Allow: ${path}$`),
-    `Sitemap: ${origin}/sitemap.xml`, ''].join('\n');
-}
-
-export function blogSitemap(request) {
-  const locations = publicBlog(request) ? [...pages.keys()].map(path => `<url><loc>${origin}${path}</loc></url>`).join('') : '';
-  return `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${locations}</urlset>\n`;
-}
+export const blogSearchPages = orderedArticles.length ? [
+  { path: '/blog', lastmod: orderedArticles[0].date },
+  ...orderedArticles.map(article => ({ path: `/blog/${article.slug}`, lastmod: article.date })),
+] : [];
 
 export function blogResponse(request, pathname) {
   const canonicalPath = pathname.replace(/\/$/, '');
@@ -104,7 +87,7 @@ export function blogResponse(request, pathname) {
   if (pathname !== canonicalPath || new URL(request.url).pathname !== canonicalPath) {
     return new Response(null, { status: 308, headers: { Location: canonicalPath } });
   }
-  const title = canonicalPath === '/blog' ? page.title : `${page.title} | Naïtea`;
+  const title = page.seoTitle ?? page.title;
   return new Response(`<!doctype html>
 <html lang="fr">
 <head>

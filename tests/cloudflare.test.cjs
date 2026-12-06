@@ -147,14 +147,19 @@ test('the blog is reachable from the landing and previews stay out of search', a
   const redirect = await request('/blog/');
   assert.equal(redirect.status, 308);
   assert.equal(redirect.headers.get('Location'), '/blog');
-  const articlePath = '/blog/logiciel-gestion-perinatalite';
+  const articlePath = '/blog/logiciel-gestion-perinatalite-definition';
   const article = await request(articlePath);
   assert.equal(article.status, 200);
   assert.equal(article.headers.get('X-Robots-Tag'), 'noindex, nofollow');
-  assert.match(await article.text(), /<a href="https:\/\/vokko\.fr\/">Vokko<\/a>/);
+  const articleHtml = await article.text();
+  assert.match(articleHtml, /<h1>Logiciel de gestion périnatalité : la définition claire<\/h1>/);
+  assert.match(articleHtml, /<title>Logiciel de gestion périnatalité : définition<\/title>/);
+  assert.match(articleHtml, /name="description" content="Logiciel de gestion périnatalité : définition, fonctionnement et usage pour sages-femmes, doulas et accompagnants parentaux\."/);
+  assert.match(articleHtml, /<a href="https:\/\/vokko\.fr\/">Vokko<\/a>/);
   const live = path => worker.fetch(new Request('https://naitea.fr' + path), environment(), {});
-  assert.equal((await live(articlePath)).headers.get('X-Robots-Tag'), 'index, follow');
-  assert.match(await (await live('/sitemap.xml')).text(), /<loc>https:\/\/naitea\.fr\/blog\/logiciel-gestion-perinatalite<\/loc>/);
+  assert.equal((await live('/blog')).headers.get('X-Robots-Tag'), null);
+  assert.equal((await live(articlePath)).headers.get('X-Robots-Tag'), null);
+  assert.match(await (await live('/sitemap.xml')).text(), /<loc>https:\/\/naitea\.fr\/blog\/logiciel-gestion-perinatalite-definition<\/loc>/);
   assert.equal((await request('/blog/article-inexistant')).status, 404);
   assert.equal((await request('/blog', {}, 'HEAD')).body, null);
   assert.equal((await request('/assets/blog.css')).status, 200);
@@ -287,3 +292,80 @@ test('beta welcome reflects connected storage and guide sections are actual loca
 
 
 test('cohort and founder routes have independent gates and frame-protected pages',async()=>{for(const route of ['/api/access','/api/admin','/api/admin/support']){const r=await request(route);assert.equal(r.status,423);assert.equal((await r.json()).code,'ACCESS_DISABLED');}for(const route of ['/invitation','/administration']){const r=await request(route);assert.equal(r.status,200);assert.equal(r.headers.get('X-Frame-Options'),'DENY');assert.equal(r.headers.get('Referrer-Policy'),'no-referrer');assert(r.headers.get('Content-Security-Policy').includes("default-src 'none'"));}for(const f of ['administration.html','invitation.html','assets/cohort-access.js','assets/cohort-access.css'])assert(manifest.files.includes(f));const flags=await(await request('/api/deployment')).json();assert.equal(flags.cohortAccess,false);});
+
+test('the canonical production sitemap and HTML share eligibility with the server projection', async t => {
+  const config = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../wrangler.jsonc')));
+  const env = environment({ ...config.vars, SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_' + 'p'.repeat(30),
+    NAITEA_BOOKING_SUPABASE_SECRET: 'sb_secret_' + 's'.repeat(30),
+    NAITEA_TURNSTILE_SECRET_KEY: 'synthetic-turnstile-secret', NAITEA_BOOKING_BREVO_KEY: 'synthetic-brevo-key' });
+  const get = (p, method = 'GET', origin = 'https://naitea.fr') =>
+    worker.fetch(new Request(origin + p, { method }), env, { waitUntil() {} });
+  const workshop = '/atelier/massage-bebe';
+  let listed = true;
+  let offline = false;
+  let large = false;
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    const name = new URL(url).pathname.split('/').at(-1);
+    if (name === 'naitea_search_urls') {
+      assert.equal(init.headers.apikey, env.NAITEA_BOOKING_SUPABASE_SECRET);
+      const { p_path, p_kind, p_page, p_workshops, p_services } = JSON.parse(init.body);
+      assert.equal(p_services, true);
+      assert.equal(p_workshops, true);
+      if (offline) return new Response(null, { status: 503 });
+      if (large && p_kind === null) return Response.json({ rows: [], counts: { ateliers: 1001 } });
+      if (listed && (!p_path || p_path === workshop) && p_page === 1) return Response.json({
+        rows: [{ path: workshop, lastmod: '2026-01-02T03:04:05Z' }], counts: { ateliers: 1 },
+      });
+      return Response.json({ rows: [], counts: {} });
+    }
+    if (name === 'naitea_public_workshop_slug') return Response.json({
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', slug: 'massage-bebe', title: 'Massage bébé',
+      starts_at: '2099-12-10T10:00:00Z', capacity: 6, price_cents: 0, modality: 'video',
+    });
+    if (name === 'naitea_family_booking_context') return Response.json(null);
+    throw Error('Unexpected mocked call: ' + name);
+  });
+  const robots = await get('/robots.txt');
+  assert.match(await robots.text(), /Sitemap: https:\/\/naitea.fr\/sitemap.xml/);
+  const sitemap = await get('/sitemap.xml');
+  assert.equal(sitemap.status, 200);
+  assert.equal(sitemap.headers.get('Content-Type'), 'application/xml; charset=utf-8');
+  assert.equal(sitemap.headers.get('X-Robots-Tag'), null);
+  const xml = await sitemap.text();
+  assert.match(xml, /<loc>https:\/\/naitea.fr\/<\/loc>/);
+  assert.match(xml, /<loc>https:\/\/naitea.fr\/atelier\/massage-bebe<\/loc><lastmod>2026-01-02T03:04:05.000Z<\/lastmod>/);
+  assert.equal((await get('/sitemap.xml', 'HEAD')).body, null);
+  for (const p of ['/', workshop]) {
+    const page = await get(p);
+    assert.equal(page.status, 200);
+    assert.equal(page.headers.get('X-Robots-Tag'), null);
+    const html = await page.text();
+    assert.match(html, /name="robots" content="index, follow"/);
+    assert(html.includes('rel="canonical" href="https://naitea.fr' + p + '"'));
+    assert.match(html, /<h1(?:\s|>)/);
+  }
+  for (const p of ['/connexion.html', '/compte', '/decouvrir', '/annuaire', '/blog?embed=1', '/?embed=1', workshop + '?embed=1']) {
+    assert.equal((await get(p)).headers.get('X-Robots-Tag'), 'noindex, nofollow', p);
+  }
+  assert.equal((await get('/api/account')).status, 401);
+  assert.equal((await get('/api/workshops')).status, 401);
+  assert.match(await (await get('/robots.txt', 'GET', 'https://preview.workers.dev')).text(), /Disallow: \//);
+  assert.doesNotMatch(await (await get('/sitemap.xml', 'GET', 'https://preview.workers.dev')).text(), /<loc>/);
+
+  listed = false;
+  assert.doesNotMatch(await (await get('/sitemap.xml')).text(), /massage-bebe/);
+  assert.equal((await get(workshop)).headers.get('X-Robots-Tag'), 'noindex, nofollow');
+
+  listed = true;
+  large = true;
+  const index = await (await get('/sitemap.xml')).text();
+  assert.match(index, /<sitemapindex /);
+  assert.match(index, /sitemap-pages-1.xml/);
+  assert.match(index, /sitemap-ateliers-2.xml/);
+  assert.match(await (await get('/sitemap-ateliers-1.xml')).text(), /massage-bebe/);
+  assert.equal((await get('/sitemap-ateliers-3.xml')).status, 404);
+
+  offline = true;
+  assert.equal((await get('/sitemap.xml')).status, 503);
+  assert.equal((await get('/')).headers.get('X-Robots-Tag'), null);
+});

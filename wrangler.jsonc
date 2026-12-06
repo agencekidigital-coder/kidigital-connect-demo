@@ -32,6 +32,7 @@
     "NAITEA_COHORT_ACCESS_ENABLED": "true",
     "NAITEA_WORKSHOPS_ENABLED": "true",
     "NAITEA_PUBLICATION_ENABLED": "true",
+    "NAITEA_DYNAMIC_SITEMAP_ENABLED": "true",
     "SUPABASE_URL": "https://eedbpqawsrkopoonqpbx.supabase.co",
     "NAITEA_BOOKING_ORIGIN": "https://naitea.fr",
     "NAITEA_TURNSTILE_SITE_KEY": "0x4AAAAAAGTHf55e8Mb1ah3c",
