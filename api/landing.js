@@ -1,5 +1,6 @@
 // Public marketing page. No account, contact, payment or database operation.
 const fs = require('node:fs'), path = require('node:path'), crypto = require('node:crypto');
+const { homeGraph, serialize } = require('../server/structured-data.cjs');
 const templatePath = path.join(__dirname, '..', 'marketing', 'landing.html');
 function originFor(req, env) {
   if (env.NAITEA_PUBLIC_ORIGIN && env.VERCEL_ENV === 'production') {
@@ -31,16 +32,8 @@ function createHandler({ env = process.env, readTemplate = () => fs.readFileSync
     }
     const summaryItems = ['Ateliers, rendez-vous et réservations en ligne.', 'Un CRM pour suivre vos familles.', 'Communication, bons cadeaux et facturation.'];
     const summary = 'Naïtea, logiciel tout en 1 pour les pros de la périnatalité, de la parentalité et de la petite enfance. ' + summaryItems.join(' ') + ' Cet aperçu utilise des données fictives, sans paiement ni email réel.';
-    const schema = { '@context': 'https://schema.org', '@graph': [
-      { '@type': 'Organization', '@id': canonical + '#organisation', name: 'Naïtea', url: canonical, logo: origin + '/assets/berceau/transparent/naitea-logo.png', founder: { '@type': 'Person', name: 'Laureen' } },
-      { '@type': 'WebPage', '@id': canonical + '#page', url: canonical, name: 'Logiciel tout en 1 périnatalité et parentalité | Naïtea', inLanguage: 'fr-FR', description: 'Ateliers, rendez-vous, familles, facturation et communication dans un même espace professionnel.', abstract: summary, publisher: { '@id': canonical + '#organisation' }, mainEntity: { '@id': canonical + '#application' } },
-      { '@type': 'WebApplication', '@id': canonical + '#application', name: 'Naïtea', url: canonical, applicationCategory: 'BusinessApplication', operatingSystem: 'Web', inLanguage: 'fr-FR', description: 'Logiciel pour les professionnelles et professionnels de la périnatalité, de la parentalité et de la petite enfance.', featureList: ['Gestion des ateliers collectifs', 'Rendez-vous individuels', 'Fiche professionnelle', 'Suivi des familles', 'Studio de communication', 'Bons cadeaux personnalisables'], publisher: { '@id': canonical + '#organisation' } },
-      ...[
-        ['pro', 'Démonstration de l’espace professionnel Naïtea', 'Calendrier, ateliers, disponibilités, familles, studio et bons cadeaux. Enregistrement commenté en français avec des données fictives.', 'PT34S'],
-        ['familles', 'Démonstration de la fiche visible par les familles', 'Présentation de la professionnelle, ateliers et rendez-vous individuels. Voix et sous-titres français. Réservations et paiements de démonstration.', 'PT35.625S']
-      ].map(([id, name, description, duration]) => ({ '@type': 'VideoObject', '@id': canonical + '#video-' + id, name, description, inLanguage: 'fr-FR', contentUrl: origin + '/assets/landing/demo-' + id + '.mp4', thumbnailUrl: origin + '/assets/landing/demo-' + id + '-poster.jpg', uploadDate: '2026-11-21', duration, publisher: { '@id': canonical + '#organisation' } }))
-    ] };
-    const values = { ORIGIN: origin, CANONICAL: canonical, ROBOTS: 'noindex, nofollow', YEAR: new Intl.DateTimeFormat('fr-FR', { year: 'numeric', timeZone: 'Europe/Paris' }).format(new Date()), SUMMARY_ITEMS: summaryItems.map(text => '<li>' + text + '</li>').join(''), SCHEMA: JSON.stringify(schema).replace(/</g, '\\u003c') };
+    const schema = homeGraph(canonical, origin, summary);
+    const values = { ORIGIN: origin, CANONICAL: canonical, ROBOTS: 'noindex, nofollow', YEAR: new Intl.DateTimeFormat('fr-FR', { year: 'numeric', timeZone: 'Europe/Paris' }).format(new Date()), SUMMARY_ITEMS: summaryItems.map(text => '<li>' + text + '</li>').join(''), SCHEMA: serialize(schema) };
     let template = readTemplate();
     // Layout examples requested for review only. Never publish them as customer evidence.
     if (isProduction) template = template.replace(/<!-- preview-testimonials:start -->[\s\S]*?<!-- preview-testimonials:end -->/g, '');

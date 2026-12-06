@@ -120,7 +120,7 @@ naiteaLoadAuth();`);
   const landingSources = ['marketing/landing.html', 'api/landing.js'];
   const contentHash = createHash('sha256');
   for (const file of landingSources) contentHash.update(fs.readFileSync(path.join(ROOT, file)));
-  let landingLastmod = contentHash.digest('hex') === '394de9e8185380ed8559d9ae39c2deb91f65ea1895b5f4eb74e7dc98a43f7323'
+  let landingLastmod = contentHash.digest('hex') === '48bd98d6473ea9c562320a10b53793f15b054e8ef845e1f5afa8a2b34ccfea26'
     ? '2026-12-06T13:41:35Z' : null;
   try {
     const git = args => execFileSync('git', args,

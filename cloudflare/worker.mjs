@@ -1,3 +1,4 @@
+import structuredData from '../server/structured-data.cjs';
 import { blogResponse } from '../server/blog.mjs';
 import {createGoogleCalendarHandler,calendarConfigured,scheduledCalendarSync,calendarAfterMutation} from '../server/google-calendar.mjs';
 import {createInvoiceAutomationHandler} from '../server/invoice-automation.mjs';
@@ -218,7 +219,7 @@ async function font(request, env, ctx) {
   return response;
 }
 
-async function route(request, env, ctx, pathname) {
+async function route(request, env, ctx, pathname, setSchema) {
   const url = new URL(request.url);
   if (!pathname) return json({ error: 'Adresse invalide.' }, 400);
   if (pathname === '/api/launch-waitlist') return launchWaitlist(request, env);
@@ -238,7 +239,7 @@ async function route(request, env, ctx, pathname) {
   if (pathname === '/api/account') return accountHandler(request, env);
   if(pathname==='/api/professional-profile')return professionalProfileHandler(request,env);
   if (pathname === '/api/account/export') return accountExportHandler(request, env);
-  if(pathname==='/api/family-preview'||pathname.startsWith('/professionnelle/'))return professionalFamilyHandler(request,env);
+  if(pathname==='/api/family-preview'||pathname.startsWith('/professionnelle/'))return professionalFamilyHandler(request,env,setSchema);
   if (['/api/access','/api/admin','/api/admin/support'].includes(pathname)) return accessHandler(request,env);
   if (pathname === '/api/stripe-test-connect') return stripeTestHandler(request,env);
   if(['/api/google-calendar','/api/google-calendar/callback'].includes(pathname))return googleCalendarHandler(request,env);
@@ -258,11 +259,11 @@ async function route(request, env, ctx, pathname) {
   if(pathname==='/api/stripe-test-webhook'||pathname==='/reservation/paiement'||pathname==='/api/workshop-payment-sync')return workshopPaymentHandler(request,env,pathname);
   if(pathname==='/reservation/confirmer')return bookingHandler(request,env);
   const appointmentMatch=/^\/(?:accompagnement\/([a-f0-9-]{36})|(accompagnement-[a-z0-9]+(?:-[a-z0-9]+)*))(?:\/(photo))?$/.exec(pathname);
-  if(appointmentMatch)return publicAppointmentHandler(request,env,appointmentMatch[1]||appointmentMatch[2],appointmentMatch[3]==='photo');
+  if(appointmentMatch)return publicAppointmentHandler(request,env,appointmentMatch[1]||appointmentMatch[2],appointmentMatch[3]==='photo',setSchema);
   const bookingMatch=/^\/atelier\/([a-z0-9-]{1,180})\/reserver$/.exec(pathname);
   if(bookingMatch)return bookingHandler(request,env,bookingMatch[1]);
   const publicMatch=/^\/atelier\/([a-zA-Z0-9-]{1,180})(?:\/(photo|portrait))?$/.exec(pathname);
-  if(publicMatch)return publicWorkshopHandler(request,env,publicMatch[1],publicMatch[2]==='photo',publicMatch[2]==='portrait');
+  if(publicMatch)return publicWorkshopHandler(request,env,publicMatch[1],publicMatch[2]==='photo',publicMatch[2]==='portrait',setSchema);
   const catalogMatch=/^\/ateliers\/([a-z0-9-]{1,180})$/.exec(pathname);
   if(catalogMatch)return publicCatalogHandler(request,env,catalogMatch[1]);
   if (!['GET', 'HEAD'].includes(request.method)) return json({ error: 'Méthode non autorisée.' }, 405, { Allow: 'GET, HEAD' });
@@ -282,7 +283,7 @@ async function route(request, env, ctx, pathname) {
   if (pathname === '/robots.txt') return robotsResponse(searchEnabled(url, env));
   if (sitemapPath(pathname)) return sitemapResponse(url, pathname, env, buildInfo);
   if (pathname === '/blog' || pathname.startsWith('/blog/')) {
-    const response = blogResponse(request, pathname);
+    const response = blogResponse(request, pathname, setSchema);
     if (response) return response;
   }
   if (pathname === '/marketing/landing.html') return new Response(null, { status: 307, headers: { Location: '/' } });
@@ -312,10 +313,11 @@ async function route(request, env, ctx, pathname) {
 
 export default {
   async fetch(request, env, ctx) {
-    let response;
+    let response, getSchema;
+    const setSchema = builder => { getSchema = builder; };
     const url = new URL(request.url);
     const pathname = validPath(url.pathname);
-    try { response = pathname?domainRedirect(request):null;response??=await route(request, env, ctx, pathname); }
+    try { response = pathname?domainRedirect(request):null;response??=await route(request, env, ctx, pathname, setSchema); }
     catch { response = json({ error: 'Le service est temporairement indisponible.' }, 503); }
     if(response.ok&&['POST','PATCH'].includes(request.method)&&(['/api/workshops','/api/cancellations'].includes(pathname)||/^\/(?:accompagnement[/-]|atelier\/)/.test(pathname)))ctx.waitUntil(calendarAfterMutation(request,env));
     const indexable = response.status === 200 && (
@@ -323,8 +325,15 @@ export default {
       ['GET', 'HEAD'].includes(request.method) && response.headers.get('Content-Type')?.startsWith('text/html') &&
         await searchPageEligible(url, env, buildInfo)
     );
-    if (indexable && request.method === 'GET' && response.headers.get('Content-Type')?.startsWith('text/html')) {
-      const html = (await response.text()).replace(/(<meta name="robots" content=")noindex,\s*nofollow(">)/i, '$1index, follow$2');
+    const landingPath = ['/', '/decouvrir', '/decouvrir/'].includes(pathname);
+    if ((indexable || landingPath) && request.method === 'GET' && response.headers.get('Content-Type')?.startsWith('text/html')) {
+      let html = await response.text();
+      if (indexable) {
+        html = html.replace(/(<meta name="robots" content=")noindex,\s*nofollow(">)/i, '$1index, follow$2');
+        if (getSchema) html = html.replace('</head>', () => structuredData.script(getSchema()) + '</head>');
+      } else {
+        html = html.replace(/<script type="application\/ld\+json">[\s\S]*?<\/script>/, '');
+      }
       response = new Response(html, { status: response.status, headers: response.headers });
     }
     return guard(response, request, {

@@ -301,14 +301,18 @@ test('the canonical production sitemap and HTML share eligibility with the serve
   const get = (p, method = 'GET', origin = 'https://naitea.fr') =>
     worker.fetch(new Request(origin + p, { method }), env, { waitUntil() {} });
   const workshop = '/atelier/massage-bebe';
+  const { policy: fixturePolicy } = await import('./helpers/family-booking-fixture.mjs');
+  const graphs = html => [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)]
+    .map(match => JSON.parse(match[1])['@graph']);
   let listed = true;
+  let seats = 4;
   let offline = false;
   let large = false;
   t.mock.method(globalThis, 'fetch', async (url, init) => {
     const name = new URL(url).pathname.split('/').at(-1);
     if (name === 'naitea_search_urls') {
       assert.equal(init.headers.apikey, env.NAITEA_BOOKING_SUPABASE_SECRET);
-    assert.equal(init.redirect, 'manual');
+      assert.equal(init.redirect, 'manual');
       const { p_path, p_kind, p_page, p_workshops, p_services } = JSON.parse(init.body);
       assert.equal(p_services, true);
       assert.equal(p_workshops, true);
@@ -321,9 +325,14 @@ test('the canonical production sitemap and HTML share eligibility with the serve
     }
     if (name === 'naitea_public_workshop_slug') return Response.json({
       id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', slug: 'massage-bebe', title: 'Massage bébé',
-      starts_at: '2099-12-10T10:00:00Z', capacity: 6, price_cents: 0, modality: 'video',
+      starts_at: '2099-12-10T10:00:00Z', duration_label: '1 h 30', capacity: 6, price_cents: 0,
+      modality: 'venue', venue_name: 'Maison des familles', venue_street: '1 rue Fictive',
+      venue_city: 'Lille', venue_postal_code: '59000', payment_mode: 'free',
     });
-    if (name === 'naitea_family_booking_context') return Response.json(null);
+    if (name === 'naitea_family_booking_context') return Response.json({
+      kind: 'workshop', offer_id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', policy: fixturePolicy,
+    });
+    if (name === 'naitea_available_workshop_seats') return Response.json(seats);
     throw Error('Unexpected mocked call: ' + name);
   });
   const robots = await get('/robots.txt');
@@ -344,7 +353,22 @@ test('the canonical production sitemap and HTML share eligibility with the serve
     assert.match(html, /name="robots" content="index, follow"/);
     assert(html.includes('rel="canonical" href="https://naitea.fr' + p + '"'));
     assert.match(html, /<h1(?:\s|>)/);
+    const [nodes, ...duplicateGraphs] = graphs(html);
+    assert.deepEqual(duplicateGraphs, []);
+    assert.equal(new Set(nodes.map(node => node['@id'])).size, nodes.length);
+    if (p === '/') {
+      assert.deepEqual(nodes.map(node => node['@type']), ['Organization', 'WebSite', 'WebPage', 'WebApplication', 'VideoObject', 'VideoObject']);
+    } else {
+      assert.equal(nodes[0]['@type'], 'Event');
+      assert.equal(nodes[0].endDate, '2099-12-10T11:30:00.000Z');
+      assert.equal(nodes[0].offers.availability, 'https://schema.org/InStock');
+    }
   }
+  seats = 0;
+  assert.equal(graphs(await (await get(workshop)).text())[0][0].offers.availability, 'https://schema.org/SoldOut');
+  const blog = await get('/blog/logiciel-gestion-perinatalite-definition');
+  assert.deepEqual(graphs(await blog.text())[0].map(node => node['@type']), ['BlogPosting', 'BreadcrumbList']);
+  assert.deepEqual(graphs(await (await get('/', 'GET', 'https://preview.workers.dev')).text()), []);
   for (const p of ['/connexion.html', '/compte', '/decouvrir', '/annuaire', '/blog?embed=1', '/?embed=1', workshop + '?embed=1']) {
     assert.equal((await get(p)).headers.get('X-Robots-Tag'), 'noindex, nofollow', p);
   }
@@ -355,7 +379,9 @@ test('the canonical production sitemap and HTML share eligibility with the serve
 
   listed = false;
   assert.doesNotMatch(await (await get('/sitemap.xml')).text(), /massage-bebe/);
-  assert.equal((await get(workshop)).headers.get('X-Robots-Tag'), 'noindex, nofollow');
+  const unlisted = await get(workshop);
+  assert.equal(unlisted.headers.get('X-Robots-Tag'), 'noindex, nofollow');
+  assert.deepEqual(graphs(await unlisted.text()), []);
 
   listed = true;
   large = true;

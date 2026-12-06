@@ -1,3 +1,4 @@
+import structuredData from './structured-data.cjs';
 import articles from '../marketing/blog-articles.json' with { type: 'json' };
 
 const origin = 'https://naitea.fr';
@@ -82,7 +83,7 @@ export const blogSearchPages = orderedArticles.length ? [
   ...orderedArticles.map(article => ({ path: `/blog/${article.slug}`, lastmod: article.updatedOn })),
 ] : [];
 
-export function blogResponse(request, pathname) {
+export function blogResponse(request, pathname, setSchema) {
   const canonicalPath = pathname.replace(/\/$/, '');
   const page = pages.get(canonicalPath);
   if (!page) return null;
@@ -90,6 +91,7 @@ export function blogResponse(request, pathname) {
     return new Response(null, { status: 308, headers: { Location: canonicalPath } });
   }
   const title = page.seoTitle ?? page.title;
+  if (request.method === 'GET' && page.slug) setSchema?.(() => structuredData.articleNodes(origin + canonicalPath, page));
   return new Response(`<!doctype html>
 <html lang="fr">
 <head>
