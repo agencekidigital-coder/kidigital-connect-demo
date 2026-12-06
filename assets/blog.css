@@ -57,3 +57,31 @@
 .blog-empty, .blog-article section {
   margin-top: 32px;
 }
+
+.blog-article li + li {
+  margin-top: 8px;
+}
+
+.blog-table {
+  overflow-x: auto;
+  margin-block: 18px;
+}
+
+.blog-table table {
+  width: 100%;
+  min-width: 700px;
+  border-collapse: collapse;
+  font-size: 16px;
+  line-height: 1.4;
+}
+
+.blog-table th, .blog-table td {
+  border: 1px solid var(--line);
+  padding: 10px;
+  text-align: left;
+  vertical-align: top;
+}
+
+.blog-table th {
+  background: var(--paper);
+}

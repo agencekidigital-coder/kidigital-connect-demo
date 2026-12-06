@@ -23,16 +23,31 @@ function renderParagraph(parts) {
   }).join('');
 }
 
+function renderBlock(block) {
+  if (Array.isArray(block)) return `<p>${renderParagraph(block)}</p>`;
+  if (block.items) {
+    const tag = block.ordered ? 'ol' : 'ul';
+    return `${block.label ? `<p><strong>${escapeHtml(block.label)}</strong></p>` : ''}
+      <${tag}>${block.items.map(item => `<li>${escapeHtml(item)}</li>`).join('')}</${tag}>`;
+  }
+  return `<div class="blog-table" role="region" aria-label="Comparatif des méthodes de gestion" tabindex="0">
+    <table>
+      <thead><tr>${block.columns.map(column => `<th scope="col">${escapeHtml(column)}</th>`).join('')}</tr></thead>
+      <tbody>${block.rows.map(([heading, ...cells]) => `<tr><th scope="row">${escapeHtml(heading)}</th>
+        ${cells.map(cell => `<td>${escapeHtml(cell)}</td>`).join('')}</tr>`).join('')}</tbody>
+    </table>
+  </div>`;
+}
+
 function renderArticle(article) {
   return `<article class="blog-article">
     <a class="blog-back" href="/blog">Tous les articles</a>
     <h1>${escapeHtml(article.title)}</h1>
-    <p class="blog-intro">${escapeHtml(article.description)}</p>
     <time datetime="${article.date}">${dateFormat.format(new Date(article.date))}</time>
-    ${article.sections.map(({ heading, paragraphs }) => `
+    ${article.sections.map(({ heading, blocks }) => `
       <section>
         ${heading ? `<h2>${escapeHtml(heading)}</h2>` : ''}
-        ${paragraphs.map(parts => `<p>${renderParagraph(parts)}</p>`).join('')}
+        ${blocks.map(renderBlock).join('')}
       </section>`).join('')}
   </article>`;
 }

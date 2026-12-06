@@ -138,7 +138,7 @@ test('landing and app routes remain distinct and every preview is excluded from 
   assert(!(await (await request('/sitemap.xml')).text()).includes('<loc>'));
 });
 
-test('the blog is reachable from the landing and empty previews stay out of search', async () => {
+test('the blog is reachable from the landing and previews stay out of search', async () => {
   assert.match(await (await request('/')).text(), /href="\/blog">Blog<\/a>/);
   const blog = await request('/blog');
   assert.equal(blog.status, 200);
@@ -147,6 +147,14 @@ test('the blog is reachable from the landing and empty previews stay out of sear
   const redirect = await request('/blog/');
   assert.equal(redirect.status, 308);
   assert.equal(redirect.headers.get('Location'), '/blog');
+  const articlePath = '/blog/logiciel-gestion-perinatalite';
+  const article = await request(articlePath);
+  assert.equal(article.status, 200);
+  assert.equal(article.headers.get('X-Robots-Tag'), 'noindex, nofollow');
+  assert.match(await article.text(), /<a href="https:\/\/vokko\.fr\/">Vokko<\/a>/);
+  const live = path => worker.fetch(new Request('https://naitea.fr' + path), environment(), {});
+  assert.equal((await live(articlePath)).headers.get('X-Robots-Tag'), 'index, follow');
+  assert.match(await (await live('/sitemap.xml')).text(), /<loc>https:\/\/naitea\.fr\/blog\/logiciel-gestion-perinatalite<\/loc>/);
   assert.equal((await request('/blog/article-inexistant')).status, 404);
   assert.equal((await request('/blog', {}, 'HEAD')).body, null);
   assert.equal((await request('/assets/blog.css')).status, 200);
