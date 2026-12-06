@@ -1,3 +1,4 @@
+import { blogIndexable, blogResponse, blogRobots, blogSitemap } from '../server/blog.mjs';
 import {createGoogleCalendarHandler,calendarConfigured,scheduledCalendarSync,calendarAfterMutation} from '../server/google-calendar.mjs';
 import {createInvoiceAutomationHandler} from '../server/invoice-automation.mjs';
 import publicConfig from '../server/public-config.cjs';
@@ -81,7 +82,7 @@ function guard(response, request, { embed = false, auth = false, account = false
   const headers = new Headers(response.headers);
   headers.set('X-Content-Type-Options', 'nosniff');
   if(!headers.has('Referrer-Policy'))headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
-  headers.set('X-Robots-Tag', 'noindex, nofollow');
+  headers.set('X-Robots-Tag', response.ok && blogIndexable(request) ? 'index, follow' : 'noindex, nofollow');
   headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=()');
   // Compatible with the existing inline editor. This is not a complete XSS policy.
   headers.set('Content-Security-Policy', "base-uri 'self'; object-src 'none'" + (embed ? '' : "; frame-ancestors " + (auth ? "'none'" : "'self'")));
@@ -276,8 +277,12 @@ async function route(request, env, ctx, pathname) {
   if (pathname === '/api/font') return font(request, env, ctx);
   // Deny at the server even if a provider key is added accidentally.
   if (pathname === '/api' || pathname.startsWith('/api/')) return unavailable();
-  if (pathname === '/robots.txt') return new Response('User-agent: *\nDisallow: /\n', { headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } });
-  if (pathname === '/sitemap.xml') return new Response('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"/>\n', { headers: { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'no-store' } });
+  if (pathname === '/robots.txt') return new Response(blogRobots(request), { headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } });
+  if (pathname === '/sitemap.xml') return new Response(blogSitemap(request), { headers: { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'no-store' } });
+  if (pathname === '/blog' || pathname.startsWith('/blog/')) {
+    const response = blogResponse(request, pathname);
+    if (response) return response;
+  }
   if (pathname === '/marketing/landing.html') return new Response(null, { status: 307, headers: { Location: '/' } });
   if (pathname === '/_vercel/image') {
     const source = url.searchParams.get('url') || '';

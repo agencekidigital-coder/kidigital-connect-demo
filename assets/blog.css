@@ -1,0 +1,59 @@
+.blog-main {
+  width: min(760px, calc(100% - 40px));
+  padding-block: clamp(44px, 8vw, 104px);
+}
+
+.blog-main h1 {
+  font-size: clamp(34px, 6vw, 60px);
+  overflow-wrap: anywhere;
+}
+
+.blog-main h2 {
+  font-size: clamp(24px, 4vw, 34px);
+}
+
+.blog-intro {
+  margin-block: 18px;
+  color: var(--muted);
+  font-size: 22px;
+}
+
+.blog-home, .blog-back {
+  font-weight: 600;
+}
+
+.blog-home:hover, .blog-back, .blog-article p a, .blog-list a:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.blog-back {
+  display: inline-block;
+  margin-bottom: 24px;
+}
+
+.blog-main time {
+  display: block;
+  margin-top: 12px;
+  color: var(--muted);
+  font-size: 16px;
+}
+
+.blog-list {
+  list-style: none;
+  padding: 0;
+  margin: 36px 0 0;
+}
+
+.blog-list li {
+  padding-block: 22px;
+  border-top: 1px solid var(--line);
+}
+
+.blog-list p, .blog-article section p {
+  margin-top: 12px;
+}
+
+.blog-empty, .blog-article section {
+  margin-top: 32px;
+}

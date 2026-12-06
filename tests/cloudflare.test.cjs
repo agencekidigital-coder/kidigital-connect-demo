@@ -138,6 +138,21 @@ test('landing and app routes remain distinct and every preview is excluded from 
   assert(!(await (await request('/sitemap.xml')).text()).includes('<loc>'));
 });
 
+test('the blog is reachable from the landing and empty previews stay out of search', async () => {
+  assert.match(await (await request('/')).text(), /href="\/blog">Blog<\/a>/);
+  const blog = await request('/blog');
+  assert.equal(blog.status, 200);
+  assert.equal(blog.headers.get('X-Robots-Tag'), 'noindex, nofollow');
+  assert.match(await blog.text(), /<h1>Le blog Naïtea<\/h1>/);
+  const redirect = await request('/blog/');
+  assert.equal(redirect.status, 308);
+  assert.equal(redirect.headers.get('Location'), '/blog');
+  assert.equal((await request('/blog/article-inexistant')).status, 404);
+  assert.equal((await request('/blog', {}, 'HEAD')).body, null);
+  assert.equal((await request('/assets/blog.css')).status, 200);
+  assert.equal((await request('/marketing/blog-articles.json')).status, 404);
+});
+
 test('auth is frame protected and HEAD never returns a body', async () => {
   for (const route of ['/', '/pro', '/connexion.html', '/bienvenue', '/bienvenue.html', '/compte', '/compte.html']) {
     const response = await request(route, {}, 'HEAD');
