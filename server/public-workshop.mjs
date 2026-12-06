@@ -1,3 +1,4 @@
+import { searchRelated } from './search-index.mjs';
 import metadata from './public-metadata.cjs';
 import structuredData from './structured-data.cjs';
 import publicConfig from './public-config.cjs';
@@ -88,7 +89,10 @@ export function createPublicWorkshopHandler({fetchImpl=globalThis.fetch}={}){
    const email=typeof w.public_email==='string'&&/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(w.public_email)?w.public_email:'';
    const phone=typeof w.public_phone==='string'&&/^[+0-9 ().-]+$/.test(w.public_phone)?w.public_phone:'';
    const link=(url,label)=>'<a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+esc(label)+'</a>';
-   const pro=w.business_name?'<section class="naitea-public-pro">'+(portraitAvailable?'<img src="'+canonical+'/portrait" alt="Photo professionnelle">':'')+'<div><p class="naitea-public-provider">Proposé par <strong>'+esc(w.business_name)+'</strong></p><div class="naitea-public-contacts">'+(email?link('mailto:'+email,email):'')+(phone?link('tel:'+phone.replace(/[^+0-9]/g,''),phone):'')+(website?link(website,'Site internet'):'')+'</div>'+renderManualGoogleReviews(w)+'</div></section>':'';
+   const related = request.method === 'GET' && !embed ? await searchRelated(new URL(request.url), env) : [];
+   const profile = related.find(row => row.kind === 'professionnels')?.path;
+   const provider = profile ? '<a href="'+esc(profile)+'">'+esc(w.business_name)+'</a>' : esc(w.business_name);
+   const pro=w.business_name?'<section class="naitea-public-pro">'+(portraitAvailable?'<img src="'+canonical+'/portrait" alt="Photo professionnelle">':'')+'<div><p class="naitea-public-provider">Proposé par <strong>'+provider+'</strong></p><div class="naitea-public-contacts">'+(email?link('mailto:'+email,email):'')+(phone?link('tel:'+phone.replace(/[^+0-9]/g,''),phone):'')+(website?link(website,'Site internet'):'')+'</div>'+renderManualGoogleReviews(w)+'</div></section>':'';
    let seats;
    let booking='<button type="button" class="btn" disabled>Réservation bientôt disponible</button><p class="fine">Les réservations en ligne ne sont pas encore ouvertes sur Naïtéa.</p>';
    const bookingReady=bookingConfig(env);

@@ -301,6 +301,7 @@ test('the canonical production sitemap and HTML share eligibility with the serve
   const get = (p, method = 'GET', origin = 'https://naitea.fr') =>
     worker.fetch(new Request(origin + p, { method }), env, { waitUntil() {} });
   const workshop = '/atelier/massage-bebe';
+  const profile = '/professionnelle/cabinet-public';
   const { policy: fixturePolicy } = await import('./helpers/family-booking-fixture.mjs');
   const graphs = html => [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)]
     .map(match => JSON.parse(match[1])['@graph']);
@@ -323,8 +324,14 @@ test('the canonical production sitemap and HTML share eligibility with the serve
       });
       return Response.json({ rows: [], counts: {} });
     }
+    if (name === 'naitea_public_directory') return Response.json([
+      { path: profile, name: 'Cabinet <Public>', job: 'Doula', city: 'Lille' },
+    ]);
+    if (name === 'naitea_search_related') return Response.json(listed ? [
+      { path: profile, kind: 'professionnels', id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb' },
+    ] : []);
     if (name === 'naitea_public_workshop_slug') return Response.json({
-      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', slug: 'massage-bebe', title: 'Massage bébé',
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', slug: 'massage-bebe', title: 'Massage bébé', business_name: 'Cabinet Public',
       starts_at: '2099-12-10T10:00:00Z', duration_label: '1 h 30', capacity: 6, price_cents: 0,
       modality: 'venue', venue_name: 'Maison des familles', venue_street: '1 rue Fictive',
       venue_city: 'Lille', venue_postal_code: '59000', payment_mode: 'free',
@@ -335,6 +342,18 @@ test('the canonical production sitemap and HTML share eligibility with the serve
     if (name === 'naitea_available_workshop_seats') return Response.json(seats);
     throw Error('Unexpected mocked call: ' + name);
   });
+  const directory = await get('/professionnelles');
+  assert.equal(directory.status, 200);
+  assert.equal(directory.headers.get('X-Robots-Tag'), null);
+  const directoryHTML = await directory.text();
+  assert(directoryHTML.includes('href="' + profile + '">Cabinet &lt;Public&gt;'));
+  assert.match(directoryHTML, /rel="canonical" href="https:\/\/naitea.fr\/professionnelles"/);
+  assert.equal((await get('/professionnelles?embed=1')).status, 423);
+  assert.equal((await get('/professionnelles', 'GET', 'https://preview.workers.dev')).status, 404);
+  const key = env.NAITEA_INDEXNOW_KEY;
+  const verification = await get('/' + key + '.txt');
+  assert.equal(verification.status, 200);
+  assert.equal(await verification.text(), key);
   const robots = await get('/robots.txt');
   assert.match(await robots.text(), /Sitemap: https:\/\/naitea.fr\/sitemap.xml/);
   const sitemap = await get('/sitemap.xml');
@@ -357,8 +376,12 @@ test('the canonical production sitemap and HTML share eligibility with the serve
     assert.deepEqual(duplicateGraphs, []);
     assert.equal(new Set(nodes.map(node => node['@id'])).size, nodes.length);
     if (p === '/') {
-      assert.deepEqual(nodes.map(node => node['@type']), ['Organization', 'WebSite', 'WebPage', 'WebApplication', 'VideoObject', 'VideoObject']);
+      assert(html.includes('href="/professionnelles"'));
+      assert(html.includes('href="/blog/logiciel-gestion-perinatalite-definition"'));
+      assert.equal(nodes.find(node => node['@type'] === 'Person').name, 'Laureen Deman');
+      assert.deepEqual(nodes.map(node => node['@type']), ['Organization', 'Person', 'WebSite', 'WebPage', 'WebApplication', 'VideoObject', 'VideoObject']);
     } else {
+      assert(html.includes('href="' + profile + '"'));
       assert.equal(nodes[0]['@type'], 'Event');
       assert.equal(nodes[0].endDate, '2099-12-10T11:30:00.000Z');
       assert.equal(nodes[0].offers.availability, 'https://schema.org/InStock');

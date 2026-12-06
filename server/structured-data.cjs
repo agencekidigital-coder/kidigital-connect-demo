@@ -1,3 +1,4 @@
+const authors = require('../marketing/blog-authors.json');
 const videoPublication = require('../marketing/video-publication.json');
 const { isCalendarDate, isZonedTimestamp } = require('./publication-dates.cjs');
 
@@ -37,6 +38,7 @@ const serialize = data => JSON.stringify(data).replace(/[<>&\u2028\u2029]/g, c =
 const script = nodes => nodes?.length ? '<script type="application/ld+json">' + serialize(graph(nodes)) + '</script>' : '';
 
 function homeGraph(home, assetOrigin, summary) {
+  const founder = authorEntity({ ...authors['laureen-deman'], slug: 'laureen-deman' });
   const org = homeId('organisation', home);
   const website = homeId('website', home);
   const application = homeId('application', home);
@@ -52,7 +54,8 @@ function homeGraph(home, assetOrigin, summary) {
   }));
   return graph([
     { '@type': 'Organization', ...org, name: 'Naïtéa', url: home, description,
-      logo: assetOrigin + '/assets/berceau/transparent/naitea-logo.png', founder: { '@type': 'Person', name: 'Laureen' } },
+      logo: assetOrigin + '/assets/berceau/transparent/naitea-logo.png', founder: ref(founder['@id']) },
+    founder,
     { '@type': 'WebSite', ...website, name: 'Naïtéa', url: home, inLanguage: 'fr-FR', publisher: org },
     { '@type': 'WebPage', ...homeId('page', home), url: home, name: 'Logiciel tout en 1 périnatalité et parentalité | Naïtéa',
       inLanguage: 'fr-FR', description, abstract: summary, publisher: org, isPartOf: website, mainEntity: application,

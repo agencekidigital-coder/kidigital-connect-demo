@@ -130,7 +130,8 @@ naiteaLoadAuth();`);
   const landingSources = ['marketing/landing.html', 'api/landing.js'];
   const contentHash = createHash('sha256');
   for (const file of landingSources) contentHash.update(fs.readFileSync(path.join(ROOT, file)));
-  let landingLastmod = contentHash.digest('hex') === '1aaee8778d4eda9449125712c2c0396457f5de7042ef7698c237d8063d38b391'
+  const landingFingerprint = contentHash.digest('hex');
+  let landingLastmod = landingFingerprint === '1aaee8778d4eda9449125712c2c0396457f5de7042ef7698c237d8063d38b391'
     ? '2026-12-06T13:41:35Z' : null;
   try {
     const git = args => execFileSync('git', args,
@@ -140,7 +141,7 @@ naiteaLoadAuth();`);
       landingLastmod = git(['log', '-1', '--format=%cI', '--', ...landingSources]) || null;
     }
   } catch {}
-  fs.writeFileSync(path.join(ROOT,'dist','build-info.json'),JSON.stringify({commit, landingLastmod})+'\n');
+  fs.writeFileSync(path.join(ROOT,'dist','build-info.json'),JSON.stringify({commit, landingLastmod, landingFingerprint})+'\n');
   return manifest;
 }
 if (require.main === module) {

@@ -139,10 +139,10 @@ const pages = new Map([
 ]);
 
 export const blogSearchPages = orderedArticles.length ? [
-  { path: '/blog' },
+  { path: '/blog', fingerprint: JSON.stringify(orderedArticles.map(({ slug, title, description, cover }) => ({ slug, title, description, cover }))) },
   ...orderedArticles.map(article => ({ path: '/blog/' + article.slug,
-    lastmod: article.modifiedAt ?? article.publishedAt ?? article.date })),
-  ...authoredPages.map(author => ({ path: author.pagePath })),
+    lastmod: article.modifiedAt ?? article.publishedAt ?? article.date, fingerprint: JSON.stringify(pages.get('/blog/' + article.slug)) })),
+  ...authoredPages.map(author => ({ path: author.pagePath, fingerprint: JSON.stringify(pages.get(author.pagePath)) })),
 ] : [];
 
 export function blogResponse(request, pathname, setSchema) {
