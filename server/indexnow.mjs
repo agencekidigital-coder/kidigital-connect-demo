@@ -2,6 +2,7 @@ import { ORIGIN, safePath, searchEnabled, searchFlags, searchPageEligible, searc
 import { publicFamilyProfileConfigured } from './professional-family-page.mjs';
 
 const endpoint = 'https://api.indexnow.org/indexnow';
+const bingEndpoint = 'https://www.bing.com/indexnow';
 const keyPattern = /^[a-zA-Z0-9-]{8,128}$/;
 const editorialPath = /^\/(?:professionnelles|blog(?:\/[a-z0-9-]+){0,2})?$/;
 const sensitivePath = /(?:^|[-/])(?:test|demo|preview|staging|brouillon)(?:[-/]|$)|(?:\d[- ]?){8,}/i;
@@ -107,13 +108,16 @@ export async function runIndexNow(env, build, { rpc = searchRPC, fetchPage = fet
     }
   }));
   const ready = checked.filter(result => result.ok).map(result => result.entry);
-  const results = checked.filter(result => !result.ok).map(result => paused(result.entry));
+  const results = checked.filter(result => !result.ok).map(result => ({
+    ...paused(result.entry), result: 'verification_deferred',
+  }));
   const notifications = ready.filter(entry => entry.notify);
   let status = null;
   let delay = 0;
   if (notifications.length && mode === 'live') {
     try {
-      const response = await send(endpoint, {
+      const destination = notifications.every(entry => entry.attempts > 0) ? bingEndpoint : endpoint;
+      const response = await send(destination, {
         method: 'POST', redirect: 'error', signal: AbortSignal.timeout(7000),
         headers: { 'Content-Type': 'application/json; charset=utf-8' },
         body: JSON.stringify({ host: new URL(ORIGIN).hostname, key, keyLocation: ORIGIN + '/' + key + '.txt',
@@ -130,7 +134,8 @@ export async function runIndexNow(env, build, { rpc = searchRPC, fetchPage = fet
   // Protocol/configuration failures suspend these revisions until corrected in the private queue.
   const permanent = status >= 400 && status < 500 && status !== 429;
   for (const entry of ready) {
-    results.push({ ...paused(entry), verified: !entry.removed, delay_seconds: delivered || !entry.notify ? null
+    const result = mode === 'simulate' ? 'simulated' : !entry.notify ? 'baseline' : status ? 'http_' + status : 'network_error';
+    results.push({ ...paused(entry), result, verified: !entry.removed, delay_seconds: delivered || !entry.notify ? null
       : permanent ? 2147483647 : retryDelay(entry.attempts, delay) });
   }
   if (results.length) await rpc(env, 'naitea_indexnow_finish', { p_results: results });

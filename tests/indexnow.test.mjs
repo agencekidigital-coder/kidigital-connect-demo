@@ -38,12 +38,13 @@ test('URL checks require canonical indexable HTML and confirmed removals', async
 test('simulation never submits, and live transport retries 429 without sending excluded paths', async () => {
   const calls = [];
   const paths = ['/', '/atelier/test-demo', '/atelier/contact-06-00-00-00-00', '/atelier/portage'];
+  let attempts = 0;
   const rpc = async (_env, name, args) => {
     calls.push({ name, args });
     if (name.endsWith('snapshot')) return { observed_at: '2026-12-06T15:00:00Z', total: 3,
       rows: paths.slice(1).map(path => ({ path, fingerprint: 'a'.repeat(32) })) };
     if (name.endsWith('reconcile')) return true;
-    if (name.endsWith('claim')) return paths.map((path, i) => ({ path, revision: String(i), removed: false, notify: true, attempts: 0 }));
+    if (name.endsWith('claim')) return paths.map((path, i) => ({ path, revision: String(i), removed: false, notify: true, attempts }));
   };
   const fetchPage = async url => page(url);
   const simulated = await runIndexNow(env, {}, { rpc, fetchPage, send() { assert.fail('simulation submitted'); } });
@@ -60,4 +61,13 @@ test('simulation never submits, and live transport retries 429 without sending e
   assert.equal(live.status, 429);
   assert.deepEqual(submissions[0][1].urlList, [home, origin + '/atelier/portage']);
   assert(calls.at(-1).args.p_results.find(row => row.path === '/').delay_seconds >= 250);
+  attempts = 1;
+  const retried = await runIndexNow({ ...env, NAITEA_INDEXNOW_MODE: 'live' }, {}, { rpc, fetchPage,
+    send(url) {
+      assert.equal(url, 'https://www.bing.com/indexnow');
+      return new Response(null, { status: 202 });
+    },
+  });
+  assert.equal(retried.status, 202);
+  assert(calls.at(-1).args.p_results.some(row => row.result === 'http_202' && row.delay_seconds === null));
 });
