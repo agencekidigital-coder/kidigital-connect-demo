@@ -396,3 +396,21 @@ test('the canonical production sitemap and HTML share eligibility with the serve
   assert.equal((await get('/sitemap.xml')).status, 503);
   assert.equal((await get('/')).headers.get('X-Robots-Tag'), null);
 });
+
+test('landing asset variants are public, immutable and do not alter HTML or private caching', async () => {
+  const page = await request('/');
+  const html = await page.text();
+  assert.equal(page.headers.get('Cache-Control'), 'no-store');
+  assert.equal((html.match(/fetchpriority="high"/g) || []).length, 1);
+  assert.match(html, /data-full-src="\/assets\/landing\/outil-ateliers\.png"/);
+  assert.equal((html.match(/<video loading="lazy"[^>]+preload="none"/g) || []).length, 2);
+  assert.doesNotMatch(html, /\/_vercel\/image\?/);
+  const variants = new Set(html.match(/\/assets\/landing\/optimized\/[a-zA-Z0-9-]+\.[a-f0-9]{12}\.(?:webp|png|woff2)/g));
+  assert(variants.size >= 45);
+  for (const asset of variants) assert(manifest.files.includes(asset.slice(1)), asset);
+  const asset = [...variants][0];
+  const response = await request(asset);
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('Cache-Control'), 'public, max-age=31536000, immutable');
+  assert.equal((await request('/api/account')).headers.get('Cache-Control'), 'private, no-store');
+});

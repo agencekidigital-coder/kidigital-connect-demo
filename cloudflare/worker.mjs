@@ -132,6 +132,11 @@ async function asset(env, request, pathname) {
   if (!env.ASSETS?.fetch) return json({ error: 'Ressources indisponibles.' }, 503);
   const url = new URL(request.url); url.pathname = pathname; url.search = '';
   const response = await env.ASSETS.fetch(new Request(url, { method: request.method, headers: request.headers }));
+  if (response.ok && /^(?:\/assets\/landing\/optimized\/[A-Za-z0-9-]+\.[a-f0-9]{12}\.(?:webp|png|woff2))$/.test(pathname)) {
+    const headers = new Headers(response.headers);
+    headers.set('Cache-Control', 'public, max-age=31536000, immutable');
+    return new Response(response.body, { status: response.status, headers });
+  }
   if (response.status !== 200 || !response.headers.get('Content-Type')?.startsWith('video/')) return response;
   const size = Number(response.headers.get('Content-Length') || videoSizes[pathname]);
   if (!Number.isSafeInteger(size) || size <= 0) return response;
