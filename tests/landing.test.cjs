@@ -18,16 +18,16 @@ test('preview HTML has rendered SEO metadata, correct schema and no search index
   assert.equal(videos.length, 2);
   assert(videos.every(x => x.contentUrl.startsWith('https://naitea-preview.vercel.app/assets/landing/demo-') && x.thumbnailUrl.endsWith('-poster.jpg')));
 });
-test('production canonical, social metadata and sitemap agree on the approved origin', () => {
+test('Vercel rendering uses the configured social origin while excluding the page from search', () => {
   const handler = createHandler({ env: { VERCEL_ENV: 'production', NAITEA_PUBLIC_ORIGIN: 'https://www.naitea.example' } });
   const html = response(); handler(request(), html);
-  assert.equal(html.headers['X-Robots-Tag'], undefined);
-  assert(html.body.includes('index, follow, max-image-preview:large'));
+  assert.equal(html.headers['X-Robots-Tag'], 'noindex, nofollow');
+  assert(html.body.includes('noindex, nofollow'));
   assert(html.body.includes('https://www.naitea.example/assets/landing/naitea-social.png'));
   assert(!html.body.includes('https://naitea-preview.vercel.app'));
   const sitemap = response(); handler(request({ query: { format: 'sitemap' } }), sitemap);
   assert.equal(sitemap.headers['Content-Type'], 'application/xml; charset=utf-8');
-  assert(sitemap.body.includes('<loc>https://www.naitea.example/decouvrir</loc>'));
+  assert.doesNotMatch(sitemap.body, /<loc>/);
 });
 test('fictional testimonial examples are labelled in preview and excluded from production', () => {
   const preview = response(), production = response();
@@ -56,12 +56,16 @@ test('the same factual summary is present in initial HTML and machine-readable m
     assert(!res.body.includes('<details') && !res.body.includes('{{SUMMARY_ITEMS}}'));
   }
 });
-test('robots protects the fictitious app and previews, permits only the production landing', () => {
+test('Vercel builds do not advertise the Naïtea sitemap or allow indexing', () => {
   for (const target of ['preview', 'production']) {
-    const res = response(); createHandler({ env: { VERCEL_ENV: target } })(request({ query: { format: 'robots' } }), res);
-    assert(res.body.includes('Disallow: /\n'));
-    assert.equal(res.body.includes('Allow: /decouvrir$'), target === 'production');
-    assert.equal(res.body.includes('Sitemap: https://naitea-preview.vercel.app/sitemap.xml'), target === 'production');
+    const handler = createHandler({ env: { VERCEL_ENV: target } });
+    const robots = response();
+    handler(request({ query: { format: 'robots' } }), robots);
+    assert.equal(robots.body, 'User-agent: *\nDisallow: /\n');
+    assert.equal(robots.headers['X-Robots-Tag'], 'noindex, nofollow');
+    const sitemap = response();
+    handler(request({ query: { format: 'sitemap' } }), sitemap);
+    assert.doesNotMatch(sitemap.body, /<loc>/);
   }
 });
 test('HEAD returns metadata without HTML and mutations are rejected', () => {

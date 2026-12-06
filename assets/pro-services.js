@@ -17,7 +17,7 @@ function locationDefault(s,mode){const d=s?.modality_details||{};return mode==='
 function optionsOf(r){return Array.isArray(r?.options)&&r.options.length?r.options:[{modality:r.modality,location_label:r.location_label,location_details:r.location_details}];}
 function optionKey(o){return JSON.stringify([o.modality,o.location_label||'',o.location_details||'']);}
 function groupLocations(rows){const groups=new Map();for(const r of rows)for(const o of optionsOf(r)){const key=optionKey(o);if(!groups.has(key))groups.set(key,{modality:o.modality,label:o.location_label||'',details:o.location_details||'',rows:[]});groups.get(key).rows.push(r);}return [...groups.values()];}
-const VIDEO_TOOLS=['Google Meet','Zoom'];
+const VIDEO_TOOLS=['Google Meet','WhatsApp','Zoom'];
 const SERVICE_AUDIENCES=['Futurs parents','Femmes enceintes','Jeunes parents','Mamans','Papas et coparents','Bébés','Tout-petits','Enfants','Familles','Professionnels'];
 function audienceOptions(value){const saved=String(value||'').split(' · ').map(v=>v.trim()).filter(Boolean);return [...new Set([...SERVICE_AUDIENCES,...saved])];}
 function visibleServices(services,status='active'){return services.filter(s=>s.status===status);}
@@ -112,7 +112,7 @@ function create(d){
   const instructions=field('Informations utiles à communiquer aux familles','booking_instructions','textarea',s?.booking_instructions||'',{maxlength:2000,placeholder:'Ex. Prévoir une tenue confortable pour bébé, apporter une serviette…'});footer.before(instructions,text('p','Ces consignes seront ajoutées à l’email de confirmation du rendez-vous. Ne renseigne aucune donnée personnelle.'));
   const video=form.querySelector('[data-modality-panel="En visio"]');const videoSelect=form.elements.videoPlatform,oldTool=details.video?.platform;
   videoSelect.replaceChildren();for(const v of VIDEO_TOOLS){const o=text('option',v);o.value=v;videoSelect.append(o);}if(oldTool&&!VIDEO_TOOLS.includes(oldTool)){const o=text('option',oldTool+' (ancien choix)');o.value=oldTool;videoSelect.append(o);}videoSelect.value=oldTool||'Google Meet';
-  video.append(text('p','Google Meet : avec ton Google Agenda connecté, le lien est créé automatiquement pour chaque rendez-vous puis envoyé à la famille. Ton compte Google doit permettre la création de visioconférences. Pour Zoom, communique encore ton lien personnel.'));
+  video.append(text('p','Google Meet : avec ton Google Agenda connecté, le lien est créé automatiquement pour chaque rendez-vous puis envoyé à la famille. Ton compte Google doit permettre la création de visioconférences. WhatsApp : prépare des liens vidéo dans les paramètres de ton agenda ; Naïtea en réservera un pour chaque rendez-vous. Tu peux aussi ajouter le lien directement dans le rendez-vous. Pour Zoom, communique encore ton lien personnel.'));
   const sync=()=>{
    const selected=[...form.querySelectorAll('[name="modality"]:checked')].map(e=>e.value);
    for(const p of form.querySelectorAll('[data-modality-panel]')){p.hidden=!selected.includes(p.dataset.modalityPanel);for(const e of p.querySelectorAll('input,textarea,select'))e.disabled=p.hidden;}
@@ -228,7 +228,7 @@ function create(d){
   const tabs=node('nav','naitea-workspace-tabs');tabs.setAttribute('aria-label','Organisation de l’agenda');
   for(const [key,label] of [['calendar','Agenda'],['availability','Disponibilités'],['absences','Absences']]){
    const b=button(label,()=>{if(key===agendaTab)return;agendaTab=key;ruleEdit=null;paint();});b.className='naitea-workspace-tab';b.setAttribute('aria-current',key===agendaTab?'page':'false');b.dataset.planningTab=key;tabs.append(b);
-  }const bar=node('div','naitea-planning-topbar'),actions=node('div','naitea-planning-actions');const google=document.createElement('a');google.href='/parametres-agenda';google.className='btn secondary';google.textContent='Connecter à Google Agenda';actions.append(google);bar.append(tabs,actions);panel.append(bar);
+  }const bar=node('div','naitea-planning-topbar'),actions=node('div','naitea-planning-actions');const google=document.createElement('a');google.href='/parametres-agenda';google.className='btn secondary';google.textContent='Connecter à Google Agenda';actions.append(google);const whatsapp=document.createElement('a');whatsapp.href='/parametres-agenda#whatsappTitle';whatsapp.className='btn secondary';whatsapp.textContent='Configurer WhatsApp';actions.append(whatsapp);bar.append(tabs,actions);panel.append(bar);
   if(agendaTab==='calendar'){
    const v=generation,uid=owner;
    agendaMount=root.NaiteaAppointments.mount({client,services,preparationOnly,familyBeta,isCurrent:()=>safe(v,uid),mutate,goFamilies:()=>d.go('familles'),goWorkshop:()=>d.createWorkshop?.(),openWorkshop:id=>d.openWorkshop?.(id),actionsHost:actions,initialView:calendarView,onPeriodChange:(day,view)=>{agendaDay=day;calendarView=view;},initialDay:agendaDay});panel.append(agendaMount);

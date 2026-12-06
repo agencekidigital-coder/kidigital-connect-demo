@@ -2,6 +2,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
+const { createHash } = require('node:crypto');
 const { createHandler } = require('../api/landing.js');
 const ROOT = path.resolve(__dirname, '..');
 const OUTPUT = path.join(ROOT, 'dist', 'public');
@@ -26,8 +27,7 @@ function renderLanding() {
   const res = { setHeader() {}, status(n) { if (n !== 200) throw Error('Échec du rendu de la landing.'); return this; }, end(html) { this.html = html; } };
   // Remove every fictional testimonial, including from the public preview.
   createHandler({ env: { VERCEL_ENV: 'production', NAITEA_PUBLIC_ORIGIN: PLACEHOLDER } })({ method: 'GET', headers: {}, query: {} }, res);
-  const html = res.html.replace('name="robots" content="index, follow, max-image-preview:large"', 'name="robots" content="noindex, nofollow"')
-    .replace('</head>', '<script src="/assets/cloudflare-links.js" defer></script></head>');
+  const html = res.html.replace('</head>', '<script src="/assets/cloudflare-links.js" defer></script></head>');
   if (html.includes('{{') || html.includes('data-preview-testimonials')) throw Error('La landing contient encore des données de rendu non publiables.');
   return html;
 }
@@ -42,7 +42,7 @@ function build() {
   for(const [src,dest] of [['dist/xlsx.full.min.js','xlsx.full.min.js'],['LICENSE','xlsx-LICENSE.txt']]){
     fs.copyFileSync(path.join(ROOT,'node_modules','xlsx',src),path.join(vendor,dest));files.push('assets/vendor/'+dest);
   }
-  const extra = '<link rel="stylesheet" href="/assets/cohort-access.css"><script src="/assets/cohort-access.js" defer></script><link rel="stylesheet" href="/assets/beta-guide.css"><script src="/assets/beta-guide.js"></script><link rel="stylesheet" href="/assets/beta-preview.css"><link rel="stylesheet" href="/assets/pro-workspace.css"><link rel="stylesheet" href="/assets/pro-finance.css"><script src="/assets/beta-setup.js" defer></script><script src="/assets/beta-preview.js" defer></script><link rel="stylesheet" href="/assets/profile-editor.css"><link rel="stylesheet" href="/assets/offer-description.css"><script src="/assets/offer-description.js"></script><script src="/assets/professional-page.js"></script><script src="/assets/profile-editor.js"></script><script src="/assets/profile-workspace.js"></script><script src="/assets/workspace-panels.js"></script><script src="/assets/workshop-drafting.js"></script><script src="/assets/pro-workshops.js"></script><script src="/assets/family-import.js"></script><script src="/assets/family-billing-address.js"></script><script src="/assets/pro-families.js"></script><script src="/assets/pro-appointments.js"></script><script src="/assets/pro-services.js"></script><script src="/assets/pro-notifications.js"></script><script src="/assets/pro-manual-receipts.js"></script><link rel="stylesheet" href="/assets/pro-invoices.css"><script src="/assets/billing-tax-references.js"></script><script src="/assets/invoice-automation.js"></script><script src="/assets/pro-invoices.js"></script><script src="/assets/finance-period.js"></script><script src="/assets/pro-finance.js"></script>';
+  const extra = '<link rel="stylesheet" href="/assets/cohort-access.css"><script src="/assets/cohort-access.js" defer></script><link rel="stylesheet" href="/assets/beta-guide.css"><script src="/assets/beta-guide.js"></script><link rel="stylesheet" href="/assets/beta-preview.css"><link rel="stylesheet" href="/assets/pro-workspace.css"><link rel="stylesheet" href="/assets/pro-finance.css"><script src="/assets/beta-setup.js" defer></script><script src="/assets/beta-preview.js" defer></script><link rel="stylesheet" href="/assets/profile-editor.css"><link rel="stylesheet" href="/assets/offer-description.css"><script src="/assets/offer-description.js"></script><script src="/assets/professional-page.js"></script><script src="/assets/profile-editor.js"></script><script src="/assets/profile-workspace.js"></script><script src="/assets/workspace-panels.js"></script><script src="/assets/workshop-drafting.js"></script><script src="/assets/pro-workshops.js"></script><script src="/assets/family-import.js"></script><script src="/assets/family-billing-address.js"></script><script src="/assets/pro-families.js"></script><link rel="stylesheet" href="/assets/whatsapp.css"><script src="/assets/whatsapp.js"></script><script src="/assets/pro-appointments.js"></script><script src="/assets/pro-services.js"></script><script src="/assets/pro-notifications.js"></script><script src="/assets/pro-manual-receipts.js"></script><link rel="stylesheet" href="/assets/pro-invoices.css"><script src="/assets/billing-tax-references.js"></script><script src="/assets/invoice-automation.js"></script><script src="/assets/pro-invoices.js"></script><script src="/assets/finance-period.js"></script><script src="/assets/pro-finance.js"></script>';
   for (const file of ['confidentialite-rgpd.html','mes-donnees.html','connexion.html', 'bienvenue.html', 'compte.html', 'parametres-facturation.html', 'parametres-reservations.html', 'parametres-agenda.html', 'mes-ateliers.html', 'invitation.html', 'administration.html', 'apercu-familles.html']) {
     let html = fs.readFileSync(path.join(ROOT, file), 'utf8');
     if(file==='connexion.html')html=html.replace('</head>','<script src="/assets/beta-setup.js" defer></script></head>');
@@ -115,7 +115,22 @@ naiteaLoadAuth();`);
   // Public repository revision only. Keep the generated file outside the asset directory.
   let commit=null;
   try{const value=execFileSync('git',['rev-parse','--verify','HEAD'],{cwd:ROOT,encoding:'utf8',stdio:['ignore','pipe','ignore']}).trim();if(/^[a-f0-9]{40}$/.test(value))commit=value;}catch{}
-  fs.writeFileSync(path.join(ROOT,'dist','build-info.json'),JSON.stringify({commit})+'\n');
+  // Cloudflare can build from a shallow checkout. Git treats the shallow
+  // boundary as a file creation, so a build could otherwise look like an edit.
+  const landingSources = ['marketing/landing.html', 'api/landing.js'];
+  const contentHash = createHash('sha256');
+  for (const file of landingSources) contentHash.update(fs.readFileSync(path.join(ROOT, file)));
+  let landingLastmod = contentHash.digest('hex') === '48bd98d6473ea9c562320a10b53793f15b054e8ef845e1f5afa8a2b34ccfea26'
+    ? '2026-12-06T13:41:35Z' : null;
+  try {
+    const git = args => execFileSync('git', args,
+      { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+    if (!landingLastmod && git(['rev-parse', '--is-shallow-repository']) === 'false' &&
+        !git(['status', '--porcelain', '--', ...landingSources])) {
+      landingLastmod = git(['log', '-1', '--format=%cI', '--', ...landingSources]) || null;
+    }
+  } catch {}
+  fs.writeFileSync(path.join(ROOT,'dist','build-info.json'),JSON.stringify({commit, landingLastmod})+'\n');
   return manifest;
 }
 if (require.main === module) {

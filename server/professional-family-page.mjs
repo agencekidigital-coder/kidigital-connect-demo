@@ -1,3 +1,5 @@
+import structuredData from './structured-data.cjs';
+import description from '../assets/offer-description.js';
 import publicConfig from './public-config.cjs';
 import page from '../assets/professional-page.js';
 import {bookingConfig} from './booking-config.mjs';
@@ -11,7 +13,7 @@ const WORKSHOP='id,title,description,starts_at,price_cents,pricing_unit,status,c
 const buckets={portrait:'naitea-professional-portraits',services:'naitea-service-covers',workshops:'naitea-workshop-covers'};
 export const familyProfileEnabled=env=>env.NAITEA_FAMILY_PROFILE_ENABLED==='true'&&env.NAITEA_AUTH_ENABLED==='true'&&env.NAITEA_WORKSHOPS_ENABLED==='true'&&!!publicConfig.readPublicConfig(env);
 export const publicFamilyProfileConfigured=env=>familyProfileEnabled(env)&&typeof env.NAITEA_BOOKING_SUPABASE_SECRET==='string'&&/^sb_secret_[A-Za-z0-9_-]{20,200}$/.test(env.NAITEA_BOOKING_SUPABASE_SECRET);
-export function createProfessionalFamilyHandler({fetchImpl=globalThis.fetch}={}){return async(request,env={})=>{
+export function createProfessionalFamilyHandler({fetchImpl=globalThis.fetch}={}){return async(request,env={}, setSchema)=>{
  const url=new URL(request.url),own=url.pathname==='/api/family-preview';
  const headers={'Cache-Control':own?'private, no-store':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Robots-Tag':'noindex, nofollow',...(own?{Vary:'Authorization'}:{})};
  const json=(status,value)=>new Response(request.method==='HEAD'?null:JSON.stringify(value),{status,headers:{...headers,'Content-Type':'application/json; charset=utf-8'}});
@@ -97,6 +99,7 @@ export function createProfessionalFamilyHandler({fetchImpl=globalThis.fetch}={})
   }
 
   const canonicalURL=new URL(model.profile.public_profile_path||'/professionnelle/'+model.profile.workshop_catalog_slug,env.NAITEA_BOOKING_ORIGIN||url.origin).href;
+  if (request.method === 'GET') setSchema?.(() => structuredData.profileNodes(canonicalURL, model, description.plain));
   const html='<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><link rel="canonical" href="'+page.esc(canonicalURL)+'"><title>'+page.esc(model.profile.business_name||'Fiche professionnelle')+' | Naïtea</title><link rel="icon" href="/assets/landing/favicon-transparent.png"><link rel="stylesheet" href="/assets/professional-page.css"><link rel="stylesheet" href="/assets/offer-description.css"></head><body><header class="family-header"><a href="/decouvrir"><img src="/assets/berceau/transparent/naitea-logo.png" alt="Naïtea" width="150" height="50"></a></header><main class="family-main">'+page.render(model)+'</main><footer class="family-footer">Fiche mise à jour par la professionnelle sur Naïtea.</footer></body></html>';
   return new Response(request.method==='HEAD'?null:html,{headers:{...headers,'Content-Type':'text/html; charset=utf-8'}});
  }catch{return fail(503);}

@@ -10,6 +10,7 @@ Version de travail 6 décembre 2026. Responsable Naïtea : Laureen DEMAN / EI KI
 | RT-02 Abonnements et comptabilité | Pros ; commande, coordonnées, facture | Contrat et obligations légales | Opérateurs de paiement/comptabilité ; archives légales isolées, durées à confirmer |
 | RT-03 Sécurité | Utilisateurs ; événements, identifiants, signaux anti-abus | Intérêt légitime, mise en balance à documenter | Habilitations techniques ; journaux minimisés, pas de contenu de dossier |
 | RT-04 Support et droits | Demandeur ; email, référence, type de demande, décision | Contrat / obligations des articles 12 à 22 | Assistance et fondatrice MFA ; preuve limitée, identité proportionnée |
+| RT-06 Liste d’attente de lancement | Pros ; email et formule envisagée | Information de lancement demandée ; usage commercial ultérieur distinct à justifier | Brevo, clé contacts dédiée ; durée, preuve de demande et retrait à fixer |
 | RT-05 Publication de l’annuaire | Pros ; fiche volontairement publiée | Service contractuel et information | Public ; retrait contrôlé, liens externes pris en compte |
 
 Pour chaque ligne : renseigner le propriétaire opérationnel, catégories exactes, durées justifiées, pays et garanties, mesures techniques, droits applicables, sous-traitants et date de revue. Les listes de prestataires et régions non vérifiées ne deviennent pas des garanties par leur présence dans ce registre.
@@ -22,7 +23,8 @@ Pour chaque ligne : renseigner le propriétaire opérationnel, catégories exact
 | ST-02 Messages transactionnels | Confirmation, modification, annulation, lien visio | Email et récapitulatif limité ; Brevo |
 | ST-03 CRM et réversibilité | Contact contrôlé, historique métier, copie, droits | Propriétaire isolé, données d’enfants facultatives et limitées |
 | ST-04 Agenda connecté | Export d’événements applicatifs, intervalles occupés | Tokens chiffrés, pas de titres Google personnels ni coordonnées famille exportées |
-| ST-05 Sauvegarde/restauration | Chiffrement, vérification, restitution encadrée | Archives privées, marqueurs anti-restauration ; schéma RGPD à ajouter au backup |
+| ST-06 Visio WhatsApp / Meet | Attribution et transmission des liens privés, export et effacement contrôlé | Lien de rendez-vous, email transactionnel, calendrier connecté ; aucune conversation reçue par Naïtea |
+| ST-05 Sauvegarde/restauration | Chiffrement, vérification, restitution encadrée | Archives privées, marqueurs anti-restauration ; schéma RGPD couvert par le correctif testé en PR privée n° 1 ; copies lisibles ordinateur/Drive à sécuriser |
 
 Responsables clients : identifier chaque professionnelle et ses instructions, coordonnées et DPA accepté, sans publier un annuaire des clientes dans ce dépôt public.
 

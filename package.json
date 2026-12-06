@@ -12,11 +12,14 @@
     "dev:cloudflare": "wrangler dev --ip 127.0.0.1 --port 4194",
     "check:cloudflare": "wrangler deploy --dry-run --outdir dist/worker",
     "test:privacy-db": "node tests/privacy-db.cjs",
-    "test:privacy": "npm test && npm run test:privacy-db"
+    "test:privacy": "npm test && npm run test:privacy-db",
+    "test:whatsapp-db": "node tests/whatsapp-db.cjs",
+    "test:whatsapp": "npm test && npm run test:whatsapp-db"
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.6.1",
     "wrangler": "4.168.0",
-    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz",
+    "@electric-sql/pglite": "0.6.1"
   }
 }

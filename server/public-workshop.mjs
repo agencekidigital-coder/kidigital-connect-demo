@@ -1,3 +1,4 @@
+import structuredData from './structured-data.cjs';
 import publicConfig from './public-config.cjs';
 import description from '../assets/offer-description.js';
 import {familyContext} from './family-booking-tools.mjs';
@@ -47,7 +48,7 @@ export function renderManualGoogleReviews(data){
 }
 export {esc,headers,html,bytes,format,safeURL,SLUG};
 export function createPublicWorkshopHandler({fetchImpl=globalThis.fetch}={}){
- return async(request,env,id,photo=false,portrait=false)=>{
+ return async(request,env,id,photo=false,portrait=false,setSchema)=>{
   if(!['GET','HEAD'].includes(request.method))return new Response(null,{status:405,headers:{...headers,Allow:'GET, HEAD'}});
   if(env.NAITEA_PUBLICATION_ENABLED!=='true'||env.NAITEA_WORKSHOPS_ENABLED!=='true'||env.NAITEA_AUTH_ENABLED!=='true'||!(UUID.test(id)||id.length<=180&&SLUG.test(id)))return absent(photo||portrait);
   const config=publicConfig.readPublicConfig(env);if(!config)return absent(photo||portrait,503);
@@ -83,14 +84,19 @@ export function createPublicWorkshopHandler({fetchImpl=globalThis.fetch}={}){
    const phone=typeof w.public_phone==='string'&&/^[+0-9 ().-]+$/.test(w.public_phone)?w.public_phone:'';
    const link=(url,label)=>'<a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+esc(label)+'</a>';
    const pro=w.business_name?'<section class="naitea-public-pro">'+(portraitAvailable?'<img src="'+canonical+'/portrait" alt="Photo professionnelle">':'')+'<div><p class="naitea-public-provider">Proposé par <strong>'+esc(w.business_name)+'</strong></p><div class="naitea-public-contacts">'+(email?link('mailto:'+email,email):'')+(phone?link('tel:'+phone.replace(/[^+0-9]/g,''),phone):'')+(website?link(website,'Site internet'):'')+'</div>'+renderManualGoogleReviews(w)+'</div></section>':'';
+   let seats;
    let booking='<button type="button" class="btn" disabled>Réservation bientôt disponible</button><p class="fine">Les réservations en ligne ne sont pas encore ouvertes sur Naïtéa.</p>';
    const bookingReady=bookingConfig(env);
    const familyReady=bookingReady?.mode==='family'?await familyContext(bookingReady,fetchImpl,'workshop',slug):null;
    if(bookingReady&&new URL(request.url).origin===bookingReady.origin&&(bookingReady.mode!=='family'||familyReady?.offer_id===w.id&&['onsite','free'].includes(w.payment_mode))){
     const a=await fetchProvider('/rest/v1/rpc/naitea_available_workshop_seats',{method:'POST',headers:{...providerHeaders,'Content-Type':'application/json'},body:JSON.stringify({p_id:w.id})});
-    if(a.ok){const count=JSON.parse(new TextDecoder().decode(await bytes(a,1024)));booking=Date.parse(w.starts_at)<=Date.now()?'<button class="btn" disabled>Atelier terminé</button>':Number.isInteger(count)&&count>0?'<p class="naitea-public-price">'+count+' place(s) disponible(s)</p><a class="btn" href="'+canonical+'/reserver"'+(embed?' target="_blank" rel="noopener"':'')+'>Réserver une place</a>':Number.isInteger(count)&&count===0&&bookingReady.mode==='family'?'<p>Atelier complet. Contactez la professionnelle pour connaître les prochaines dates.</p>':Number.isInteger(count)&&count===0?'<p class="naitea-public-price">Atelier complet</p><a class="btn" href="'+canonical+'/reserver"'+(embed?' target="_blank" rel="noopener"':'')+'>Rejoindre la liste d’attente</a>':'<button class="btn" disabled>Réservation indisponible</button>';}
+    if(a.ok){const count=JSON.parse(new TextDecoder().decode(await bytes(a,1024)));if(bookingReady.mode==='family')seats=count;booking=Date.parse(w.starts_at)<=Date.now()?'<button class="btn" disabled>Atelier terminé</button>':Number.isInteger(count)&&count>0?'<p class="naitea-public-price">'+count+' place(s) disponible(s)</p><a class="btn" href="'+canonical+'/reserver"'+(embed?' target="_blank" rel="noopener"':'')+'>Réserver une place</a>':Number.isInteger(count)&&count===0&&bookingReady.mode==='family'?'<p>Atelier complet. Contactez la professionnelle pour connaître les prochaines dates.</p>':Number.isInteger(count)&&count===0?'<p class="naitea-public-price">Atelier complet</p><a class="btn" href="'+canonical+'/reserver"'+(embed?' target="_blank" rel="noopener"':'')+'>Rejoindre la liste d’attente</a>':'<button class="btn" disabled>Réservation indisponible</button>';}
    }
    const body='<div class="v8-public-event">'+(cover?'<img class="naitea-public-cover" src="'+photoPath+'" alt="Photo de couverture de '+esc(w.title)+'">':'')+'<div class="card"><span class="tag">'+esc(w.category)+'</span><h1>'+esc(w.title)+'</h1>'+pro+'<p class="naitea-public-date">'+esc(date)+(w.duration_label?' · '+esc(w.duration_label):'')+'</p><div class="naitea-public-description naitea-formatted-description">'+description.render(w.description)+'</div><p>'+esc(location)+'</p>'+(publicAudiences?'<p><strong>Pour qui ?</strong> '+publicAudiences+'</p>':'')+'<p class="naitea-public-price"><strong>'+esc(price)+pricingLabel(w)+'</strong> · ' +esc(w.capacity)+' places au total</p>'+(bookingReady?.mode==='family'&&['online','choice','deposit'].includes(w.payment_mode)?'<p>Réservation avec paiement en ligne bientôt disponible. Contactez la professionnelle.</p>':w.payment_mode==='online'?'<p>Paiement intégral en ligne sécurisé · Mode test</p>':w.payment_mode==='choice'?'<p>Paiement en ligne ou sur place, à votre choix · Mode test</p>':w.payment_mode==='deposit'?'<p>Acompte de '+esc(new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}).format(w.deposit_cents/100))+pricingLabel(w)+' · Solde sur place · Mode test</p>':'')+booking+'</div></div>';
+   if (request.method === 'GET' && !embed) setSchema?.(() => structuredData.workshopNodes(new URL(canonical, request.url).href, w, {
+    seats, image: cover ? new URL(photoPath, request.url).href : undefined,
+    organizerSlug: familyReady?.policy?.profile_path?.split('/').at(-1), plain: description.plain,
+   }));
    return html(200,w.title,body,meta,embed);
   }catch{return absent(photo||portrait,503);}
  };

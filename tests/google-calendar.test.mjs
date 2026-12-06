@@ -188,3 +188,42 @@ test('automatic export skips a redundant FreeBusy sweep and scheduled mail plus 
  const exportOnly=await fixture({connected:true,rows:[{id:ID,kind:'workshop',title:'Atelier',starts_at:start,ends_at:end}]});
  await calendarAfterMutation(new Request(origin+'/api/workshops',{method:'PATCH',headers:{Authorization:'Bearer a.a.a'}}),env,{fetchImpl:exportOnly.fetchImpl});assert.equal(exportOnly.calls.filter(c=>c.u.pathname.endsWith('/freeBusy')).length,0);assert(exportOnly.writes.some(x=>x.u&&x.options.method==='POST'));
 });
+
+// Synthetic Google responses only; no real WhatsApp calls or messages.
+test('WhatsApp add-on conference is imported without creating a replacement Meet',async()=>{
+ const link='https://call.whatsapp.com/video/NaiteaSyntheticFixtureOnly';
+ const row={id:ID,kind:'appointment',title:'Visio fictive',starts_at:start,ends_at:end,needs_meet:false,meeting_provider:'whatsapp',meeting_state:null,meeting_url:null};
+ const model=await eventModel(A,row),conference={conferenceSolution:{key:{type:'addOn'},name:'WhatsApp'},entryPoints:[{entryPointType:'video',uri:link}]};
+ const f=await fixture({connected:true,rows:[row],events:[{id:model.id,...model.body,summary:'Intitulé modifié',conferenceData:conference}]});
+ assert.equal(await refreshCalendarForOwner(env,f.fetchImpl,A,{full:true}),'OK');
+ assert.deepEqual(f.writes.find(x=>x.u&&x.options.method==='PUT').args.conferenceData,conference);
+ assert.equal(f.writes.some(x=>x.u&&x.options.method==='POST'),false);
+ const stored=f.writes.find(x=>x.p_action==='meeting');assert.equal(stored.p_data.state,'ready');assert.equal(stored.p_data.url,link);assert.equal(stored.p_data.provider,'whatsapp');
+ assert.equal(f.calls.some(x=>x.u.hostname.endsWith('whatsapp.com')),false);
+});
+test('WhatsApp appointment link reaches confirmation and follow-up emails with the right provider',async()=>{
+ const {appointmentEmail}=await import('../server/workshop-email.mjs');
+ const a={title:'Visio fictive',starts_at:start,ends_at:end,modality:'video',location_details:'WhatsApp',price_cents:0,meeting_provider:'whatsapp',meeting_url:'https://call.whatsapp.com/video/NaiteaSyntheticFixtureOnly'};
+ const mail=appointmentEmail(a,'Parent fictif');assert(mail.htmlContent.includes('href="'+a.meeting_url+'"'));assert(mail.textContent.includes('Rejoindre WhatsApp'));assert(!mail.textContent.includes('Google Meet'));
+ assert.equal(appointmentEmail(a,'Parent fictif',{videoReady:true}).subject,'Votre lien WhatsApp est prêt');
+ for(const url of ['https://wa.me/33600000000','https://call.whatsapp.com/voice/NaiteaSyntheticFixtureOnly','https://call.whatsapp.com.evil.test/video/NaiteaSyntheticFixtureOnly','https://call.whatsapp.com/video/NaiteaSyntheticFixtureOnly?next=evil','javascript:alert(1)'])assert.throws(()=>appointmentEmail({...a,meeting_url:url},'Parent fictif',{videoReady:true}),/MEETING_NOT_READY/);
+ assert.throws(()=>appointmentEmail({...a,meeting_url:'https://meet.google.com/abc-defg-hij'},'Parent fictif',{videoReady:true}),/MEETING_NOT_READY/);
+});
+test('Pooled WhatsApp link is exported at the booked Paris time without a Google conference request',async()=>{
+ const link='https://call.whatsapp.com/video/NaiteaSyntheticFixtureOnly',row={id:ID,kind:'appointment',title:'Visio',starts_at:start,ends_at:end,needs_meet:false,meeting_provider:'whatsapp',meeting_state:'ready',meeting_url:link,meeting_source:'pool'},f=await fixture({connected:true,rows:[row]});
+ assert.equal(await refreshCalendarForOwner(env,f.fetchImpl,A,{full:true}),'OK');
+ const created=f.writes.find(x=>x.u&&x.options.method==='POST');assert(created.args.description.includes(link));assert.equal(created.args.start.dateTime,new Date(start).toISOString());assert.equal(created.args.start.timeZone,'Europe/Paris');assert.equal(created.args.conferenceData,undefined);
+ assert.equal(f.calls.some(x=>x.u.hostname.endsWith('whatsapp.com')),false);
+});
+test('An awaiting WhatsApp link never silently creates Meet or reports a global Google sync failure',async()=>{
+ const f=await fixture({connected:true,rows:[{id:ID,kind:'appointment',title:'Visio',starts_at:start,ends_at:end,needs_meet:false,meeting_provider:'whatsapp'}]});
+ assert.equal(await refreshCalendarForOwner(env,f.fetchImpl,A,{full:true}),'OK');
+ assert.equal(f.writes.find(x=>x.p_action==='meeting').p_data.state,'pending');assert(f.writes.filter(x=>x.u).every(x=>!x.args.conferenceData));
+});
+test('Expired add-on link is removed after a reschedule without a Google reconnect loop',async()=>{
+ const link='https://call.whatsapp.com/video/NaiteaSyntheticFixtureOnly',row={id:ID,kind:'appointment',title:'Visio',starts_at:start,ends_at:end,meeting_provider:'whatsapp',meeting_state:'pending'},model=await eventModel(A,row);
+ const f=await fixture({connected:true,rows:[row],events:[{id:model.id,...model.body,conferenceData:{conferenceSolution:{key:{type:'addOn'}},entryPoints:[{entryPointType:'video',uri:link}]}}]});
+ const fetchImpl=(input,options)=>{if(String(input).endsWith('/naitea_calendar_server')&&JSON.parse(options.body).p_action==='meeting')return Promise.resolve(Response.json({code:'LINK_REQUIRED'}));return f.fetchImpl(input,options);};
+ assert.equal(await refreshCalendarForOwner(env,fetchImpl,A,{full:true}),'OK');const cleared=f.writes.filter(x=>x.u&&x.options.method==='PUT');assert.equal(cleared.length,1);assert.equal(cleared[0].args.conferenceData,null);assert(!cleared[0].args.description.includes(link));
+ assert.equal(await refreshCalendarForOwner(env,fetchImpl,A,{full:true}),'OK');assert.equal(f.writes.filter(x=>x.u&&x.options.method==='PUT').length,1);
+});

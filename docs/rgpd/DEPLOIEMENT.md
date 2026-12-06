@@ -28,3 +28,9 @@ Ne pas activer `destructive_enabled`, `purges_enabled` ou `NAITEA_PRIVACY_PURGES
 Vérifier deux comptes pro distincts, un compte suspendu, MFA admin, portail email et réception, export/tiers, retrait marketing, version de contrat obsolète, réservation atelier/accompagnement, Google et motifs d’annulation. Contrôler les notifications incertaines plutôt que les renvoyer en boucle.
 
 En cas de retour arrière : désactiver les flags serveur, appliquer `ROLLBACK.sql` et restaurer l’application précédente. Ce retour conserve les dossiers, les acceptations, preuves et identifiants ; il ne supprime pas le schéma privé. Ne jamais annuler une migration en effaçant les demandes réelles ou les preuves pour retrouver une base « vide ».
+
+## Préparation intégrée du 6 décembre
+
+Branche locale `audit/rgpd-integrated-2026-12-06` : les cinq migrations RGPD initiales et la migration additive `20261206203419_privacy_conference_links.sql` sont à tester ensemble avec la version WhatsApp déjà publiée. Ne pas rejouer le lot WhatsApp déjà appliqué. Fusionner d’abord le correctif testé du dépôt privé des sauvegardes ; ne pas appliquer un dump d’un schéma absent. Le correctif reconnaît le schéma RGPD uniquement lorsqu’il existe. La PR est en brouillon, aucun changement de `main` des sauvegardes n’est acquis.
+
+Les espaces de rate limiting sont distincts : rédaction 194101, liste de lancement 194102, droits RGPD 194103. Revalider ces identifiants si une autre intégration les utilise. Conserver les purges et suppressions fermées tant que la durée des copies ordinateur/Drive et les preuves de récupération ne sont pas arrêtées. Ne pas pointer un preview sur les données de production pour remplacer cette recette.
