@@ -1,3 +1,15 @@
+const videoPublication = require('../marketing/video-publication.json');
+const { isCalendarDate, isZonedTimestamp } = require('./publication-dates.cjs');
+
+function videoUploadDate(id) {
+  const { date, publishedAt } = videoPublication[id];
+  if (!isCalendarDate(date) || (publishedAt !== undefined && !isZonedTimestamp(publishedAt))) {
+    throw new Error('Date de publication de vidéo invalide : ' + id);
+  }
+  // Archived previews and creation records establish the day, without a public release time.
+  return publishedAt ?? date;
+}
+
 const ORIGIN = 'https://naitea.fr';
 const SCHEMA = 'https://schema.org/';
 const ref = id => ({ '@id': id });
@@ -36,7 +48,7 @@ function homeGraph(home, assetOrigin, summary) {
     '@type': 'VideoObject', ...homeId('video-' + id, home), name, description, inLanguage: 'fr-FR',
     url: home + '#demo-' + id, contentUrl: assetOrigin + '/assets/landing/demo-' + id + '.mp4',
     thumbnailUrl: assetOrigin + '/assets/landing/demo-' + id + '-poster.jpg',
-    uploadDate: '2026-11-21', duration, publisher: org,
+    uploadDate: videoUploadDate(id), duration, publisher: org,
   }));
   return graph([
     { '@type': 'Organization', ...org, name: 'Naïtea', url: home, description,
@@ -146,14 +158,31 @@ function appointmentNodes(url, service, { image, providerSlug, plain, modalities
   })];
 }
 
+function authorEntity(author) {
+  if (!author) return undefined;
+  const url = localURL(author.pagePath) || publicURL(author.url);
+  return {
+    '@type': author.type || 'Person', '@id': author.slug ? ORIGIN + '/blog#author-' + author.slug : undefined,
+    name: author.name, description: author.bio, image: localURL(author.photo?.path), url,
+  };
+}
+
+function authorPageNodes(url, author) {
+  const person = authorEntity(author);
+  return [
+    { '@type': 'ProfilePage', '@id': url + '#page', url, name: author.name, inLanguage: 'fr-FR',
+      isPartOf: homeId('website'), mainEntity: ref(person['@id']) },
+    person,
+  ];
+}
+
 function articleNodes(url, article) {
   if (!article) return [];
   return [
     { '@type': 'BlogPosting', '@id': url + '#article', url, headline: article.title,
-      description: article.description, inLanguage: 'fr-FR', datePublished: article.date,
-      dateModified: article.updatedOn, image: localURL(article.cover?.path),
-      author: article.author ? { '@type': article.author.type || 'Person', name: article.author.name,
-        url: publicURL(article.author.url) } : undefined,
+      description: article.description, inLanguage: 'fr-FR', datePublished: article.publishedAt ?? article.date,
+      dateModified: article.modifiedAt, image: localURL(article.cover?.path),
+      author: authorEntity(article.author),
       publisher: homeId('organisation'), mainEntityOfPage: url,
       isPartOf: { '@type': 'Blog', '@id': ORIGIN + '/blog#blog', name: 'Le blog Naïtea', url: ORIGIN + '/blog' } },
     { '@type': 'BreadcrumbList', '@id': url + '#breadcrumb', itemListElement: [
@@ -163,4 +192,4 @@ function articleNodes(url, article) {
   ];
 }
 
-module.exports = { homeGraph, serialize, script, profileNodes, workshopNodes, appointmentNodes, articleNodes };
+module.exports = { homeGraph, serialize, script, profileNodes, workshopNodes, appointmentNodes, articleNodes, authorPageNodes };

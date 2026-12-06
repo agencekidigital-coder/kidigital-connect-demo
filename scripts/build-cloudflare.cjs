@@ -107,9 +107,14 @@ naiteaLoadAuth();`);
   fs.writeFileSync(path.join(OUTPUT, 'index.html'), renderLanding());
   files.push('pro.html', 'index.html');
   for (const file of ['assets/beta-preview.js', 'assets/beta-preview.css']) if (!files.includes(file)) throw Error('Le verrouillage de l’aperçu est absent.');
+  const authors = require('../marketing/blog-authors.json');
   for (const article of require('../marketing/blog-articles.json')) {
-    if (article.published !== false && article.cover && !files.includes(article.cover.path?.slice(1))) {
-      throw Error('Image de couverture absente des ressources publiques : ' + article.slug);
+    if (article.published === false) continue;
+    const author = article.author ?? (Object.hasOwn(authors, article.authorId) ? authors[article.authorId] : undefined);
+    for (const image of [article.cover, author?.photo]) {
+      if (image && !files.includes(image.path?.slice(1))) {
+        throw Error('Image de l’article absente des ressources publiques : ' + article.slug);
+      }
     }
   }
   const manifest = { mode: 'preview', businessData: 'fictional-browser-only', files: files.sort(), totalBytes: files.reduce((sum, f) => sum + fs.statSync(path.join(OUTPUT, f)).size, 0) };
