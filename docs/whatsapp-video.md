@@ -28,7 +28,7 @@ Le stock, les URL attribuées et les états de mail sont à inclure dans les pro
 
 ## Installation et vérification
 
-La migration additive `20261206140709_whatsapp_video_appointments.sql` doit être appliquée avant le code client. Elle ne contient aucune URL réelle, n’envoie aucun email et ne déclenche aucun appel. Le code est préparé séparément des migrations du dossier RGPD. Aucun déploiement, migration distante ou appel réel n’a été effectué pendant le développement.
+La migration additive `20261206143632_whatsapp_video_appointments.sql` doit être appliquée avant le code client. Elle ne contient aucune URL réelle, n’envoie aucun email et ne déclenche aucun appel. Le code est préparé séparément des migrations du dossier RGPD. La migration a été appliquée sur Supabase le 6 décembre 2026 après autorisation de l’exploitante. La publication du code fait l’objet du lot WhatsApp séparé ; les tests de développement n’ont envoyé aucun email ni déclenché d’appel réel.
 
 Vérifications locales : `npm test`, `node tests/whatsapp-db.cjs`, `npm run build:cloudflare`, `node tests/browser-whatsapp.cjs`, `node tests/browser-google-calendar.cjs` et `npm run check:cloudflare`. Les tests SQL utilisent le véritable moteur de réservation avec des identités fictives ; les fournisseurs des tests navigateur sont interceptés.
 

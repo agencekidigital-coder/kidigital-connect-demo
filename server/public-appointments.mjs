@@ -87,10 +87,10 @@ export function createPublicAppointmentHandler({fetchImpl=globalThis.fetch}={}){
   const rpc=async(name,args)=>{const r=await call(c.url+'/rest/v1/rpc/'+name,{method:'POST',headers:{apikey:c.service,'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify(args)});if(!r.ok){r.body?.cancel().catch(()=>{});throw Error('RPC');}return JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await bytes(r,524288)));};
   let committed=false;
   try{
-   const context=c.mode==='family'?await familyContext(c,fetchImpl,'appointment',link):null;
-   if(c.mode==='family'&&!context)return photo?new Response(null,{status:404,headers}):box('Réservations non ouvertes','La professionnelle n’a pas ouvert les réservations pour cet accompagnement.','',423);
    const resolved=await rpc('naitea_resolve_appointment_link',{p_path:link});
    if(!resolved||!UUID.test(resolved.link))return photo?new Response(null,{status:404,headers}):box('Accompagnement indisponible','Ce lien n’est plus actif.','',404);
+   const context=c.mode==='family'?await familyContext(c,fetchImpl,'appointment',link):null;
+   if(c.mode==='family'&&!context)return photo?new Response(null,{status:404,headers}):box('Réservations non ouvertes','La professionnelle n’a pas ouvert les réservations pour cet accompagnement.','',423);
    const keyLink=resolved.link,canonical=typeof resolved.slug==='string'&&SLUG.test(resolved.slug)&&resolved.slug.length<=180?resolved.slug:keyLink;
    if(request.method!=='POST'&&link!==canonical)return new Response(null,{status:302,headers:{...headers,Location:publicPath(canonical)+(photo?'/photo':'')+url.search}});
    link=canonical;

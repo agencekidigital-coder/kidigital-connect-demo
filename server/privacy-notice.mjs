@@ -38,7 +38,8 @@ export function legalResponse(request,{familyOpen=false}={}) {
   const path = new URL(request.url).pathname, privacy = ['/confidentialite', '/confidentialite/', '/confidentialite.html'].includes(path);
   const headers = { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Content-Security-Policy': "default-src 'none'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'none'; style-src 'self'; font-src 'self'; img-src 'self'" };
   if (!['GET', 'HEAD'].includes(request.method)) return new Response(null, { status: 405, headers: { ...headers, Allow: 'GET, HEAD' } });
-  let content=privacy?privacyPage():legalPage();
+  const canonical = 'https://naitea.fr/' + (privacy ? 'confidentialite' : 'informations-legales');
+  let content = (privacy ? privacyPage() : legalPage()).replace('</head>', '<link rel="canonical" href="' + canonical + '"></head>');
   if(familyOpen)content=content
    .replace('Cette notice concerne la bêta de configuration : ton compte, ta fiche professionnelle et tes offres. Les réservations des familles, les paiements et la facturation ne sont pas encore ouverts.','Cette notice concerne ton compte professionnel. Les réservations non médicales peuvent être ouvertes depuis tes réglages. Le paiement en ligne et la facturation ne sont pas encore ouverts.')
    .replace('Les données des familles et les informations de santé ne doivent pas être saisies pendant cette phase, y compris dans les descriptions, les visuels ou les retours. Aucun dossier médical n’est prévu.','Les données des familles sont utilisées uniquement pour tes accompagnements non médicaux et leurs réservations, après activation de cette fonction. Ne renseigne aucune information de santé. Aucun dossier médical n’est prévu.')
