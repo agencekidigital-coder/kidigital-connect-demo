@@ -115,7 +115,12 @@ naiteaLoadAuth();`);
   // Public repository revision only. Keep the generated file outside the asset directory.
   let commit=null;
   try{const value=execFileSync('git',['rev-parse','--verify','HEAD'],{cwd:ROOT,encoding:'utf8',stdio:['ignore','pipe','ignore']}).trim();if(/^[a-f0-9]{40}$/.test(value))commit=value;}catch{}
-  fs.writeFileSync(path.join(ROOT,'dist','build-info.json'),JSON.stringify({commit})+'\n');
+  let landingLastmod = null;
+  try {
+    landingLastmod = execFileSync('git', ['log', '-1', '--format=%cI', '--', 'marketing/landing.html', 'api/landing.js'],
+      { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim() || null;
+  } catch {}
+  fs.writeFileSync(path.join(ROOT,'dist','build-info.json'),JSON.stringify({commit, landingLastmod})+'\n');
   return manifest;
 }
 if (require.main === module) {

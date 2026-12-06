@@ -36,6 +36,7 @@ import {scheduledFamilyMail} from '../server/family-mail.mjs';
 import fontHandler from '../api/font.js';
 import {createWorkshopDescriptionHandler,workshopAIConfigured,serviceAIConfigured} from '../server/workshop-description.mjs';
 import videoSizes from '../dist/video-sizes.json' with { type: 'json' };
+import { robotsResponse, searchEnabled, searchPageEligible, sitemapPath, sitemapResponse } from '../server/search-index.mjs';
 import buildInfo from '../dist/build-info.json' with { type: 'json' };
 
 export const capabilities = Object.freeze({
@@ -61,7 +62,7 @@ const familyNoticeHandler=createFamilyNoticeHandler();
 const professionalFamilyHandler=createProfessionalFamilyHandler();
 const accessHandler = createAccessHandler();
 const workshopsHandler = createWorkshopsHandler();
-const publicWorkshopHandler = createPublicWorkshopHandler();
+const publicWorkshopHandler = createPublicWorkshopHandler({ fetchImpl: (...args) => fetch(...args) });
 const publicCatalogHandler = createPublicCatalogHandler();
 const bookingHandler = createBookingHandler();
 const workshopPaymentHandler=createWorkshopPaymentHandler({appointmentWebhook});
@@ -77,11 +78,12 @@ const waitlistHandler = createWaitlistHandler();
 const cancellationHandler = createCancellationHandler();
 const stripeTestHandler = createStripeTestHandler();
 
-function guard(response, request, { embed = false, auth = false, account = false } = {}) {
+function guard(response, request, { embed = false, auth = false, account = false, indexable = false } = {}) {
   const headers = new Headers(response.headers);
   headers.set('X-Content-Type-Options', 'nosniff');
   if(!headers.has('Referrer-Policy'))headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
-  headers.set('X-Robots-Tag', 'noindex, nofollow');
+  if (indexable) headers.delete('X-Robots-Tag');
+  else headers.set('X-Robots-Tag', 'noindex, nofollow');
   headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=()');
   // Compatible with the existing inline editor. This is not a complete XSS policy.
   headers.set('Content-Security-Policy', "base-uri 'self'; object-src 'none'" + (embed ? '' : "; frame-ancestors " + (auth ? "'none'" : "'self'")));
@@ -276,8 +278,8 @@ async function route(request, env, ctx, pathname) {
   if (pathname === '/api/font') return font(request, env, ctx);
   // Deny at the server even if a provider key is added accidentally.
   if (pathname === '/api' || pathname.startsWith('/api/')) return unavailable();
-  if (pathname === '/robots.txt') return new Response('User-agent: *\nDisallow: /\n', { headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } });
-  if (pathname === '/sitemap.xml') return new Response('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"/>\n', { headers: { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'no-store' } });
+  if (pathname === '/robots.txt') return robotsResponse(searchEnabled(url, env));
+  if (sitemapPath(pathname)) return sitemapResponse(url, pathname, env, buildInfo);
   if (pathname === '/marketing/landing.html') return new Response(null, { status: 307, headers: { Location: '/' } });
   if (pathname === '/_vercel/image') {
     const source = url.searchParams.get('url') || '';
@@ -311,7 +313,17 @@ export default {
     try { response = pathname?domainRedirect(request):null;response??=await route(request, env, ctx, pathname); }
     catch { response = json({ error: 'Le service est temporairement indisponible.' }, 503); }
     if(response.ok&&['POST','PATCH'].includes(request.method)&&(['/api/workshops','/api/cancellations'].includes(pathname)||/^\/(?:accompagnement[/-]|atelier\/)/.test(pathname)))ctx.waitUntil(calendarAfterMutation(request,env));
+    const indexable = response.status === 200 && (
+      (pathname === '/robots.txt' || sitemapPath(pathname)) && searchEnabled(url, env) ||
+      ['GET', 'HEAD'].includes(request.method) && response.headers.get('Content-Type')?.startsWith('text/html') &&
+        await searchPageEligible(url, env, buildInfo)
+    );
+    if (indexable && request.method === 'GET' && response.headers.get('Content-Type')?.startsWith('text/html')) {
+      const html = (await response.text()).replace(/(<meta name="robots" content=")noindex,\s*nofollow(">)/i, '$1index, follow$2');
+      response = new Response(html, { status: response.status, headers: response.headers });
+    }
     return guard(response, request, {
+      indexable,
       auth: ['/parametres-agenda','/parametres-agenda.html','/connexion.html', '/bienvenue', '/bienvenue.html', '/compte', '/compte.html', '/parametres-facturation', '/parametres-facturation.html', '/parametres-reservations', '/parametres-reservations.html', '/mes-ateliers', '/mes-ateliers.html', '/administration', '/administration.html', '/invitation', '/invitation.html'].includes(pathname),
       account: ['/parametres-agenda','/parametres-agenda.html','/compte', '/compte.html', '/parametres-facturation', '/parametres-facturation.html', '/parametres-reservations', '/parametres-reservations.html', '/mes-ateliers', '/mes-ateliers.html', '/administration', '/administration.html', '/invitation', '/invitation.html'].includes(pathname),
       embed: ['/', '/pro', '/pro/', '/familles', '/familles/', '/index.html', '/pro.html'].includes(pathname) && (url.searchParams.has('embed') || url.searchParams.get('boutique-cadeaux') === '1'),
