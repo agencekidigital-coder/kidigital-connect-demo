@@ -1,3 +1,4 @@
+import { blogResponse } from '../server/blog.mjs';
 import {createGoogleCalendarHandler,calendarConfigured,scheduledCalendarSync,calendarAfterMutation} from '../server/google-calendar.mjs';
 import {createInvoiceAutomationHandler} from '../server/invoice-automation.mjs';
 import publicConfig from '../server/public-config.cjs';
@@ -280,6 +281,10 @@ async function route(request, env, ctx, pathname) {
   if (pathname === '/api' || pathname.startsWith('/api/')) return unavailable();
   if (pathname === '/robots.txt') return robotsResponse(searchEnabled(url, env));
   if (sitemapPath(pathname)) return sitemapResponse(url, pathname, env, buildInfo);
+  if (pathname === '/blog' || pathname.startsWith('/blog/')) {
+    const response = blogResponse(request, pathname);
+    if (response) return response;
+  }
   if (pathname === '/marketing/landing.html') return new Response(null, { status: 307, headers: { Location: '/' } });
   if (pathname === '/_vercel/image') {
     const source = url.searchParams.get('url') || '';

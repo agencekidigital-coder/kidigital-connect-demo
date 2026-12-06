@@ -138,6 +138,34 @@ test('landing and app routes remain distinct and every preview is excluded from 
   assert(!(await (await request('/sitemap.xml')).text()).includes('<loc>'));
 });
 
+test('the blog is reachable from the landing and previews stay out of search', async () => {
+  assert.match(await (await request('/')).text(), /href="\/blog">Blog<\/a>/);
+  const blog = await request('/blog');
+  assert.equal(blog.status, 200);
+  assert.equal(blog.headers.get('X-Robots-Tag'), 'noindex, nofollow');
+  assert.match(await blog.text(), /<h1>Le blog Naïtea<\/h1>/);
+  const redirect = await request('/blog/');
+  assert.equal(redirect.status, 308);
+  assert.equal(redirect.headers.get('Location'), '/blog');
+  const articlePath = '/blog/logiciel-gestion-perinatalite-definition';
+  const article = await request(articlePath);
+  assert.equal(article.status, 200);
+  assert.equal(article.headers.get('X-Robots-Tag'), 'noindex, nofollow');
+  const articleHtml = await article.text();
+  assert.match(articleHtml, /<h1>Logiciel de gestion périnatalité : la définition claire<\/h1>/);
+  assert.match(articleHtml, /<title>Logiciel de gestion périnatalité : définition<\/title>/);
+  assert.match(articleHtml, /name="description" content="Logiciel de gestion périnatalité : définition, fonctionnement et usage pour sages-femmes, doulas et accompagnants parentaux\."/);
+  assert.match(articleHtml, /<a href="https:\/\/vokko\.fr\/">Vokko<\/a>/);
+  const live = path => worker.fetch(new Request('https://naitea.fr' + path), environment(), {});
+  assert.equal((await live('/blog')).headers.get('X-Robots-Tag'), null);
+  assert.equal((await live(articlePath)).headers.get('X-Robots-Tag'), null);
+  assert.match(await (await live('/sitemap.xml')).text(), /<loc>https:\/\/naitea\.fr\/blog\/logiciel-gestion-perinatalite-definition<\/loc>/);
+  assert.equal((await request('/blog/article-inexistant')).status, 404);
+  assert.equal((await request('/blog', {}, 'HEAD')).body, null);
+  assert.equal((await request('/assets/blog.css')).status, 200);
+  assert.equal((await request('/marketing/blog-articles.json')).status, 404);
+});
+
 test('auth is frame protected and HEAD never returns a body', async () => {
   for (const route of ['/', '/pro', '/connexion.html', '/bienvenue', '/bienvenue.html', '/compte', '/compte.html']) {
     const response = await request(route, {}, 'HEAD');
@@ -317,7 +345,7 @@ test('the canonical production sitemap and HTML share eligibility with the serve
     assert(html.includes('rel="canonical" href="https://naitea.fr' + p + '"'));
     assert.match(html, /<h1(?:\s|>)/);
   }
-  for (const p of ['/connexion.html', '/compte', '/decouvrir', '/annuaire', '/blog', '/?embed=1', workshop + '?embed=1']) {
+  for (const p of ['/connexion.html', '/compte', '/decouvrir', '/annuaire', '/blog?embed=1', '/?embed=1', workshop + '?embed=1']) {
     assert.equal((await get(p)).headers.get('X-Robots-Tag'), 'noindex, nofollow', p);
   }
   assert.equal((await get('/api/account')).status, 401);

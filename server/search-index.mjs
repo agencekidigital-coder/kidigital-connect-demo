@@ -1,3 +1,4 @@
+import { blogSearchPages } from './blog.mjs';
 import { bookingConfig } from './booking-config.mjs';
 import { preparationOnly } from './beta-preparation.mjs';
 import { publicFamilyProfileConfigured } from './professional-family-page.mjs';
@@ -17,7 +18,7 @@ const PATHS = {
 };
 
 // Register future static editorial pages only after their canonical routes exist.
-const staticPages = build => [{ path: '/', lastmod: build.landingLastmod }];
+const staticPages = build => [{ path: '/', lastmod: build.landingLastmod }, ...blogSearchPages];
 export const searchEnabled = (url, env) => url.origin === ORIGIN && !preparationOnly(env);
 export const sitemapPath = path => path === '/sitemap.xml' || SHARD.test(path);
 
