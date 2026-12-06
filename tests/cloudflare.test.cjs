@@ -437,3 +437,47 @@ test('landing asset variants are public, immutable and do not alter HTML or priv
   assert.equal(response.headers.get('Cache-Control'), 'public, max-age=31536000, immutable');
   assert.equal((await request('/api/account')).headers.get('Cache-Control'), 'private, no-store');
 });
+
+test('sensitive paths return a generic miss without reaching the public asset binding', async () => {
+  const paths = ['.env.local', '.env.production.local', '.git/config', '.git/HEAD',
+    '.netrc', '.docker/config.json', 'config.json', 'config.yml'];
+  for (const file of paths) {
+    const response = await request('/' + file, {
+      ASSETS: { fetch() { assert.fail('Unexpected asset lookup'); } },
+    });
+    assert.equal(response.status, 404, file);
+    assert.equal(await response.text(), 'Page introuvable.');
+    assert.equal(response.headers.get('Cache-Control'), 'no-store');
+    assert(!manifest.files.some(asset => asset === file || asset.endsWith('/' + file)));
+  }
+});
+
+test('public browser payloads lack known privileged credential formats', () => {
+  const patterns = [
+    /\bsb_secret_[a-z\d_-]{20,}/i,
+    /\b(?:sk|rk)_(?:live|test)_[a-z\d]{16,}/i,
+    /\bwhsec_[a-z\d]{16,}/i,
+    /\b(?:sk-proj-|xkeysib-)[a-z\d_-]{20,}/i,
+    /-----BEGIN (?:[A-Z]+ )?PRIVATE KEY-----/,
+  ];
+  for (const file of manifest.files.filter(file => /\.(?:html|js|json)$/.test(file))) {
+    const source = fs.readFileSync(path.join(OUTPUT, file), 'utf8');
+    assert(!patterns.some(pattern => pattern.test(source)), 'Format de clé privée trouvé dans ' + file);
+    for (const [jwt] of source.matchAll(/\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b/g)) {
+      let role;
+      try { role = JSON.parse(Buffer.from(jwt.split('.')[1], 'base64url')).role; } catch {}
+      assert.notEqual(role, 'service_role', 'JWT privilégié trouvé dans ' + file);
+    }
+  }
+});
+
+test('landing images have an alt and the enlarged capture inherits explanatory text at runtime', () => {
+  const html = fs.readFileSync(path.join(OUTPUT, 'index.html'), 'utf8');
+  const images = [...html.matchAll(/<img\b[^>]*>/gi)].map(match => match[0]);
+  assert(images.length > 0);
+  assert(images.every(image => /\s+alt\s*=/.test(image)));
+  for (const [, markup] of html.matchAll(/(<button[^>]+data-capture="[^"]+"[^>]*>\s*<img[^>]+>)/g)) {
+    assert.match(markup, /\salt="[^"]+"/);
+  }
+  assert.match(fs.readFileSync(path.join(OUTPUT, 'assets/landing/landing.js'), 'utf8'), /enlarged\.alt\s*=\s*preview\.alt/);
+});

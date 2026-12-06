@@ -7,11 +7,13 @@ const { createHandler } = require('../api/landing.js');
 const ROOT = path.resolve(__dirname, '..');
 const OUTPUT = path.join(ROOT, 'dist', 'public');
 const PLACEHOLDER = 'https://naitea-render.invalid';
+const PRIVATE_CONFIG_NAME = /^(?:(?:config|credentials|secrets)\.(?:json|ya?ml)|(?:wrangler|package(?:-lock)?)\.jsonc?|.+\.(?:pem|key|p12|pfx))$/i;
 const EXTENSIONS = new Set(['.html', '.css', '.js', '.json', '.png', '.jpg', '.jpeg', '.webp', '.svg', '.ico', '.ttf', '.otf', '.woff', '.woff2', '.mp4', '.vtt', '.txt']);
 
 function copyAssets(source, destination, files) {
   for (const entry of fs.readdirSync(source, { withFileTypes: true })) {
     if (entry.name.startsWith('.')) continue;
+    if (PRIVATE_CONFIG_NAME.test(entry.name)) throw Error('Configuration ou clé refusée dans les ressources publiques.');
     const from = path.join(source, entry.name), to = path.join(destination, entry.name);
     if (entry.isSymbolicLink()) throw Error('Les liens symboliques ne sont pas des ressources publiques autorisées.');
     // Keep provenance notes and narration working files out of the hosted site.
