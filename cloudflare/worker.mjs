@@ -1,3 +1,5 @@
+import {createPrivacyDocumentHandler} from '../server/privacy-documents.mjs';
+import {createPrivacyHandler,privacyEnabled,scheduledPrivacy} from '../server/privacy-rights.mjs';
 import {createGoogleCalendarHandler,calendarConfigured,scheduledCalendarSync,calendarAfterMutation} from '../server/google-calendar.mjs';
 import {createInvoiceAutomationHandler} from '../server/invoice-automation.mjs';
 import publicConfig from '../server/public-config.cjs';
@@ -46,6 +48,8 @@ const PLACEHOLDER = 'https://naitea-render.invalid';
 const JSON_HEADERS = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' };
 const json = (body, status = 200, headers = {}) => new Response(JSON.stringify(body), { status, headers: { ...JSON_HEADERS, ...headers } });
 const unavailable = () => json({ error: 'Bientôt disponible. Cette fonction est désactivée dans cet aperçu.', code: 'FEATURE_UNAVAILABLE' }, 423);
+const privacyDocumentHandler=createPrivacyDocumentHandler();
+const privacyHandler=createPrivacyHandler();
 const invoiceAutomationHandler=createInvoiceAutomationHandler();
 const googleCalendarHandler=createGoogleCalendarHandler();
 const accountHandler = createAccountHandler();
@@ -109,6 +113,8 @@ function guard(response, request, { embed = false, auth = false, account = false
   }
   if(['/reservation/paiement','/reservation/rendez-vous-paiement'].includes(new URL(request.url).pathname)){headers.set('Referrer-Policy','strict-origin');headers.set('X-Frame-Options','DENY');headers.set('Content-Security-Policy',"default-src 'none'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; style-src 'self'; font-src 'self'; img-src 'self'");}
   if (['/administration','/administration.html','/invitation','/invitation.html'].includes(new URL(request.url).pathname)) {headers.set('Referrer-Policy','no-referrer');headers.set('Content-Security-Policy',"default-src 'none'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://*.supabase.co");}
+  if(['/confidentialite-rgpd','/mes-donnees'].includes(new URL(request.url).pathname)){headers.set('Referrer-Policy','no-referrer');headers.set('X-Frame-Options','DENY');headers.set('Content-Security-Policy',"default-src 'none'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' https://cdn.jsdelivr.net https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self' https://*.supabase.co https://challenges.cloudflare.com");}
+  if(new URL(request.url).pathname.startsWith('/documents/'))headers.set('Content-Security-Policy',"default-src 'none'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'none'; style-src 'self'; font-src 'self'; img-src 'self'");
   if (auth) headers.set('X-Frame-Options', 'DENY');
   if (headers.get('Content-Type')?.includes('text/html')) headers.set('Cache-Control', 'no-store');
   return new Response(request.method === 'HEAD' ? null : response.body, { status: response.status, statusText: response.statusText, headers });
@@ -217,6 +223,12 @@ async function font(request, env, ctx) {
 async function route(request, env, ctx, pathname) {
   const url = new URL(request.url);
   if (!pathname) return json({ error: 'Adresse invalide.' }, 400);
+  if (env.SUPABASE_URL==='https://eedbpqawsrkopoonqpbx.supabase.co' && !['naitea.fr','www.naitea.fr','naitea-beta.agence-kidigital.workers.dev'].includes(url.hostname) && (pathname.startsWith('/api/')&&!['/api/font','/api/deployment'].includes(pathname)||/^\/(professionnelle|accompagnement|atelier|reservation)(?:[/-]|$)/.test(pathname))) return json({code:'PREVIEW_DATA_ISOLATED',error:'Cet aperçu ne peut pas accéder aux données réelles.'},423);
+  if(pathname==='/api/privacy-config')return privacyEnabled(env)&&/^[A-Za-z0-9_-]{10,100}$/.test(env.NAITEA_TURNSTILE_SITE_KEY||'')?json({siteKey:env.NAITEA_TURNSTILE_SITE_KEY}):unavailable();
+  if(env.NAITEA_PRIVACY_ENABLED==='true'&&['/confidentialite','/informations-legales'].includes(pathname))return privacyDocumentHandler(request,env);
+  if(pathname.startsWith('/documents/'))return privacyDocumentHandler(request,env);
+  if (pathname.startsWith('/api/privacy'))return privacyHandler(request,env);
+  if (['/confidentialite-rgpd','/mes-donnees'].includes(pathname))return asset(env,request,pathname==='/mes-donnees'?'/mes-donnees.html':'/confidentialite-rgpd.html');
   if (preparationOnly(env) && preparationBlocked(pathname, url.searchParams)) return preparationResponse(pathname);
   if(familyModeRequested(env)&&legacyFamilyEntryBlocked(pathname,url.searchParams))return preparationResponse(pathname);
   if (/^\/(?:confidentialite|informations-legales)(?:\/|\.html)?$/.test(pathname)) return legalResponse(request,{familyOpen:bookingConfig(env)?.mode==='family'});
@@ -260,7 +272,7 @@ async function route(request, env, ctx, pathname) {
   if (pathname === '/api/deployment') {
     const persistence = env.NAITEA_AUTH_ENABLED === 'true' && env.NAITEA_WORKSHOPS_ENABLED === 'true' && !!publicConfig.readPublicConfig(env);
     const familyBeta=bookingConfig(env)?.mode==='family'&&url.origin===bookingConfig(env).origin;
-    return json({ ...capabilities, remoteAI:workshopAIConfigured(env)||serviceAIConfigured(env),workshopDescriptionAI:workshopAIConfigured(env),serviceDescriptionAI:serviceAIConfigured(env),googleCalendarConfigured:calendarConfigured(env),commit:buildInfo.commit, businessData:persistence?'account-business-data':'fictional-browser-only', preparationOnly: preparationOnly(env), professionalSetup: preparationOnly(env) && persistence && accessEnabled(env), servicePersistence: persistence, publicProfilePersistence: persistence, familyProfile:familyProfileEnabled(env), familyProfileReadOnly:familyProfileEnabled(env)&&!familyBeta, familyBookingSetup:familyBookingSetupEnabled(env),familyBeta, publicFamilyProfileConfigured:publicFamilyProfileConfigured(env), professionalDataExport:accountExportEnabled(env), privacyNoticeVersion:PRIVACY_VERSION, billingProfileSetup:billingSetupEnabled(env),
+    return json({ ...capabilities, privacyWorkspace:privacyEnabled(env), remoteAI:workshopAIConfigured(env)||serviceAIConfigured(env),workshopDescriptionAI:workshopAIConfigured(env),serviceDescriptionAI:serviceAIConfigured(env),googleCalendarConfigured:calendarConfigured(env),commit:buildInfo.commit, businessData:persistence?'account-business-data':'fictional-browser-only', preparationOnly: preparationOnly(env), professionalSetup: preparationOnly(env) && persistence && accessEnabled(env), servicePersistence: persistence, publicProfilePersistence: persistence, familyProfile:familyProfileEnabled(env), familyProfileReadOnly:familyProfileEnabled(env)&&!familyBeta, familyBookingSetup:familyBookingSetupEnabled(env),familyBeta, publicFamilyProfileConfigured:publicFamilyProfileConfigured(env), professionalDataExport:accountExportEnabled(env), privacyNoticeVersion:PRIVACY_VERSION, billingProfileSetup:billingSetupEnabled(env),
       cohortAccess:accessEnabled(env), testInvoicesAvailable:checkoutEnabled(env)&&url.origin===bookingConfig(env)?.origin, testInvoicesConfigured:testInvoicesEnabled(env)&&url.origin===bookingConfig(env)?.origin, manualReceiptsConfigured:manualReceiptsEnabled(env)&&url.origin===bookingConfig(env)?.origin, workshopCheckoutConfigured:checkoutEnabled(env)&&url.origin===bookingConfig(env)?.origin, realBookings: !!bookingConfig(env) && url.origin===bookingConfig(env).origin, workshopPublication: (!preparationOnly(env)||familyProfileEnabled(env)) && env.NAITEA_PUBLICATION_ENABLED === 'true' && persistence, workshopPersistence: persistence, accountProfile: env.NAITEA_AUTH_ENABLED === 'true' && env.NAITEA_PROFILE_ENABLED === 'true' && !!publicConfig.readPublicConfig(env) });
   }
   if (pathname === '/api/public-config') {
@@ -311,5 +323,5 @@ export default {
       embed: ['/', '/pro', '/pro/', '/familles', '/familles/', '/index.html', '/pro.html'].includes(pathname) && (url.searchParams.has('embed') || url.searchParams.get('boutique-cadeaux') === '1'),
     });
   },
-  async scheduled(_event,env,ctx){ctx.waitUntil(scheduledFamilyMail(env));ctx.waitUntil(scheduledCalendarSync(env));},
+  async scheduled(_event,env,ctx){ctx.waitUntil(scheduledFamilyMail(env));ctx.waitUntil(scheduledCalendarSync(env));ctx.waitUntil(scheduledPrivacy(env));},
 };

@@ -1,0 +1,30 @@
+# Validation et limites de livraison — 6 décembre 2026
+
+## Implémenté sur la branche dédiée
+
+Espaces pro/famille/fondatrice ; dossiers de droits isolés, échéances calendaires et prolongation notifiée ; portail email à usage unique et sessions de 15 minutes ; copies bornées et limites des tiers signalées ; rectification, restriction avec blocage des nouvelles réservations, retrait marketing, plan d’effacement/gels ; effacement opérationnel laissant le dossier ouvert pour examen des prestataires ; nettoyage des emails métier encore en attente ; conservation et maintenance à activation explicite ; versions juridiques immuables et acceptations distinctes ; preuves contractuelles enregistrées dans la transaction de réservation ; notice pro complémentaire et durée personnalisables.
+
+Notes logistiques fermées, champs participant/âge et motifs d’annulation contrôlés en mode RGPD ; filtres IA et libellé Stripe minimisé ; base réelle retirée des aperçus ; contrôles propriétaire/session/MFA/support conservés. Huit projets juridiques, dix documents d’audit/procédures, modèles, retour arrière et plan d’activation.
+
+## Vérifié localement
+
+- 501 tests Node réussis ; contrôles d’origine, données d’entrée, modèle d’accès, authentification, portail et refus d’abus compris.
+- 18 groupes de contrôles PostgreSQL sur le schéma historique complet et les cinq nouvelles migrations, données uniquement synthétiques : isolation, MFA, liens et sessions, consentements/retrait, versions immuables, concurrence des réglages, support temporaire, prolongation après notification, gels, restrictions et effacement contrôlé, preuves de réservation atomiques, refus de formulaire obsolète, échéances de fin de mois/heure de Paris, retour arrière sans perte de preuve.
+- Parcours de confidentialité à 1440, 390 et 320 pixels : lecture échappée des documents, règles accessibles, fragment secret retiré, accord marketing décoché, enregistrement et retrait, absence de token dans les stockages locaux et absence de débordement horizontal.
+- Non-régression navigateur : édition/publication/IA des offres (1440/390), réservation et réglages familles (1440/390/320), connexion/déconnexion Google et contrôles de disponibilité (1440/390/320). Build Cloudflare dry-run réussi. Matrice historique d’admission et révocation réussie. Tous les prestataires sont simulés dans les tests.
+
+## Non exécuté sur la production
+
+Aucune migration, activation, purge, publication de contrat, invitation, transaction Stripe, modification Google, email ni mutation de sauvegarde distante. Aucun dossier réel téléchargé pour ces tests. Les résultats locaux ne prouvent pas la délivrabilité réelle ni la configuration finale du compte de chaque prestataire.
+
+## Bloquants avant activation complète
+
+1. Relecture juridique des projets et décisions commerciales/fiscales restantes : effet de résiliation, règlement/prorata, responsabilités, hébergeurs exacts, médiation selon champ, restitution et engagements. Franchise 293 B déclarée par Laureen, à confirmer fiscalement. Aucune publication d’un texte avec placeholders.
+2. DPA applicables aux comptes, sous-traitants, rôles Google/Stripe, garanties de transfert et durées effectives à documenter. Une base à Francfort n’est pas une garantie de traitement exclusivement européen.
+3. Patch du backup privé pour le nouveau schéma, contrôle de restauration synthétique et durée maximale de toutes les copies téléchargées/snapshots. Le correctif minimal a été préparé hors dépôt public dans les artifacts ; il n’a pas été appliqué à distance.
+4. Revue des anciennes notes/enfants/intitulés et des usages sensibles. Les valeurs anciennes ne sont pas détruites silencieusement. La nouvelle projection filtre les notes, mais les droits SELECT historiques des propriétaires ne sont pas retirés : couverture d’audit des lectures à compléter avant toute annonce de journalisation universelle.
+5. Vérification humaine des droits des tiers/autorité parentale, compléments d’exports et fichiers externes. Le libre-service est borné et ne clôture pas l’accès automatiquement. Les restrictions hors Naïtea, la fin de compte Auth et la purge des preuves liées demandent un traitement supervisé ; les paramètres proposés ne démontrent pas leur exécution intégrale.
+6. Validation d’un staging séparé, puis des migrations, flags et parcours réels (réception email comprise). Activation des suppressions seulement après autorisation distincte, simulation revue et backup vérifié.
+7. Usage médical/HDS, AIPD définitive et hébergement adapté restent fermés. Stripe LIVE, abonnements réels, marketing et facturation électronique réglementaire nécessitent leurs validations fonctionnelles et contractuelles séparées.
+
+Ce chantier fournit une base concrète à relire et déployer par étapes. Il ne justifie aucune déclaration de conformité RGPD ou HDS à 100 %.

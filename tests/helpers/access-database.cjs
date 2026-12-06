@@ -1,6 +1,7 @@
 // Actual legacy schema/functions, synthetic people and sessions; no provider access.
 const fs=require('node:fs'),path=require('node:path');
-const {PGlite}=require(process.env.NAITEA_PGLITE_PATH||'/tmp/naitea-pg-tests/node_modules/@electric-sql/pglite');
+const PGLITE=process.env.NAITEA_PGLITE_PATH||path.resolve(path.dirname(require.resolve('@electric-sql/pglite')),'..');
+const {PGlite}=require(PGLITE);
 const fixture=require('../fixtures/access-legacy-schema.json');
 async function legacy(db){
  await db.exec(`create role anon;create role authenticated;create role service_role bypassrls;
@@ -36,6 +37,6 @@ async function legacy(db){
  for(const p of fixture.policies){const name='"'+p.policyname+'"',table=p.schemaname+'.'+p.tablename;await db.exec('create policy '+name+' on '+table+' as '+p.permissive+' for '+p.cmd+' to '+p.roles.map(x=>x==='public'?'public':'"'+x+'"').join(',')+(p.qual?' using('+p.qual+')':'')+(p.with_check?' with check('+p.with_check+')':''));}
  for(const f of fixture.functions){const sig=f.schema+'.'+f.name+'('+f.args+')';await db.exec('revoke all on function '+sig+' from public,anon,authenticated,service_role');for(const [role,key] of [['authenticated','auth_execute'],['anon','anon_execute'],['service_role','service_execute']])if(f[key])await db.exec('grant execute on function '+sig+' to '+role);}
 }
-async function setup(){const {btree_gist}=require((process.env.NAITEA_PGLITE_PATH||'/tmp/naitea-pg-tests/node_modules/@electric-sql/pglite')+'/dist/contrib/btree_gist.cjs');const db=new PGlite({extensions:{btree_gist}});await db.exec('create extension btree_gist');await legacy(db);await db.exec(fs.readFileSync(path.resolve(__dirname,'../../docs/sql/cohort_access.sql'),'utf8'));return db;}
+async function setup(){const {btree_gist}=require(PGLITE+'/dist/contrib/btree_gist.cjs');const db=new PGlite({extensions:{btree_gist}});await db.exec('create extension btree_gist');await legacy(db);await db.exec(fs.readFileSync(path.resolve(__dirname,'../../docs/sql/cohort_access.sql'),'utf8'));return db;}
 module.exports={setup,legacy,PGlite};
 if(require.main===module)setup().then(db=>{console.log('Access schema compiles against all legacy tables, functions, grants and policies');return db.close();}).catch(e=>{console.error(JSON.stringify({message:e.message,position:e.position,internalPosition:e.internalPosition,internalQuery:e.internalQuery,where:e.where,near:e.position?e.query?.slice(Math.max(0,Number(e.position)-180),Number(e.position)+180):e.query?.slice(-1500)}));process.exitCode=1;});

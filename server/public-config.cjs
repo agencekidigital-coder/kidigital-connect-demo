@@ -28,6 +28,8 @@ function isBrowserKey(value) {
 
 function readPublicConfig(env = {}) {
   const url = env?.SUPABASE_URL, publishableKey = env?.SUPABASE_PUBLISHABLE_KEY;
+  // A preview must never disclose or use production credentials, including inherited secrets.
+  if ((env?.NAITEA_ENVIRONMENT === 'preview' || env?.NAITEA_ENVIRONMENT === 'test' || env?.VERCEL_ENV === 'preview') && /eedbpqawsrkopoonqpbx/.test(String(url))) return null;
   // A project origin only: no userinfo, custom port, path, query, or fragment.
   if (typeof url !== 'string' || !/^https:\/\/[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.supabase\.co\/?$/i.test(url)
       || !isBrowserKey(publishableKey)) return null;

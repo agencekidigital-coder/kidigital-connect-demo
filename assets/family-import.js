@@ -101,7 +101,8 @@ function create(d){
     }catch(e){if(alive()&&v===serial)status.textContent=e.message||'Vérification impossible.';}
     finally{if(alive()&&v===serial){busy=false;check.disabled=choose.disabled=back.disabled=false;for(const s of grid.querySelectorAll('select'))s.disabled=false;}}
   },true);
-  for(const [key,label] of fields){
+  if(d.privacyMode)for(const key of ['notes','children','coparent'])map[key]=null;
+  for(const [key,label] of fields.filter(([key])=>!d.privacyMode||!['notes','children','coparent'].includes(key))){
    const wrap=node('label','field');wrap.append(text('span',label));const select=node('select');select.append(text('option','Ne pas importer'));select.options[0].value='';
    for(const [i,h] of headers.entries()){const option=text('option',h);option.value=String(i);select.append(option);}
    select.value=map[key]===null?'':String(map[key]);select.addEventListener('change',()=>{map[key]=select.value===''?null:Number(select.value);serial++;prepared=[];preview.replaceChildren();status.textContent='Vérifie les nouvelles associations.';});wrap.append(select);grid.append(wrap);

@@ -70,6 +70,7 @@ async function compressCover(file,crop=null){
 function create(d){
   const profileWorkspace=root.NaiteaProfileWorkspace?.create();
   let manualEnabled=false,checkoutConfigured=false,receiptsConfigured=false;
+  let privacyMode=false;
   let enabled=false, publication=false, profileEditable=false, familyBeta=false, preparationOnly=false, familyProfile=false, owner=null, client=null, revision=0, rows=[], ready=false, busy=false, truncated=false, message='', observed=false, uncertain=false, controller=null, timer=null;
   const bookingCounts=new Map();let countRequest=0,workshopFilter='upcoming',workshopQuery='',listPage=0;
   const knownCovers=new Set(), coverUrls=new Map(), downloads=new Map();
@@ -696,7 +697,7 @@ function create(d){
     const panel=document.createElement('div');panel.className='naitea-cancel-box';
     panel.append(text('h3',w.title),text('p','Cette action retire l’atelier de la réservation en ligne et ne peut pas être annulée. Les familles inscrites et en attente seront informées si leur adresse est autorisée dans le mode test. Aucun remboursement automatique.'));
     const label=text('label','Motif communiqué aux familles *');label.htmlFor='naiteaWorkshopCancelReason';
-    const reason=document.createElement('textarea');reason.id=label.htmlFor;reason.maxLength=250;reason.rows=3;reason.placeholder='Ex. L’atelier ne pourra pas être maintenu.';
+    const reason=document.createElement(privacyMode?'select':'textarea');reason.id=label.htmlFor;if(privacyMode){for(const value of ['','Indisponibilité de la professionnelle','Report de l’atelier','Changement d’organisation','Autre motif personnel']){const o=text('option',value||'Choisir un motif');o.value=value;reason.append(o);}}else{reason.maxLength=250;reason.rows=3;reason.placeholder='Ex. L’atelier ne pourra pas être maintenu.';}
     const caution=text('p','Le motif apparaîtra dans l’email. N’y indique aucune information personnelle ou médicale.');caution.className='fine';
     const status=text('p','');status.setAttribute('role','status');
     const back=button('Retour',()=>d.closeModal());
@@ -810,7 +811,7 @@ function create(d){
             const panel=document.createElement('div');panel.className='naitea-cancel-box';
             const label=text('label','Motif de l’annulation *');label.htmlFor='reason-'+b.id;
             const select=document.createElement('select');select.id=label.htmlFor;
-            for(const reason of ['','Demande de la famille','Indisponibilité de la professionnelle','Report de l’atelier','Erreur ou doublon d’inscription','Autre']){const opt=text('option',reason||'Choisir un motif');opt.value=reason;select.append(opt);}
+            for(const reason of ['','Demande de la famille','Indisponibilité de la professionnelle','Report de l’atelier','Erreur ou doublon d’inscription',...(privacyMode?['Changement d’organisation','Autre motif personnel']:['Autre'])]){const opt=text('option',reason||'Choisir un motif');opt.value=reason;select.append(opt);}
             const other=document.createElement('input');other.placeholder='Préciser le motif (sans information sensible)';other.maxLength=200;other.hidden=true;other.setAttribute('aria-label','Autre motif');
             select.addEventListener('change',()=>{other.hidden=select.value!=='Autre';});
             const warning=text('p','La place sera libérée. Le motif sera communiqué par email à l’adresse de test autorisée. N’indique aucune information personnelle ou médicale.');warning.className='fine';
@@ -991,7 +992,7 @@ function create(d){
       const response=await fetch('/api/deployment',{cache:'no-store',credentials:'omit'});
       if(!response.ok)return;
       const flags=await response.json();if(!flags.workshopPersistence)return;
-      preparationOnly=flags.preparationOnly===true;familyBeta=flags.familyBeta===true;familyProfile=flags.familyProfile===true;profileEditable=flags.publicProfilePersistence===true;publication=flags.workshopPublication===true;manualEnabled=!preparationOnly&&flags.realBookings===true;checkoutConfigured=!preparationOnly&&flags.workshopCheckoutConfigured===true;receiptsConfigured=checkoutConfigured;
+      privacyMode=flags.privacyWorkspace===true;preparationOnly=flags.preparationOnly===true;familyBeta=flags.familyBeta===true;familyProfile=flags.familyProfile===true;profileEditable=flags.publicProfilePersistence===true;publication=flags.workshopPublication===true;manualEnabled=!preparationOnly&&flags.realBookings===true;checkoutConfigured=!preparationOnly&&flags.workshopCheckoutConfigured===true;receiptsConfigured=checkoutConfigured;
       enabled=true;if(d.isPage())decorate();
       let attempts=0;
       timer=setInterval(()=>{
