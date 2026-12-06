@@ -103,10 +103,9 @@ const authors = new Map(Object.entries(authorRecords).map(([slug, record]) => {
 }));
 
 for (const article of articles) {
-  const publishedAt = article.publishedAt ?? article.date;
   if (!slugPattern.test(article.slug) || !dates.isCalendarDate(article.date) ||
-      (article.publishedAt !== undefined && (!dates.isZonedTimestamp(article.publishedAt) || dateFormat.format(new Date(article.publishedAt)) !== dateFormat.format(new Date(article.date)))) ||
-      (article.modifiedAt !== undefined && (!dates.isZonedTimestamp(article.modifiedAt) || Date.parse(article.modifiedAt) < Date.parse(publishedAt)))) {
+      (article.publishedAt !== undefined && (!dates.isZonedTimestamp(article.publishedAt) || dates.parisCalendarDate(article.publishedAt) !== article.date)) ||
+      (article.modifiedAt !== undefined && (!dates.isZonedTimestamp(article.modifiedAt) || (article.publishedAt ? Date.parse(article.modifiedAt) < Date.parse(article.publishedAt) : dates.parisCalendarDate(article.modifiedAt) < article.date)))) {
     throw new Error('Adresse ou date d’article invalide.');
   }
   if (![article.title, article.description, editorialTitle(article), editorialDescription(article)].every(nonempty) ||
@@ -124,13 +123,13 @@ for (const field of [editorialTitle, editorialDescription]) {
 
 const authoredPages = [...authors.values()].filter(author => author.pagePath);
 const pages = new Map([
-  ['/blog', { title: 'Le blog Naïtea', description: 'Conseils pour les pros de la périnatalité et de la parentalité.', body: renderIndex() }],
+  ['/blog', { title: 'Le blog Naïtéa', description: 'Conseils pour les pros de la périnatalité et de la parentalité.', body: renderIndex() }],
   ...publishedArticles.map(article => {
     const model = { ...article, author: authors.get(article.authorId) ?? article.author };
     return ['/blog/' + article.slug, { ...model, body: renderArticle(model) }];
   }),
   ...authoredPages.map(author => [author.pagePath, {
-    authorProfile: author, title: author.name, description: author.bio || 'Découvrez les articles de ' + author.name + ' sur le blog Naïtea.',
+    authorProfile: author, title: author.name, description: author.bio || 'Découvrez les articles de ' + author.name + ' sur le blog Naïtéa.',
     cover: author.photo, body: `<a class="blog-back" href="/blog">Tous les articles</a>
       <h1>${escapeHtml(author.name)}</h1>
       ${renderAuthor({ ...author, pagePath: undefined, url: undefined })}

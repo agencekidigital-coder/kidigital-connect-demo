@@ -10,4 +10,12 @@ function isZonedTimestamp(value) {
     isCalendarDate(value.slice(0, 10)) && Number.isFinite(Date.parse(value));
 }
 
-module.exports = { isCalendarDate, isZonedTimestamp };
+const parisFormatter = new Intl.DateTimeFormat('fr-CA', {
+  timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit',
+});
+
+function parisCalendarDate(value) {
+  return parisFormatter.format(new Date(value));
+}
+
+module.exports = { isCalendarDate, isZonedTimestamp, parisCalendarDate };

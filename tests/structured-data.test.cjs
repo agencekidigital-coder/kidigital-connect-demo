@@ -53,8 +53,9 @@ test('homepage describes the application without a fabricated price or aggregate
 });
 
 test('editorial timestamps are explicit and a known calendar day carries no invented hour', () => {
-  const { isCalendarDate, isZonedTimestamp } = require('../server/publication-dates.cjs');
+  const { isCalendarDate, isZonedTimestamp, parisCalendarDate } = require('../server/publication-dates.cjs');
   const { articleNodes } = require('../server/structured-data.cjs');
+  assert.equal(parisCalendarDate('2026-12-05T23:10:30Z'), '2026-12-06');
   assert.equal(isCalendarDate('2026-02-29'), false);
   assert.equal(isCalendarDate('2028-02-29'), true);
   assert.equal(isZonedTimestamp('2026-12-06T15:05:18+01:00'), true);

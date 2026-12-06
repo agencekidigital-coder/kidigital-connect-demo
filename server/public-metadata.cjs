@@ -1,6 +1,6 @@
-const BRAND = 'Naïtea';
+const BRAND = 'Naïtéa';
 const DEFAULT_IMAGE = '/assets/landing/naitea-social.png';
-const DEFAULT_ALT = 'Naïtea : espace professionnel, ateliers, rendez-vous et communication';
+const DEFAULT_ALT = 'Naïtéa : espace professionnel, ateliers, rendez-vous et communication';
 const TITLE_LIMIT = 72;
 const DESCRIPTION_LIMIT = 165;
 
@@ -20,10 +20,13 @@ function shorten(value, limit) {
   return (word.length >= limit / 2 ? word : slice) + '…';
 }
 
-function branded(title) {
-  const base = clean(title).replace(/\s*\|\s*Naïté?a$/iu, '');
+const width = value => Array.from(value).length;
+
+function branded(title, keepLocation) {
+  const base = clean(title).replace(/\s*\|\s*Na[iï]t[eé]a$/iu, '') || BRAND;
   const suffix = ' | ' + BRAND;
-  return shorten(base || BRAND, TITLE_LIMIT - suffix.length) + suffix;
+  if (keepLocation && width(base + suffix) > TITLE_LIMIT) return base;
+  return shorten(base, TITLE_LIMIT - width(suffix)) + suffix;
 }
 
 function safeImage(image, canonical) {
@@ -36,8 +39,8 @@ function safeImage(image, canonical) {
   return null;
 }
 
-function render({ canonical, title, description, image, imageAlt, type = 'website' }) {
-  const pageTitle = branded(title);
+function render({ canonical, title, description, image, imageAlt, type = 'website', keepLocation = false }) {
+  const pageTitle = branded(title, keepLocation);
   const snippet = shorten(description, DESCRIPTION_LIMIT);
   const custom = safeImage(image, canonical);
   const photo = custom || new URL(DEFAULT_IMAGE, canonical).href;
@@ -63,6 +66,28 @@ const contains = (full, part) => Boolean(part) && (' ' + key(full) + ' ').includ
 const dedupe = values => values.filter((value, index) => value && values.findIndex(other => key(other) === key(value)) === index);
 const sentence = phrase => /[.!?…]$/u.test(phrase) ? phrase : phrase + '.';
 
+// Composite public professions retain the first supplied part when space is tight.
+const firstPart = value => value.split(/\s+et\s+|\s*[;,]\s*/iu)[0].trim();
+// A comma, semicolon or department code can delimit an additional service area.
+const firstLocality = value => value.split(/\s*[;,]\s*|\s+et\s+(?=[^;,]+\s+\d{2,3}$)/iu)[0].trim();
+const joinLocation = (subject, location) => [subject, location && !contains(subject, location) ? 'à ' + location : ''].filter(Boolean).join(' ');
+
+function professionalTitle(job, city, name) {
+  const build = (role, locality, label) => {
+    const subject = role && !contains(label, role) ? role : label;
+    const headline = joinLocation(subject, locality);
+    return role && subject === role && label && label !== role ? headline + ' – ' + label : headline;
+  };
+  if (!city) return build(job, '', name);
+  const candidates = [
+    build(job, city, name),
+    build(firstPart(job), city, name),
+    build(firstPart(job), firstLocality(city), name),
+    build(firstPart(job), firstLocality(city), ''),
+  ];
+  return candidates.find(candidate => width(candidate) <= TITLE_LIMIT) ?? candidates.at(-1);
+}
+
 function professional(canonical, model) {
   const profile = model.profile;
   const details = profile.profile_details || {};
@@ -72,18 +97,15 @@ function professional(canonical, model) {
   const area = clean(details.areas);
   const role = contains(name, job) ? '' : job;
   const cityLabel = city && !contains(name + ' ' + role, city) ? 'à ' + city : '';
-  const professionalName = name || role || 'Fiche professionnelle';
-  const base = role && name ? name + ' – ' + role : professionalName;
-  const all = (base + ' ' + cityLabel).trim();
-  const title = all.length <= TITLE_LIMIT - 9 ? all : base;
+  const title = professionalTitle(job, city, name) || 'Fiche professionnelle';
   const focus = dedupe([
     ...(Array.isArray(details.specialties) ? details.specialties.map(clean) : []),
     ...model.services.filter(service => service.status === 'active').map(service => clean(service.title)),
-  ]).filter(item => !contains(all, item)).slice(0, 3);
+  ]).filter(item => !contains(title, item)).slice(0, 3);
   const intro = ((name || 'Découvrez cette professionnelle') + (role ? (name ? ', ' : ' : ') + role : '') + ' ' + cityLabel).trim();
   const context = focus.length ? 'Spécialités et prestations : ' + focus.join(', ') : clean(details.headline || details.approach) || area;
   return {
-    canonical, title, description: [intro, context].filter(Boolean).map(sentence).join(' '),
+    canonical, title, keepLocation: Boolean(city), description: [intro, context].filter(Boolean).map(sentence).join(' '),
     image: model.portrait_url, imageAlt: name ? 'Portrait de ' + name : undefined, type: 'profile',
   };
 }
@@ -97,10 +119,21 @@ function offer(canonical, item, { city, modality, kind, image, imageAlt, plain }
   const qualified = !qualifier || contains(name, qualifier) ||
     (city && contains(name, city)) || (modality === 'video' && /\b(visio|visioconference|distance|ligne)\b/u.test(key(name)))
     ? name : name + ' ' + qualifier;
-  const title = qualified.length <= TITLE_LIMIT - 9 ? qualified : name;
+  const isLocal = Boolean(clean(city) && modality !== 'video' && modality !== 'phone');
+  let title = qualified;
+  if (isLocal && width(qualified) > TITLE_LIMIT) {
+    const locality = firstLocality(clean(city));
+    const ending = ' à ' + locality;
+    const at = name.toLocaleLowerCase('fr').lastIndexOf(ending.toLocaleLowerCase('fr'));
+    const subject = at > 0 ? name.slice(0, at) : name;
+    const budget = TITLE_LIMIT - width(ending);
+    title = joinLocation(budget >= 12 ? shorten(subject, budget) : subject, locality);
+  } else if (!isLocal && width(qualified) > TITLE_LIMIT - 9) {
+    title = name;
+  }
   const lead = qualified + (provider && !contains(qualified, provider) ? ' avec ' + provider : '');
   const details = clean(plain(item.description || ''));
-  return { canonical, title, description: [lead, details && !contains(lead, details) ? details : 'Consultez les informations de cette prestation.']
+  return { canonical, title, keepLocation: isLocal, description: [lead, details && !contains(lead, details) ? details : 'Consultez les informations de cette prestation.']
     .map(sentence).join(' '), image, imageAlt };
 }
 

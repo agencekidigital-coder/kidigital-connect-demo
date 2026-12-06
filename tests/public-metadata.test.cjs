@@ -12,12 +12,12 @@ test('profile metadata uses public geography, active offers and a hosted portrai
     services: [{ status: 'active', title: 'Massage bébé' }, { status: 'draft', title: 'Secret' }],
   });
   const html = render(page);
-  assert.match(html, /<title>Camille – Doula à Lille \| Naïtea<\/title>/);
+  assert.match(html, /<title>Doula à Lille – Camille \| Naïtéa<\/title>/);
   assert.match(html, /Portage, Massage bébé/);
   assert.match(html, /property="og:image" content="https:\/\/naitea.fr\/professionnelle\/camille-lille\/photo\/portrait"/);
   assert.doesNotMatch(html, /private@example|Secret|Portage, Portage/);
   const sparse = render(professional(canonical, { profile: { business_name: 'Camille' }, services: [] }));
-  assert.match(sparse, /<title>Camille \| Naïtea<\/title>/);
+  assert.match(sparse, /<title>Camille \| Naïtéa<\/title>/);
   assert.match(sparse, /naitea-social.png/);
 });
 
@@ -39,4 +39,21 @@ test('public offer titles add known location or modality once and escape supplie
   const long = render({ canonical, title: 'Une prestation pour les familles '.repeat(8), description: 'Mot '.repeat(90) });
   assert(Array.from(long.match(/<title>(.*?)<\/title>/)[1]).length <= 72);
   assert(Array.from(long.match(/name="description" content="([^"]*)"/)[1]).length <= 165);
+});
+
+test('long local titles preserve the supplied principal profession and city ahead of the brand', () => {
+  const page = professional(canonical, {
+    profile: { business_name: 'Naïma LACIDES',
+      profile_details: { job: 'Accompagnante périnatale et masseuse', city: "Cournon d’Auvergne et Puy de Dôme 63" } },
+    services: [],
+  });
+  assert.match(page.title, /^Accompagnante périnatale à Cournon d’Auvergne – Naïma LACIDES$/);
+  const local = offer('https://naitea.fr/atelier/demo', {
+    title: 'Atelier de portage physiologique pour les familles et préparation en pratique',
+    business_name: 'Camille',
+  }, { city: 'Bordeaux', kind: 'Atelier', plain: value => value });
+  assert.match(render(local), /<title>Atelier de portage[^<]+ à Bordeaux(?: \| Naïtéa)?<\/title>/);
+  const noBrand = render({ canonical, title: 'Une prestation pour les familles à Saint-Germain-en-Laye ou à proximité',
+    description: 'Exemple local', keepLocation: true });
+  assert.match(noBrand, /<title>[^<]+Saint-Germain-en-Laye ou à proximité<\/title>/);
 });

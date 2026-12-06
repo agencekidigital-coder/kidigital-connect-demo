@@ -23,7 +23,7 @@ export function createFamilyNoticeHandler({fetchImpl=globalThis.fetch}={}){retur
   return new Response(request.method === 'HEAD' ? null : body.replace(/<title>[^<]*<\/title>/, () => seo), { headers });
  };
  if (url.pathname === '/conditions-beta-familles') return publicNotice(familyTermsPage(), 'Conditions de réservation des familles',
-  'Consultez les conditions des réservations familles pendant la bêta de Naïtea et les règles de protection des données.');
+  'Consultez les conditions des réservations familles pendant la bêta de Naïtéa et les règles de protection des données.');
  const match=/^\/professionnelle\/([a-z0-9]+(?:-[a-z0-9]+)*)\/confidentialite$/.exec(url.pathname);
  if(!match||match[1].length>180||url.search||!publicFamilyProfileConfigured(env))return new Response('Information indisponible.',{status:404,headers});
  try{

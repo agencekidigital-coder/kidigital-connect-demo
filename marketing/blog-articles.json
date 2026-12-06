@@ -4,7 +4,7 @@
     "title": "Logiciel de gestion périnatalité : la définition claire",
     "description": "Logiciel de gestion périnatalité : définition, fonctionnement et usage pour sages-femmes, doulas et accompagnants parentaux.",
     "date": "2026-12-06",
-    "modifiedAt": "2026-12-06T20:30:54Z",
+    "modifiedAt": "2026-12-06T20:39:03Z",
     "authorId": "laureen-deman",
     "sections": [
       {
@@ -19,10 +19,10 @@
         "heading": "Définition : ce qu'est un logiciel de gestion périnatalité",
         "blocks": [
           [
-            "Un logiciel de gestion périnatalité est un outil numérique destiné aux professionnels de l'accompagnement périnatal et parental pour organiser leur activité au quotidien. Il regroupe dans un même espace la prise de rendez-vous, le suivi des familles accompagnées, la communication autour des offres proposées et la gestion des paiements."
+            "Un logiciel de gestion périnatalité aide les professionnels de l’accompagnement périnatal et parental à organiser leur activité. Selon l’outil, il peut regrouper les rendez-vous, le suivi administratif des familles et la communication. Le paiement et la facturation peuvent faire partie de l’offre selon le logiciel et les fonctions activées."
           ],
           [
-            "Le terme prête parfois à confusion. Certains l'associent spontanément à un dossier médical de grossesse, avec courbes de poids et comptes rendus d'échographie. Ce n'est pas le sens retenu ici. Le logiciel de gestion périnatalité dont il est question couvre la dimension organisationnelle et relationnelle du métier : gérer un planning, retrouver l'historique d'une famille, envoyer une facture, présenter ses ateliers. Le dossier médical partagé est un objet distinct, avec ses propres règles et son propre usage clinique."
+            "Naïtéa est un logiciel de gestion d’activité non médicale. Il ne constitue ni un dossier patient ni un logiciel de suivi clinique. Les données de santé, comme les antécédents, les courbes de suivi de grossesse ou les comptes rendus médicaux, n’y ont pas leur place."
           ],
           [
             "Voici le schéma fonctionnel type d'un tel logiciel :"
@@ -35,11 +35,11 @@
               "Un module de réservation ouvre des créneaux individuels ou collectifs, sur place ou en visio.",
               "Un CRM centralise les coordonnées, les inscriptions et l'historique de chaque famille.",
               "Un module de communication génère des publications, flyers et visuels aux couleurs du professionnel.",
-              "Un module de paiement gère les bons cadeaux, le règlement en ligne et la facturation."
+              "Les outils qui proposent le paiement en ligne et la facturation peuvent les rattacher à une réservation. Ces fonctions ne sont pas ouvertes en production chez Naïtéa."
             ]
           },
           [
-            "Ces briques ne fonctionnent pas isolément. Une réservation en ligne alimente automatiquement la fiche de la famille dans le CRM, qui elle-même déclenche la facture associée. C'est cette circulation de l'information, et non l'accumulation d'outils séparés, qui distingue un vrai logiciel métier d'une simple collection d'applications."
+            "Lorsque les fonctions sont reliées, une réservation peut alimenter la fiche famille et éviter une nouvelle saisie. Dans la bêta de Naïtéa, ce lien concerne la réservation et le suivi administratif. La réservation ne déclenche aucun paiement ni aucune facture automatique."
           ]
         ]
       },
@@ -61,14 +61,17 @@
             "ordered": true,
             "items": [
               "Le professionnel crée sa fiche et ses prestations. Il décrit son métier, ses spécialités, ses horaires et ses réseaux sociaux sur une page structurée, pensée pour être trouvée par les familles qui cherchent un accompagnement local.",
-              "Il ouvre ses disponibilités. Les créneaux individuels (entretien, consultation) et collectifs (atelier, séance de préparation) sont publiés sur plusieurs jours, avec un parcours de réservation intégré.",
-              "La famille réserve et paie en ligne. Le paiement se fait au moment de la réservation, via un lien partageable depuis le site du professionnel ou ses réseaux.",
+              "En bêta sur invitation, les professionnelles peuvent ouvrir des créneaux pour des accompagnements individuels et des ateliers collectifs non médicaux.",
+              "La famille peut réserver en ligne si la professionnelle a ouvert les réservations pour cette offre. Le règlement se fait directement auprès de la professionnelle.",
               "La fiche famille se met à jour automatiquement. Les coordonnées, l'inscription et le rendez-vous associé apparaissent dans le CRM, sans ressaisie.",
               "Le professionnel retrouve tout au même endroit. Un tri par type d'accompagnement ou un filtre par date d'atelier permet de savoir qui est inscrit à quoi, sans fouiller dans les messages ou les mails.",
-              "La communication se prépare à partir des données existantes. Les publications, flyers ou agendas se génèrent à partir des offres déjà créées, avec le logo et les couleurs du professionnel.",
-              "La facturation suit le même fil. Un paiement en ligne génère une facture envoyée par e-mail ; un bon cadeau acheté génère un code utilisable au moment d'une réservation ultérieure."
+              "Le studio de communication est accessible en démonstration pour découvrir la création de visuels, de publications et de flyers.",
+              "L’encaissement en ligne et la facturation intégrée sont prévus pour le lancement. Les parcours montrés en démonstration sont simulés et les dates d’ouverture de ces fonctions restent à confirmer."
             ]
           },
+          [
+            "Disponible aujourd’hui : le site permet de consulter des fiches professionnelles publiques et de rejoindre la liste d’attente. En bêta sur invitation : la gestion des offres, l’agenda, les réservations non médicales et le suivi administratif des familles. Prévus au lancement : le paiement en ligne et la facturation intégrée."
+          ],
           [
             "Cette mécanique a un effet concret : le temps gagné ne vient pas d'une fonctionnalité isolée, mais du fait qu'une seule saisie suffit pour alimenter plusieurs usages. Une sage-femme qui tient son planning sur papier, ses contacts dans un tableur et ses factures dans un logiciel comptable séparé répète trois fois le même travail pour trois outils différents."
           ]
@@ -115,12 +118,12 @@
                 "Faible à moyenne"
               ],
               [
-                "Logiciel de gestion périnatalité dédié (type Naitea)",
-                "Forte, le CRM est pensé pour le suivi de familles et d'accompagnements",
-                "Oui, avec créneaux individuels et collectifs",
-                "Oui, liée aux réservations et bons cadeaux",
-                "Oui, à partir des offres déjà créées",
-                "Faible"
+                "Naïtéa, logiciel de gestion périnatalité et parentalité",
+                "Suivi administratif des familles en bêta sur invitation",
+                "Oui en bêta, si la professionnelle ouvre ses réservations",
+                "Prévue au lancement",
+                "Studio accessible en démonstration",
+                "Le passage de la réservation à la fiche famille réduit les ressaisies"
               ]
             ]
           },
@@ -165,10 +168,10 @@
             "Voici un point que peu d'articles sur le sujet mettent en avant clairement : pour une sage-femme libérale, une doula ou un accompagnant parental, le logiciel de gestion périnatalité intervient d'abord sur la dimension commerciale et organisationnelle de l'activité, pas sur le suivi médical de la grossesse."
           ],
           [
-            "Cette distinction compte parce qu'elle change la manière de choisir et d'utiliser l'outil. Un professionnel qui cherche avant tout à sécuriser le suivi clinique d'une patiente (courbes, antécédents, comptes rendus) a besoin d'un dossier périnatal partagé, pas d'un logiciel de gestion d'activité. À l'inverse, un professionnel qui perd du temps à relancer des familles, à retrouver qui a réservé quel atelier ou à rédiger des factures manuellement a besoin de l'outil décrit dans cet article."
+            "Pour des données cliniques (courbes, antécédents, comptes rendus), il faut un outil prévu pour cet usage. Pour retrouver les inscriptions à un atelier ou organiser des rendez-vous d’accompagnement non médical, un logiciel de gestion d’activité répond à un besoin différent."
           ],
           [
-            "Beaucoup de professionnels mélangent les deux attentes dans leur recherche, et finissent par être déçus d'un outil qui ne répond qu'à une partie de leurs besoins. Un logiciel de gestion périnatalité bien pensé ne prétend pas remplacer le dossier médical. Il le laisse à sa place et se concentre sur ce qui fait tourner une activité indépendante : être visible, être réservable, être payé, garder le fil avec chaque famille accompagnée."
+            "Naïtéa se concentre sur la visibilité de l’activité, la réservation d’accompagnements et le suivi administratif des familles. Cette distinction aide à choisir le bon outil et à savoir quelles informations y saisir."
           ],
           [
             "Autre point rarement soulevé : la valeur d'un tel outil ne se mesure pas uniquement au temps gagné sur la saisie. Elle tient aussi à la qualité de l'image renvoyée aux familles. Une fiche professionnelle structurée, un parcours de réservation fluide et des visuels cohérents avec l'identité du professionnel pèsent dans la décision d'une future maman de choisir tel accompagnant plutôt qu'un autre. C'est un effet indirect, mais réel."
@@ -179,7 +182,7 @@
         "heading": "Un logiciel de gestion périnatalité remplace-t-il le dossier médical de la patiente ?",
         "blocks": [
           [
-            "Non. Il gère l'agenda, le suivi des familles accompagnées, la communication et la facturation. Le dossier médical, avec les données cliniques du suivi de grossesse, relève d'un outil distinct conçu pour cet usage précis. Les deux peuvent coexister sans se substituer l'un à l'autre."
+            "Non. Naïtéa organise une activité non médicale : offres, agenda, réservations et suivi administratif. Les données de santé et le suivi clinique relèvent d’un dossier patient dédié."
           ]
         ]
       },
@@ -203,7 +206,7 @@
         "heading": "Quelles fonctionnalités regroupe un logiciel de gestion périnatalité ?",
         "blocks": [
           [
-            "Il réunit une fiche professionnelle publique, un module de réservation pour les créneaux individuels ou collectifs, un CRM pour centraliser les familles suivies, un module de communication pour créer des visuels et publications, ainsi qu'un module de paiement et de facturation."
+            "Selon le logiciel, on peut y trouver une fiche professionnelle publique, des réservations individuelles ou collectives, un outil de suivi des familles et un studio de communication. Chez Naïtéa, le paiement en ligne et la facturation intégrée sont prévus au lancement et restent désactivés en production."
           ]
         ]
       },
@@ -211,7 +214,7 @@
         "heading": "Quel est l'avantage d'un logiciel de gestion périnatalité par rapport à plusieurs outils séparés ?",
         "blocks": [
           [
-            "L'avantage tient à la circulation automatique de l'information : une réservation en ligne alimente la fiche famille dans le CRM, qui déclenche elle-même la facture associée. Cette continuité évite les ressaisies et les oublis propres à la juxtaposition d'outils indépendants."
+            "Le principal avantage est de réduire les ressaisies. Dans la bêta de Naïtéa, une réservation alimente le suivi administratif de la famille. Le règlement reste direct auprès de la professionnelle et aucune facture automatique n’est déclenchée."
           ]
         ]
       }

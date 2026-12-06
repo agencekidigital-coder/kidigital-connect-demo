@@ -1,3 +1,4 @@
+import dates from './publication-dates.cjs';
 import { blogSearchPages } from './blog.mjs';
 import { bookingConfig } from './booking-config.mjs';
 import { preparationOnly } from './beta-preparation.mjs';
@@ -80,7 +81,11 @@ function urlset(rows) {
   return xml('urlset', [...entries].map(([path, lastmod]) => {
     const time = typeof lastmod === 'string' ? Date.parse(lastmod) : NaN;
     // Every path is an allowlisted ASCII route. ISO dates and these paths need no XML escaping.
-    const date = Number.isFinite(time) && time <= Date.now() ? '<lastmod>' + new Date(time).toISOString() + '</lastmod>' : '';
+    const now = Date.now();
+    const dayOnly = dates.isCalendarDate(lastmod);
+    const value = dayOnly && lastmod <= dates.parisCalendarDate(now) ? lastmod
+      : !dayOnly && Number.isFinite(time) && time <= now ? new Date(time).toISOString() : '';
+    const date = value ? '<lastmod>' + value + '</lastmod>' : '';
     return '<url><loc>' + ORIGIN + path + '</loc>' + date + '</url>';
   }).join(''));
 }

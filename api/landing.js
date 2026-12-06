@@ -32,7 +32,7 @@ function createHandler({ env = process.env, readTemplate = () => fs.readFileSync
       return res.status(200).end(req.method === 'HEAD' ? undefined : content);
     }
     const summaryItems = ['Ateliers, rendez-vous et réservations en ligne.', 'Un CRM pour suivre vos familles.', 'Communication, bons cadeaux et facturation.'];
-    const summary = 'Naïtea, logiciel tout en 1 pour les pros de la périnatalité, de la parentalité et de la petite enfance. ' + summaryItems.join(' ') + ' Cet aperçu utilise des données fictives, sans paiement ni email réel.';
+    const summary = 'Naïtéa, logiciel tout en 1 pour les pros de la périnatalité, de la parentalité et de la petite enfance. ' + summaryItems.join(' ') + ' Cet aperçu utilise des données fictives, sans paiement ni email réel.';
     const schema = homeGraph(canonical, origin, summary);
     const seo = renderMetadata({
       canonical, title: 'Logiciel de gestion périnatalité et parentalité',

@@ -86,7 +86,7 @@ export function createPublicAppointmentHandler({fetchImpl=globalThis.fetch}={}){
   if(!(UUID.test(link)||SLUG.test(link)&&link.length<=180)||!c||url.origin!==c.origin||c.mode!=='family'&&c.testEmail!=='contact@naitea.fr')return photo?new Response(null,{status:404,headers}):box('Accompagnement indisponible','Ce lien de réservation n’est pas actif.','',404);
   if(!['GET','HEAD','POST'].includes(request.method)||photo&&request.method==='POST')return new Response(null,{status:405,headers});
   const call=(u,opts)=>fetchImpl(u,{redirect:'manual',signal:AbortSignal.timeout(10000),...opts});
-  const rpc=async(name,args)=>{const r=await call(c.url+'/rest/v1/rpc/'+name,{method:'POST',headers:{apikey:c.service,'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify(args)});if(!r.ok){r.body?.cancel().catch(()=>{});throw Error('RPC');}return JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await bytes(r,524288)));};
+  const rpc=async(name,args,options)=>{const r=await call(c.url+'/rest/v1/rpc/'+name,{method:'POST',headers:{apikey:c.service,'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify(args),...options});if(!r.ok){r.body?.cancel().catch(()=>{});throw Error('RPC');}return JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await bytes(r,524288)));};
   let committed=false;
   try{
    const resolved=await rpc('naitea_resolve_appointment_link',{p_path:link});
@@ -119,8 +119,20 @@ export function createPublicAppointmentHandler({fetchImpl=globalThis.fetch}={}){
     const canonicalURL = url.origin + publicPath(link);
     const modalities = [...new Set(s.modalities?.length ? s.modalities : available.flatMap(item => item.modalities))];
     const modality = modalities.length === 1 ? modalities[0] : undefined;
+    const locationPublic = modality !== 'video' && modality !== 'phone';
+    let city = locationPublic ? s.booking_city : undefined;
+    const profileSlug = /^\/professionnelle\/([a-z0-9]+(?:-[a-z0-9]+)*)$/.exec(context?.policy?.profile_path || '')?.[1];
+    if (!city && locationPublic && profileSlug && !url.search && url.origin === 'https://naitea.fr') {
+     // Only reuse the city published for this service on the public profile.
+     const profile = await rpc('naitea_professional_family_page', { p_slug: profileSlug },
+      { signal: AbortSignal.timeout(1200) }).catch(() => null);
+     if (profile?.profile?.public_details_enabled === true && profile.profile.workshop_catalog_slug === profileSlug &&
+       Array.isArray(profile.services)) {
+      city = profile.services.find(service => service.id === context.offer_id && service.status === 'active')?.booking_city;
+     }
+    }
     const seo = metadata.offer(canonicalURL, s, {
-     city: modality === 'video' || modality === 'phone' ? undefined : s.booking_city, modality,
+     city, modality,
      kind: 'Accompagnement', image: s.cover_path ? publicPath(link) + '/photo' : undefined,
      imageAlt: s.cover_path ? 'Photo de présentation de ' + s.title : undefined, plain: description.plain,
     });
@@ -129,7 +141,7 @@ export function createPublicAppointmentHandler({fetchImpl=globalThis.fetch}={}){
      setSchema?.(() => structuredData.appointmentNodes(canonicalURL, s, {
       image: s.cover_path ? canonicalURL + '/photo' : undefined,
       providerSlug: context?.policy?.profile_path?.split('/').at(-1), plain: description.plain,
-      modalities,
+      modalities, area: city,
      }));
     }
     return html(200,s.title,renderAppointmentForm(s,link,day,{...c,familyPolicy:context?.policy},crypto.randomUUID(),today,{month,availability:available},embed,start,choice,c.mode!=='family'&&reservationBillingEnabled(env)),embed,seo);

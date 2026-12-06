@@ -41,8 +41,8 @@ export function legalResponse(request,{familyOpen=false}={}) {
   if (!['GET', 'HEAD'].includes(request.method)) return new Response(null, { status: 405, headers: { ...headers, Allow: 'GET, HEAD' } });
   const canonical = 'https://naitea.fr/' + (privacy ? 'confidentialite' : 'informations-legales');
   const seo = metadata.render({ canonical, title: privacy ? 'Confidentialité et données personnelles' : 'Informations légales',
-    description: privacy ? 'Consultez la notice de confidentialité de Naïtea : utilisation de vos données, durée de conservation et exercice de vos droits.'
-      : 'Consultez les informations légales de Naïtea : éditeur du service, hébergement et contact.' });
+    description: privacy ? 'Consultez la notice de confidentialité de Naïtéa : utilisation de vos données, durée de conservation et exercice de vos droits.'
+      : 'Consultez les informations légales de Naïtéa : éditeur du service, hébergement et contact.' });
   let content = (privacy ? privacyPage() : legalPage()).replace(/<title>[^<]*<\/title>/, () => seo);
   if(familyOpen)content=content
    .replace('Cette notice concerne la bêta de configuration : ton compte, ta fiche professionnelle et tes offres. Les réservations des familles, les paiements et la facturation ne sont pas encore ouverts.','Cette notice concerne ton compte professionnel. Les réservations non médicales peuvent être ouvertes depuis tes réglages. Le paiement en ligne et la facturation ne sont pas encore ouverts.')
