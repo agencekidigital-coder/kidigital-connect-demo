@@ -118,7 +118,7 @@ export async function runIndexNow(env, build, { rpc = searchRPC, fetchPage = fet
     try {
       const destination = notifications.every(entry => entry.attempts > 0) ? bingEndpoint : endpoint;
       const response = await send(destination, {
-        method: 'POST', redirect: 'error', signal: AbortSignal.timeout(7000),
+        method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(7000),
         headers: { 'Content-Type': 'application/json; charset=utf-8' },
         body: JSON.stringify({ host: new URL(ORIGIN).hostname, key, keyLocation: ORIGIN + '/' + key + '.txt',
           urlList: notifications.map(entry => ORIGIN + entry.path) }),

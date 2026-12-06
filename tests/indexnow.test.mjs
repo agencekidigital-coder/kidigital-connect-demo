@@ -55,6 +55,7 @@ test('simulation never submits, and live transport retries 429 without sending e
   const live = await runIndexNow({ ...env, NAITEA_INDEXNOW_MODE: 'live' }, {}, { rpc, fetchPage,
     send(url, options) {
       submissions.push([url, JSON.parse(options.body)]);
+      assert.equal(options.redirect, 'manual');
       return new Response(null, { status: 429, headers: { 'Retry-After': '250' } });
     },
   });
