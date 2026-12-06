@@ -1,3 +1,4 @@
+import metadata from './public-metadata.cjs';
 import structuredData from './structured-data.cjs';
 import publicConfig from './public-config.cjs';
 import description from '../assets/offer-description.js';
@@ -9,8 +10,8 @@ const headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Re
 const SLUG=/^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const safeURL=value=>{try{const u=new URL(value);return u.protocol==='https:'&&!u.username&&!u.password?u.href:'';}catch{return '';}};
 const styles=['public-workshop-base.css','naitea.css','workspace.css','refinements.css','interface.css','workspace-v10.css','workspace-v11.css','editor-refinements.css','professional-profile.css','berceau.css','berceau-features.css','social-statistics.css','site-import.css','public-workshop.css','offer-description.css'];
-const page=(title,body,meta='',embed=false)=>'< !doctype html>'.replace(' ','')+'<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>'+esc(title)+' | Naïtéa</title>'+meta+styles.map(s=>'<link rel="stylesheet" href="/assets/'+s+'">').join('')+'</head><body class="v8-shared naitea-public-workshop'+(embed?' naitea-public-embedded':'')+'"><header class="naitea-public-header"><a href="/decouvrir" aria-label="Découvrir Naïtéa"><img src="/assets/berceau/transparent/naitea-logo.png" alt="Naïtéa"></a></header><main class="main naitea-public-main">'+body+'</main><footer class="naitea-public-footer"><a href="/decouvrir">Naïtéa · Grandir, bien entourés.</a></footer></body></html>';
-const html=(status,title,body,meta='',embed=false)=>new Response(page(title,body,meta,embed),{status,headers:{...headers,'Content-Type':'text/html; charset=utf-8'}});
+const page=(title,body,embed=false,seo)=>'< !doctype html>'.replace(' ','')+'<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">'+(seo ? metadata.render(seo) : '<title>'+esc(title)+' | Naïtéa</title>')+styles.map(s=>'<link rel="stylesheet" href="/assets/'+s+'">').join('')+'</head><body class="v8-shared naitea-public-workshop'+(embed?' naitea-public-embedded':'')+'"><header class="naitea-public-header"><a href="/decouvrir" aria-label="Découvrir Naïtéa"><img src="/assets/berceau/transparent/naitea-logo.png" alt="Naïtéa"></a></header><main class="main naitea-public-main">'+body+'</main><footer class="naitea-public-footer"><a href="/decouvrir">Naïtéa · Grandir, bien entourés.</a></footer></body></html>';
+const html=(status,title,body,embed=false,seo)=>new Response(page(title,body,embed,seo),{status,headers:{...headers,'Content-Type':'text/html; charset=utf-8'}});
 const absent=(photo=false,status=404)=>photo?new Response(null,{status,headers}):html(status,'Atelier indisponible','<div class="card empty"><h1>Atelier indisponible</h1><p>Ce lien ne correspond pas à un atelier actuellement publié.</p><a href="/decouvrir" class="btn">Découvrir Naïtéa</a></div>');
 async function bytes(response,max){
  if(!response.body)throw Error('Missing body');const reader=response.body.getReader(),chunks=[];let total=0;
@@ -76,7 +77,11 @@ export function createPublicWorkshopHandler({fetchImpl=globalThis.fetch}={}){
    const canonical='/atelier/'+slug, embed=new URL(request.url).searchParams.get('embed')==='1';
    if(uuid&&slug!==id)return new Response(null,{status:302,headers:{...headers,Location:canonical+(embed?'?embed=1':'')}});
    const photoPath=canonical+'/photo';
-   const meta='<link rel="canonical" href="'+esc(new URL(canonical,request.url).href)+'"><meta property="og:title" content="'+esc(w.title)+'"><meta property="og:description" content="'+esc(description.plain(w.description||'Découvrez cet atelier Naïtéa.').slice(0,220))+'">'+(cover?'<meta property="og:image" content="'+esc(new URL(photoPath,request.url).href)+'">':'');
+   const seo = metadata.offer(new URL(canonical, request.url).href, w, {
+    city: w.modality === 'venue' ? w.venue_city : undefined, modality: w.modality,
+    kind: 'Atelier', image: cover ? photoPath : undefined,
+    imageAlt: cover ? 'Photo de couverture de ' + w.title : undefined, plain: description.plain,
+   });
    const audiences=Array.isArray(w.target_audiences)?w.target_audiences:[], ageText=age?age.charAt(0).toLowerCase()+age.slice(1):'';
    const publicAudiences=audiences.map(a=>esc(a)+(ageText&&a==='Bébés'?' <em>'+esc(ageText)+'</em>':'')).join(', ')+(ageText&&!audiences.includes('Bébés')?' · <em>'+esc(ageText)+'</em>':'');
    const website=safeURL(w.public_website),google=safeURL(w.public_google_url);
@@ -97,7 +102,7 @@ export function createPublicWorkshopHandler({fetchImpl=globalThis.fetch}={}){
     seats, image: cover ? new URL(photoPath, request.url).href : undefined,
     organizerSlug: familyReady?.policy?.profile_path?.split('/').at(-1), plain: description.plain,
    }));
-   return html(200,w.title,body,meta,embed);
+   return html(200,w.title,body,embed,seo);
   }catch{return absent(photo||portrait,503);}
  };
 }

@@ -339,6 +339,7 @@ export default {
     if ((indexable || landingPath) && request.method === 'GET' && response.headers.get('Content-Type')?.startsWith('text/html')) {
       let html = await response.text();
       if (indexable) {
+        html = html.replaceAll('href="/decouvrir"', 'href="/"');
         html = html.replace(/(<meta name="robots" content=")noindex,\s*nofollow(">)/i, '$1index, follow$2');
         if (getSchema) html = html.replace('</head>', () => structuredData.script(getSchema()) + '</head>');
       } else {

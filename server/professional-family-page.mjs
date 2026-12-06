@@ -1,3 +1,4 @@
+import metadata from './public-metadata.cjs';
 import structuredData from './structured-data.cjs';
 import description from '../assets/offer-description.js';
 import publicConfig from './public-config.cjs';
@@ -100,7 +101,7 @@ export function createProfessionalFamilyHandler({fetchImpl=globalThis.fetch}={})
 
   const canonicalURL=new URL(model.profile.public_profile_path||'/professionnelle/'+model.profile.workshop_catalog_slug,env.NAITEA_BOOKING_ORIGIN||url.origin).href;
   if (request.method === 'GET') setSchema?.(() => structuredData.profileNodes(canonicalURL, model, description.plain));
-  const html='<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><link rel="canonical" href="'+page.esc(canonicalURL)+'"><title>'+page.esc(model.profile.business_name||'Fiche professionnelle')+' | Naïtea</title><link rel="icon" href="/assets/landing/favicon-transparent.png"><link rel="stylesheet" href="/assets/professional-page.css"><link rel="stylesheet" href="/assets/offer-description.css"></head><body><header class="family-header"><a href="/decouvrir"><img src="/assets/berceau/transparent/naitea-logo.png" alt="Naïtea" width="150" height="50"></a></header><main class="family-main">'+page.render(model)+'</main><footer class="family-footer">Fiche mise à jour par la professionnelle sur Naïtea.</footer></body></html>';
+  const html='<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">'+metadata.render(metadata.professional(canonicalURL, model))+'<link rel="icon" href="/assets/landing/favicon-transparent.png"><link rel="stylesheet" href="/assets/professional-page.css"><link rel="stylesheet" href="/assets/offer-description.css"></head><body><header class="family-header"><a href="/decouvrir"><img src="/assets/berceau/transparent/naitea-logo.png" alt="Naïtea" width="150" height="50"></a></header><main class="family-main">'+page.render(model)+'</main><footer class="family-footer">Fiche mise à jour par la professionnelle sur Naïtea.</footer></body></html>';
   return new Response(request.method==='HEAD'?null:html,{headers:{...headers,'Content-Type':'text/html; charset=utf-8'}});
  }catch{return fail(503);}
 };}

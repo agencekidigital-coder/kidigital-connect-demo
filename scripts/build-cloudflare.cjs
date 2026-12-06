@@ -107,6 +107,11 @@ naiteaLoadAuth();`);
   fs.writeFileSync(path.join(OUTPUT, 'index.html'), renderLanding());
   files.push('pro.html', 'index.html');
   for (const file of ['assets/beta-preview.js', 'assets/beta-preview.css']) if (!files.includes(file)) throw Error('Le verrouillage de l’aperçu est absent.');
+  for (const article of require('../marketing/blog-articles.json')) {
+    if (article.published !== false && article.cover && !files.includes(article.cover.path?.slice(1))) {
+      throw Error('Image de couverture absente des ressources publiques : ' + article.slug);
+    }
+  }
   const manifest = { mode: 'preview', businessData: 'fictional-browser-only', files: files.sort(), totalBytes: files.reduce((sum, f) => sum + fs.statSync(path.join(OUTPUT, f)).size, 0) };
   fs.writeFileSync(path.join(ROOT, 'dist', 'public-manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
   // The asset binding may omit Content-Length; the Worker needs exact lengths for seeking.
@@ -120,7 +125,7 @@ naiteaLoadAuth();`);
   const landingSources = ['marketing/landing.html', 'api/landing.js'];
   const contentHash = createHash('sha256');
   for (const file of landingSources) contentHash.update(fs.readFileSync(path.join(ROOT, file)));
-  let landingLastmod = contentHash.digest('hex') === '48bd98d6473ea9c562320a10b53793f15b054e8ef845e1f5afa8a2b34ccfea26'
+  let landingLastmod = contentHash.digest('hex') === 'd18db637059535de0c6bda4e5c36cc2a0af0a53da0fe9814d593fa34f6d368b2'
     ? '2026-12-06T13:41:35Z' : null;
   try {
     const git = args => execFileSync('git', args,

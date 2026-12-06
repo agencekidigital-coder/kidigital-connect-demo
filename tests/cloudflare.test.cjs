@@ -153,7 +153,7 @@ test('the blog is reachable from the landing and previews stay out of search', a
   assert.equal(article.headers.get('X-Robots-Tag'), 'noindex, nofollow');
   const articleHtml = await article.text();
   assert.match(articleHtml, /<h1>Logiciel de gestion périnatalité : la définition claire<\/h1>/);
-  assert.match(articleHtml, /<title>Logiciel de gestion périnatalité : définition<\/title>/);
+  assert.match(articleHtml, /<title>Logiciel de gestion périnatalité : définition \| Naïtea<\/title>/);
   assert.match(articleHtml, /name="description" content="Logiciel de gestion périnatalité : définition, fonctionnement et usage pour sages-femmes, doulas et accompagnants parentaux\."/);
   assert.match(articleHtml, /<a href="https:\/\/vokko\.fr\/">Vokko<\/a>/);
   const live = path => worker.fetch(new Request('https://naitea.fr' + path), environment(), {});

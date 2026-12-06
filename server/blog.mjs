@@ -1,3 +1,4 @@
+import metadata from './public-metadata.cjs';
 import structuredData from './structured-data.cjs';
 import articles from '../marketing/blog-articles.json' with { type: 'json' };
 
@@ -45,6 +46,8 @@ function renderArticle(article) {
     <a class="blog-back" href="/blog">Tous les articles</a>
     <h1>${escapeHtml(article.title)}</h1>
     <time datetime="${article.date}">${dateFormat.format(new Date(article.date))}</time>
+    ${article.author ? `<p>Par ${article.author.url ? `<a href="${escapeHtml(article.author.url)}">${escapeHtml(article.author.name)}</a>` : escapeHtml(article.author.name)}</p>` : ''}
+    ${article.cover ? `<img src="${escapeHtml(article.cover.path)}" alt="${escapeHtml(article.cover.alt)}" style="max-width:100%;height:auto">` : ''}
     ${article.sections.map(({ heading, blocks }) => `
       <section>
         ${heading ? `<h2>${escapeHtml(heading)}</h2>` : ''}
@@ -65,13 +68,34 @@ function renderIndex() {
 
 const validDate = date => typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date)
   && Number.isFinite(Date.parse(date)) && new Date(date).toISOString().slice(0, 10) === date;
+const nonempty = value => typeof value === 'string' && value.trim().length > 0;
+const editorialTitle = article => article.seoTitle ?? article.title;
+const editorialDescription = article => article.seoDescription ?? article.description;
+const publicAuthorURL = value => {
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' && !url.username && !url.password;
+  } catch { return false; }
+};
 for (const article of articles) {
   if (!slugPattern.test(article.slug) || !validDate(article.date)
       || (article.updatedOn !== undefined && (!validDate(article.updatedOn) || article.updatedOn < article.date))) {
     throw new Error('Adresse ou date d’article invalide.');
   }
+  if (![article.title, article.description, editorialTitle(article), editorialDescription(article)].every(nonempty) ||
+    (article.author && (!nonempty(article.author.name) ||
+      (article.author.type && !['Person', 'Organization'].includes(article.author.type)) ||
+      (article.author.url && !publicAuthorURL(article.author.url)))) ||
+    (article.cover && (!nonempty(article.cover.alt) ||
+      !/^\/assets\/(?:[\w-]+\/)*[\w.-]+\.(?:jpg|jpeg|png|webp)$/i.test(article.cover.path)))) {
+    throw new Error('Métadonnées d’article invalides pour ' + article.slug);
+  }
 }
 if (new Set(articles.map(article => article.slug)).size !== articles.length) throw new Error('Deux articles ont la même adresse.');
+for (const field of [editorialTitle, editorialDescription]) {
+  const values = orderedArticles.map(article => field(article).trim().replace(/\s+/gu, ' ').toLowerCase());
+  if (new Set(values).size !== values.length) throw new Error('Métadonnées dupliquées dans les articles.');
+}
 
 const pages = new Map([
   ['/blog', { title: 'Le blog Naïtea', description: 'Conseils pour les pros de la périnatalité et de la parentalité.', body: renderIndex() }],
@@ -90,16 +114,16 @@ export function blogResponse(request, pathname, setSchema) {
   if (pathname !== canonicalPath || new URL(request.url).pathname !== canonicalPath) {
     return new Response(null, { status: 308, headers: { Location: canonicalPath } });
   }
-  const title = page.seoTitle ?? page.title;
+  const canonical = origin + canonicalPath;
+  const seo = metadata.render({ canonical, title: page.slug ? editorialTitle(page) : 'Blog périnatalité et parentalité', description: editorialDescription(page),
+    image: page.cover?.path, imageAlt: page.cover?.alt, type: page.slug ? 'article' : 'website' });
   if (request.method === 'GET' && page.slug) setSchema?.(() => structuredData.articleNodes(origin + canonicalPath, page));
   return new Response(`<!doctype html>
 <html lang="fr">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>${escapeHtml(title)}</title>
-  <meta name="description" content="${escapeHtml(page.description)}">
-  <link rel="canonical" href="${origin}${canonicalPath}">
+  ${seo}
   <link rel="stylesheet" href="/assets/landing/landing.css">
   <link rel="stylesheet" href="/assets/blog.css">
 </head>

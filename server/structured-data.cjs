@@ -151,7 +151,10 @@ function articleNodes(url, article) {
   return [
     { '@type': 'BlogPosting', '@id': url + '#article', url, headline: article.title,
       description: article.description, inLanguage: 'fr-FR', datePublished: article.date,
-      dateModified: article.updatedOn, publisher: homeId('organisation'), mainEntityOfPage: url,
+      dateModified: article.updatedOn, image: localURL(article.cover?.path),
+      author: article.author ? { '@type': article.author.type || 'Person', name: article.author.name,
+        url: publicURL(article.author.url) } : undefined,
+      publisher: homeId('organisation'), mainEntityOfPage: url,
       isPartOf: { '@type': 'Blog', '@id': ORIGIN + '/blog#blog', name: 'Le blog Naïtea', url: ORIGIN + '/blog' } },
     { '@type': 'BreadcrumbList', '@id': url + '#breadcrumb', itemListElement: [
       { '@type': 'ListItem', position: 1, name: 'Tous les articles', item: ORIGIN + '/blog' },
