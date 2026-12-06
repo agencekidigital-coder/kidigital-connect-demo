@@ -1,5 +1,6 @@
 import { blogResponse } from '../server/blog.mjs';
 import {createGoogleCalendarHandler,calendarConfigured,scheduledCalendarSync,calendarAfterMutation} from '../server/google-calendar.mjs';
+import {createWhatsAppHandler} from '../server/whatsapp.mjs';
 import {createInvoiceAutomationHandler} from '../server/invoice-automation.mjs';
 import publicConfig from '../server/public-config.cjs';
 import { createWorkshopsHandler } from '../server/workshops.mjs';
@@ -33,7 +34,7 @@ import {createFamilyBookingSettingsHandler,familyBookingSetupEnabled} from '../s
 import {createBookingConnectionCheckHandler} from '../server/booking-connection-check.mjs';
 import {createBookingEmailTestHandler} from '../server/booking-email-test.mjs';
 import {createFamilyNoticeHandler} from '../server/family-notice.mjs';
-import {scheduledFamilyMail} from '../server/family-mail.mjs';
+import {scheduledFamilyMail,dispatchFamilyMail} from '../server/family-mail.mjs';
 import fontHandler from '../api/font.js';
 import {createWorkshopDescriptionHandler,workshopAIConfigured,serviceAIConfigured} from '../server/workshop-description.mjs';
 import videoSizes from '../dist/video-sizes.json' with { type: 'json' };
@@ -51,6 +52,7 @@ const json = (body, status = 200, headers = {}) => new Response(JSON.stringify(b
 const unavailable = () => json({ error: 'Bientôt disponible. Cette fonction est désactivée dans cet aperçu.', code: 'FEATURE_UNAVAILABLE' }, 423);
 const invoiceAutomationHandler=createInvoiceAutomationHandler();
 const googleCalendarHandler=createGoogleCalendarHandler();
+const whatsappHandler=createWhatsAppHandler();
 const accountHandler = createAccountHandler();
 const professionalProfileHandler=createProfessionalProfileHandler();
 const workshopDescriptionHandler=createWorkshopDescriptionHandler();
@@ -242,6 +244,14 @@ async function route(request, env, ctx, pathname) {
   if (['/api/access','/api/admin','/api/admin/support'].includes(pathname)) return accessHandler(request,env);
   if (pathname === '/api/stripe-test-connect') return stripeTestHandler(request,env);
   if(['/api/google-calendar','/api/google-calendar/callback'].includes(pathname))return googleCalendarHandler(request,env);
+  if(pathname==='/api/whatsapp'){
+    const r=await whatsappHandler(request,env);
+    if(r.ok&&request.method==='POST'){
+      const saved=await r.clone().json();
+      ctx.waitUntil((async()=>{await calendarAfterMutation(request,env);await dispatchFamilyMail({config:bookingConfig(env),owner:saved.ownerId,limit:3});})());
+    }
+    return r;
+  }
   if (pathname === '/api/workshops') return workshopsHandler(request, env);
   if (pathname === '/api/workshop-description') return workshopDescriptionHandler(request, env);
   if (pathname === '/api/service-description') return serviceDescriptionHandler(request,env);

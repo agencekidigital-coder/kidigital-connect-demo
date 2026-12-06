@@ -1,6 +1,7 @@
 import publicConfig from './public-config.cjs';
 import {bytes} from './public-workshop.mjs';
 import {familyRPC,UUID} from './family-booking-tools.mjs';
+import {meetingLink,whatsappConferenceURL} from './meeting-tools.mjs';
 const BASE='https://www.googleapis.com/calendar/v3',SCOPES=['https://www.googleapis.com/auth/calendar.app.created','https://www.googleapis.com/auth/calendar.freebusy'];
 const COOKIE='__Host-naitea-calendar-flow',CALLBACK='/api/google-calendar/callback',MAX_WRITES=6;
 const CALLBACK_REASONS=new Set(['configuration','response','browser','flow','expired','session','token','permissions','calendar','save']);
@@ -73,6 +74,7 @@ export async function eventModel(owner,row){
  if(!UUID.test(row.id||'')||!['appointment','workshop'].includes(row.kind)||typeof row.title!=='string'||!Number.isFinite(Date.parse(row.starts_at))||!Number.isFinite(Date.parse(row.ends_at))||Date.parse(row.starts_at)>=Date.parse(row.ends_at))throw Error('CALENDAR_SNAPSHOT');
  const id='naitea'+await digest(owner+':'+row.kind+':'+row.id),ownerHash=await digest(owner);
  const body={summary:row.title.slice(0,160),description:'Géré dans Naïtea. Modifie ou annule cet événement depuis ton espace professionnel.',start:{dateTime:new Date(row.starts_at).toISOString(),timeZone:'Europe/Paris'},end:{dateTime:new Date(row.ends_at).toISOString(),timeZone:'Europe/Paris'},visibility:'private',transparency:'opaque',status:'confirmed',extendedProperties:{private:{naitea_owner:ownerHash,naitea_entity:row.kind+':'+row.id}}};
+ if(row.meeting_provider==='whatsapp'&&meetingLink(row.meeting_url,'whatsapp'))body.description+='\n\nRejoindre WhatsApp : '+row.meeting_url+'\nClique sur ce lien à l’heure du rendez-vous pour rejoindre l’appel vidéo.';
  return {id,body};
 }
 function sameEvent(a,b){return a.status!=='cancelled'&&a.summary===b.summary&&a.description===b.description&&Date.parse(a.start?.dateTime)===Date.parse(b.start.dateTime)&&Date.parse(a.end?.dateTime)===Date.parse(b.end.dateTime)&&a.visibility===b.visibility&&a.transparency===b.transparency;}
@@ -92,33 +94,42 @@ async function reconcile(fetchImpl,c,token,rpc){
  const existing=new Map(found.items.map(e=>[e.id,e])),managed=e=>e?.extendedProperties?.private?.naitea_owner===ownerHash;
  let writes=0,pending=false,meetSupported;
  for(const [index,event] of desired.entries()){
-  const row=rows[index],needsMeet=row.kind==='appointment'&&row.needs_meet===true;
+  const row=rows[index],needsWhatsApp=row.kind==='appointment'&&row.meeting_provider==='whatsapp',needsMeet=row.kind==='appointment'&&!needsWhatsApp&&row.needs_meet===true,needsVideo=needsMeet||needsWhatsApp;
   const old=existing.get(event.id);if(old&&(!managed(old)||old.extendedProperties.private.naitea_entity!==event.body.extendedProperties.private.naitea_entity))throw Error('CALENDAR_EVENT_CONFLICT');
   // Keep the conference on every update. Replacing an event must not replace its link.
   const conference=old?.conferenceData?.createRequest?.status?.statusCode==='failure'&&row.meeting_state!=='unavailable'?null:old?.conferenceData;
   if(conference)event.body.conferenceData=conference;
-  let url=googleMeetURL(old),state=url?'ready':row.meeting_state==='unavailable'?'unavailable':'pending';
+  let url=needsWhatsApp?(meetingLink(row.meeting_url,'whatsapp')?.url||whatsappConferenceURL(old)):googleMeetURL(old),state=url?'ready':row.meeting_state==='unavailable'?'unavailable':'pending';
+  const clearingConference=needsWhatsApp&&conference&&(googleMeetURL(old)||whatsappConferenceURL(old)&&['pool','manual'].includes(row.meeting_source)&&whatsappConferenceURL(old)!==url);
+  if(clearingConference)event.body.conferenceData=null;
   if(needsMeet&&!url&&!conference&&state!=='unavailable'){
    if(meetSupported===undefined){const cal=await provider(fetchImpl,BASE+'/calendars/'+encodeURIComponent(c.calendar_id),{headers});meetSupported=Array.isArray(cal?.conferenceProperties?.allowedConferenceSolutionTypes)&&cal.conferenceProperties.allowedConferenceSolutionTypes.includes('hangoutsMeet');}
    if(meetSupported)event.body.conferenceData={createRequest:{requestId:await digest(c.professional_id+':meet:'+row.id+':'+c.generation),conferenceSolutionKey:{type:'hangoutsMeet'}}};
    else state='unavailable';
   }
   const creating=needsMeet&&!url&&state!=='unavailable'&&!conference;
-  const changed=!old||!sameEvent(old,event.body)||creating;
-  if(!changed&&!needsMeet)continue;
-  if(!changed&&state===row.meeting_state&&url===(row.meeting_url||null)){if(state==='pending')pending=true;continue;}
+  const changed=!old||!sameEvent(old,event.body)||creating||clearingConference;
+  if(!changed&&!needsVideo)continue;
+  if(!changed&&state===row.meeting_state&&url===(row.meeting_url||null)){if(state==='pending'&&needsMeet)pending=true;continue;}
   if(writes>=MAX_WRITES){pending=true;continue;}writes++;
   let saved=old;
   if(changed){
    if(old)saved=await provider(fetchImpl,root+'/'+event.id+'?sendUpdates=none&conferenceDataVersion=1',{method:'PUT',headers,body:JSON.stringify(event.body)});
    else saved=await provider(fetchImpl,root+'?sendUpdates=none&conferenceDataVersion=1',{method:'POST',headers,body:JSON.stringify({id:event.id,...event.body})});
   }
-  if(needsMeet){
-   url=googleMeetURL(saved)||url;
-   if(url)state='ready';else if(['failure','success'].includes(saved?.conferenceData?.createRequest?.status?.statusCode))state='unavailable';
-   if(state==='pending')pending=true;
+  if(needsVideo){
+   url=needsWhatsApp?(url||whatsappConferenceURL(saved)):(googleMeetURL(saved)||url);
+   if(url)state='ready';else if(needsMeet&&['failure','success'].includes(saved?.conferenceData?.createRequest?.status?.statusCode))state='unavailable';
+   if(state==='pending'&&needsMeet)pending=true;
    if(state!==row.meeting_state||url!==(row.meeting_url||null)){
-    if(!(await rpc('meeting',c.professional_id,{generation:c.generation,lease:c.lease,appointment:row.id,state,url})))throw Error('CALENDAR_CHANGED');
+    const result=await rpc('meeting',c.professional_id,{generation:c.generation,lease:c.lease,appointment:row.id,state,url,...(needsWhatsApp?{provider:'whatsapp'}:{})});
+    if(!result)throw Error('CALENDAR_CHANGED');
+    if(needsWhatsApp&&result.code==='LINK_REQUIRED'&&whatsappConferenceURL(saved)){
+     // A moved rendezvous must not retain an expired or reused add-on link.
+     if(writes>=MAX_WRITES){pending=true;continue;}writes++;
+     const clean=await eventModel(c.professional_id,{...row,meeting_url:null});
+     await provider(fetchImpl,root+'/'+event.id+'?sendUpdates=none&conferenceDataVersion=1',{method:'PUT',headers,body:JSON.stringify({...clean.body,conferenceData:null})});
+    }
    }
   }
  }

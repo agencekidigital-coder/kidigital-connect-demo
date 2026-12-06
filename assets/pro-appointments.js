@@ -155,7 +155,29 @@ card.append(text('p',a.family_name||'Famille'),text('p',optionLabel(a)),text('p'
       if(a.status==='confirmed'&&a.payment_status!=='paid'&&manual===0&&Date.parse(a.starts_at)>Date.now()){const cancelStatus=status();card.append(button('Annuler',()=>{if(confirm(d.familyBeta?'Annuler ce rendez-vous ? Le créneau sera libéré et un email d’annulation sera préparé pour la famille.':'Annuler ce rendez-vous ? Le créneau sera libéré, aucun email ne sera envoyé.'))d.mutate(async()=>({...await d.client.rpc('naitea_cancel_manual_appointment',{p_id:a.id}),appointmentDay:day}),'Rendez-vous annulé.',cancelStatus);}),cancelStatus);}
       if(manual>0)card.append(text('p','Un règlement sur place est déclaré. Les remboursements ne sont pas disponibles dans cette phase de test.'));
   }
-  if(d.familyBeta&&a.kind==='appointment'){const addressStatus=status();card.append(addressStatus);d.client.rpc('naitea_family_appointment_details',{p_id:a.id}).then(result=>{if(!alive()||!card.isConnected||selectedEvent!=='appointment:'+a.id)return;const address=result.data?.visit_address;const meeting=result.data?.meeting_url;if(a.status==='confirmed'&&a.modality==='video'){if(typeof meeting==='string'&&/^https:\/\/meet\.google\.com\/[a-z]{3}-[a-z]{4}-[a-z]{3}$/.test(meeting)){const join=document.createElement('a');join.href=meeting;join.target='_blank';join.rel='noopener noreferrer';join.className='btn secondary';join.textContent='Rejoindre Google Meet';card.append(join);}else card.append(text('p',result.data?.meeting_state==='unavailable'?'Google ne permet pas de créer le lien Meet pour ce calendrier. Communique un lien à la famille.':'Le lien Google Meet est en préparation si ton agenda Google est connecté. Pour un autre outil, communique ton lien à la famille.'));}if(result.error){addressStatus.textContent='Les informations de visite sont indisponibles. Actualise pour réessayer.';return;}if(address&&typeof address.street==='string'&&typeof address.postalCode==='string'&&typeof address.city==='string')addressStatus.textContent='Adresse de visite : '+[address.street,address.postalCode,address.city].join(', ');}).catch(()=>{if(alive()&&addressStatus.isConnected)addressStatus.textContent='Informations de visite indisponibles.';});}
+  if(d.familyBeta&&a.kind==='appointment'){
+   const addressStatus=status();card.append(addressStatus);
+   d.client.rpc('naitea_family_appointment_details',{p_id:a.id}).then(result=>{
+    const current=()=>alive()&&card.isConnected&&selectedEvent==='appointment:'+a.id;
+    if(!current())return;
+    if(result.error){addressStatus.textContent='Les informations du rendez-vous sont indisponibles. Actualise pour réessayer.';return;}
+    const address=result.data?.visit_address,meeting=result.data?.meeting_url,whatsapp=result.data?.meeting_provider==='whatsapp';
+    if(a.status==='confirmed'&&a.modality==='video'){
+     const valid=whatsapp?root.NaiteaWhatsApp?.valid(meeting):typeof meeting==='string'&&/^https:\/\/meet\.google\.com\/[a-z]{3}-[a-z]{4}-[a-z]{3}$/.test(meeting);
+     if(valid){const join=document.createElement('a');join.href=meeting;join.target='_blank';join.rel='noopener noreferrer';join.className='btn secondary';join.textContent=whatsapp?'Rejoindre WhatsApp':'Rejoindre Google Meet';card.append(join);}
+     else card.append(text('p',whatsapp?'Le rendez-vous est confirmé. Ajoute un lien vidéo WhatsApp ou prépare des liens pour les prochaines réservations.':result.data?.meeting_state==='unavailable'?'Google ne permet pas de créer le lien Meet pour ce calendrier. Communique un lien à la famille.':'Le lien Google Meet est en préparation si ton agenda Google est connecté. Pour un autre outil, communique ton lien à la famille.'));
+     if(whatsapp&&root.NaiteaWhatsApp){
+      const editor=node('form','naitea-whatsapp-editor'),input=node('input'),save=text('button','Enregistrer et transmettre le lien'),feedback=status();
+      editor.hidden=!!valid;input.type='url';input.required=true;input.maxLength=180;input.placeholder='https://call.whatsapp.com/video/…';save.type='submit';save.className='btn';
+      editor.append(text('h4','Un lien WhatsApp pour ce rendez-vous'),field('Nouveau lien d’appel vidéo WhatsApp',input),text('p','Crée un nouveau lien dans WhatsApp : Appels → Nouveau lien d’appel → Vidéo. Active l’approbation des participantes. Ajoute-le dans les 28 jours précédant le rendez-vous. La famille le recevra par email.'),save,feedback);
+      editor.addEventListener('submit',async e=>{e.preventDefault();if(!current()||save.disabled)return;save.disabled=true;feedback.textContent='Enregistrement du lien…';try{await root.NaiteaWhatsApp.saveLink(d.client,a.id,input.value.trim(),current);if(!current())return;feedback.textContent='Lien enregistré. L’email sera envoyé automatiquement.';await loadAgenda(true);}catch(e){if(current())feedback.textContent=e.message;}finally{if(current())save.disabled=false;}});
+      if(valid)card.append(button('Modifier le lien WhatsApp',()=>{editor.hidden=!editor.hidden;if(!editor.hidden)input.focus();}));
+      const settings=text('a','Préparer mes prochains liens WhatsApp');settings.href='/parametres-agenda#whatsappTitle';card.append(editor,settings);
+     }
+    }
+    if(address&&typeof address.street==='string'&&typeof address.postalCode==='string'&&typeof address.city==='string')addressStatus.textContent='Adresse de visite : '+[address.street,address.postalCode,address.city].join(', ');
+   }).catch(()=>{if(alive()&&addressStatus.isConnected)addressStatus.textContent='Informations du rendez-vous indisponibles.';});
+  }
   detail.append(card);if(reveal){detail.focus({preventScroll:true});detail.scrollIntoView({block:'nearest',behavior:'smooth'});}
  }
  function paintAgenda(){

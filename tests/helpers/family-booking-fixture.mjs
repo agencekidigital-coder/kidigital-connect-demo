@@ -6,7 +6,7 @@ export const day=new Date(Date.now()+3*86400000).toISOString().slice(0,10),start
 export const workshop={id:ID,slug:'atelier-parentalite',title:'Atelier parentalité',description:'Un atelier non médical',starts_at:start,capacity:4,price_cents:2500,pricing_unit:'person',status:'published',modality:'venue',timezone_name:'Europe/Paris',category:'Parentalité',venue_name:'Maison des parents',venue_street:'1 rue Fictive',venue_postal_code:'59000',venue_city:'Lille',payment_mode:'onsite'};
 export const slot={rule_id:RULE,modality:'home',location_label:'À domicile',location_details:'Lille',starts_at:start,ends_at:end};
 export const service={id:ID,title:'Soutien parental',description:'Un accompagnement non médical',price_cents:4500,duration_minutes:60,payment_mode:'onsite',deposit_cents:null,slots:[slot]};
-export const fields={first_name:'Parent',last_name:'Exemple',parent_email:'parent@example.test',phone:'06 12 34 56 78',request_key:ID,ack:'yes',privacy_ack:'yes',privacy_version:'family-privacy-2026-12-03',policy_ack:'yes',policy_version:policy.version,'cf-turnstile-response':'synthetic-challenge'};
+export const fields={first_name:'Parent',last_name:'Exemple',parent_email:'parent@example.test',phone:'06 12 34 56 78',request_key:ID,ack:'yes',privacy_ack:'yes',privacy_version:'family-privacy-2026-12-06',policy_ack:'yes',policy_version:policy.version,'cf-turnstile-response':'synthetic-challenge'};
 export function fixture({responses={},configuration=env}={}){
  const calls=[],writes=[];let owner=A;
  const fetchImpl=async(input,options={})=>{
