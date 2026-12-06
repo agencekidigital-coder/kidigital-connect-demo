@@ -20,12 +20,12 @@ function createHandler({ env = process.env, readTemplate = () => fs.readFileSync
     try { origin = originFor(req, env); } catch { return res.status(400).end('Adresse de page invalide.'); }
     const isProduction = env.VERCEL_ENV === 'production', canonical = origin + '/decouvrir';
     res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=3600, stale-while-revalidate=86400');
-    if (!isProduction) res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+    res.setHeader('X-Robots-Tag', 'noindex, nofollow');
     const format = req.query?.format;
     if (format === 'robots' || format === 'sitemap') {
       const content = format === 'robots'
-        ? (isProduction ? 'User-agent: *\nDisallow: /\nAllow: /decouvrir$\nAllow: /decouvrir/$\nAllow: /assets/\nAllow: /_vercel/image\nSitemap: ' + origin + '/sitemap.xml\n' : 'User-agent: *\nDisallow: /\n')
-        : '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>' + canonical + '</loc></url></urlset>\n';
+        ? 'User-agent: *\nDisallow: /\n'
+        : '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"></urlset>\n';
       res.setHeader('Content-Type', format === 'robots' ? 'text/plain; charset=utf-8' : 'application/xml; charset=utf-8');
       return res.status(200).end(req.method === 'HEAD' ? undefined : content);
     }
@@ -40,7 +40,7 @@ function createHandler({ env = process.env, readTemplate = () => fs.readFileSync
         ['familles', 'Démonstration de la fiche visible par les familles', 'Présentation de la professionnelle, ateliers et rendez-vous individuels. Voix et sous-titres français. Réservations et paiements de démonstration.', 'PT35.625S']
       ].map(([id, name, description, duration]) => ({ '@type': 'VideoObject', '@id': canonical + '#video-' + id, name, description, inLanguage: 'fr-FR', contentUrl: origin + '/assets/landing/demo-' + id + '.mp4', thumbnailUrl: origin + '/assets/landing/demo-' + id + '-poster.jpg', uploadDate: '2026-11-21', duration, publisher: { '@id': canonical + '#organisation' } }))
     ] };
-    const values = { ORIGIN: origin, CANONICAL: canonical, ROBOTS: isProduction ? 'index, follow, max-image-preview:large' : 'noindex, nofollow', YEAR: new Intl.DateTimeFormat('fr-FR', { year: 'numeric', timeZone: 'Europe/Paris' }).format(new Date()), SUMMARY_ITEMS: summaryItems.map(text => '<li>' + text + '</li>').join(''), SCHEMA: JSON.stringify(schema).replace(/</g, '\\u003c') };
+    const values = { ORIGIN: origin, CANONICAL: canonical, ROBOTS: 'noindex, nofollow', YEAR: new Intl.DateTimeFormat('fr-FR', { year: 'numeric', timeZone: 'Europe/Paris' }).format(new Date()), SUMMARY_ITEMS: summaryItems.map(text => '<li>' + text + '</li>').join(''), SCHEMA: JSON.stringify(schema).replace(/</g, '\\u003c') };
     let template = readTemplate();
     // Layout examples requested for review only. Never publish them as customer evidence.
     if (isProduction) template = template.replace(/<!-- preview-testimonials:start -->[\s\S]*?<!-- preview-testimonials:end -->/g, '');

@@ -27,8 +27,7 @@ function renderLanding() {
   const res = { setHeader() {}, status(n) { if (n !== 200) throw Error('Échec du rendu de la landing.'); return this; }, end(html) { this.html = html; } };
   // Remove every fictional testimonial, including from the public preview.
   createHandler({ env: { VERCEL_ENV: 'production', NAITEA_PUBLIC_ORIGIN: PLACEHOLDER } })({ method: 'GET', headers: {}, query: {} }, res);
-  const html = res.html.replace('name="robots" content="index, follow, max-image-preview:large"', 'name="robots" content="noindex, nofollow"')
-    .replace('</head>', '<script src="/assets/cloudflare-links.js" defer></script></head>');
+  const html = res.html.replace('</head>', '<script src="/assets/cloudflare-links.js" defer></script></head>');
   if (html.includes('{{') || html.includes('data-preview-testimonials')) throw Error('La landing contient encore des données de rendu non publiables.');
   return html;
 }
@@ -121,7 +120,7 @@ naiteaLoadAuth();`);
   const landingSources = ['marketing/landing.html', 'api/landing.js'];
   const contentHash = createHash('sha256');
   for (const file of landingSources) contentHash.update(fs.readFileSync(path.join(ROOT, file)));
-  let landingLastmod = contentHash.digest('hex') === 'c943658b63ef51cb2fe72deb31cea7b5637eb0d186e282d10c3aa5e130b0476d'
+  let landingLastmod = contentHash.digest('hex') === '394de9e8185380ed8559d9ae39c2deb91f65ea1895b5f4eb74e7dc98a43f7323'
     ? '2026-12-06T13:41:35Z' : null;
   try {
     const git = args => execFileSync('git', args,

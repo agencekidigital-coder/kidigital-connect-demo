@@ -2,8 +2,8 @@ import articles from '../marketing/blog-articles.json' with { type: 'json' };
 
 const origin = 'https://naitea.fr';
 const slugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
-const bySlug = new Map(articles.map(article => [article.slug, article]));
-const orderedArticles = [...articles].sort((a, b) => b.date.localeCompare(a.date));
+const publishedArticles = articles.filter(article => article.published !== false);
+const orderedArticles = [...publishedArticles].sort((a, b) => b.date.localeCompare(a.date));
 const dateFormat = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'long', timeZone: 'UTC' });
 
 function escapeHtml(value) {
@@ -62,22 +62,24 @@ function renderIndex() {
     : '<p class="blog-empty">Les premiers articles seront bientôt disponibles.</p>'}`;
 }
 
+const validDate = date => typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date)
+  && Number.isFinite(Date.parse(date)) && new Date(date).toISOString().slice(0, 10) === date;
 for (const article of articles) {
-  if (!slugPattern.test(article.slug) || !/^\d{4}-\d{2}-\d{2}$/.test(article.date)
-      || new Date(article.date).toISOString().slice(0, 10) !== article.date) {
+  if (!slugPattern.test(article.slug) || !validDate(article.date)
+      || (article.updatedOn !== undefined && (!validDate(article.updatedOn) || article.updatedOn < article.date))) {
     throw new Error('Adresse ou date d’article invalide.');
   }
 }
-if (bySlug.size !== articles.length) throw new Error('Deux articles ont la même adresse.');
+if (new Set(articles.map(article => article.slug)).size !== articles.length) throw new Error('Deux articles ont la même adresse.');
 
 const pages = new Map([
   ['/blog', { title: 'Le blog Naïtea', description: 'Conseils pour les pros de la périnatalité et de la parentalité.', body: renderIndex() }],
-  ...articles.map(article => [`/blog/${article.slug}`, { ...article, body: renderArticle(article) }]),
+  ...publishedArticles.map(article => [`/blog/${article.slug}`, { ...article, body: renderArticle(article) }]),
 ]);
 
 export const blogSearchPages = orderedArticles.length ? [
-  { path: '/blog', lastmod: orderedArticles[0].date },
-  ...orderedArticles.map(article => ({ path: `/blog/${article.slug}`, lastmod: article.date })),
+  { path: '/blog' },
+  ...orderedArticles.map(article => ({ path: `/blog/${article.slug}`, lastmod: article.updatedOn })),
 ] : [];
 
 export function blogResponse(request, pathname) {
