@@ -360,7 +360,7 @@ const targets = new Set(editorialPages.filter(page => ['logiciel', 'fonctionnali
   .map(page => page.path));
 for (const [source, page] of pages) {
   if (!page.slug && !page.kind) continue;
-  for (const [, href] of page.body.matchAll(/<a href="([^"]+)"/g)) {
+  for (const [, href] of page.body.matchAll(/<a\b[^>]*\bhref="([^"]+)"/g)) {
     const target = new URL(href, origin);
     if (target.origin === origin && !target.search && target.pathname !== source) targets.delete(target.pathname);
   }
@@ -376,8 +376,10 @@ function collectionNavigation(path) {
 
 export const editorialSearchPages = [...pages].flatMap(([path, page]) => {
   if ((page.articles && page.indexable !== true) || (path === '/blog' && !orderedArticles.length)) return [];
-  return [{ path, lastmod: page.modifiedAt ?? page.publishedAt ?? page.date,
-    fingerprint: JSON.stringify([editorialTitle(page), editorialDescription(page), page.cover, page.toolScript, collectionNavigation(path), page.body]) }];
+  const lastmod = page.modifiedAt ?? page.publishedAt ?? page.date;
+  return [{ path, lastmod,
+    fingerprint: JSON.stringify([editorialTitle(page), editorialDescription(page), page.cover, page.toolScript, lastmod,
+      collectionNavigation(path), page.body]) }];
 });
 
 export const isPublicUnindexedCategory = path => {
