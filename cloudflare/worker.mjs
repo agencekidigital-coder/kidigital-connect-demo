@@ -1,5 +1,5 @@
 import { searchRPC } from '../server/search-index.mjs';
-import { acquisitionEnabled, acquisitionLanding, acquisitionSource, waitlistAttributionLink } from '../server/acquisition.mjs';
+import { acquisitionEnabled, acquisitionLanding, acquisitionNotice, acquisitionSource, waitlistAttributionLink } from '../server/acquisition.mjs';
 import {createPrivacyDocumentHandler} from '../server/privacy-documents.mjs';
 import {createPrivacyHandler,privacyEnabled,privacyAdminPreparationEnabled,privacyProfessionalPreparationEnabled,scheduledPrivacy} from '../server/privacy-rights.mjs';
 import { directoryPath, directoryResponse } from '../server/public-directory.mjs';
@@ -319,6 +319,7 @@ async function route(request, env, ctx, pathname, setSchema) {
     return config ? json(config) : json({ error: 'La connexion sera ouverte après validation de sa configuration.' }, 503);
   }
   if (pathname === '/api/font') return font(request, env, ctx);
+  if (pathname === '/confidentialite-mesure' && acquisitionEnabled(env)) return acquisitionNotice(request);
   if (pathname === '/confidentialite-landing') return landingPrivacyResponse(request);
   // Deny at the server even if a provider key is added accidentally.
   if (pathname === '/api' || pathname.startsWith('/api/')) return unavailable();
@@ -396,9 +397,6 @@ export default {
   async scheduled(event,env,ctx){
     if (Number.isFinite(event?.scheduledTime) && new Date(event.scheduledTime).getUTCMinutes() === 0 &&
       new Date(event.scheduledTime).getUTCHours() === 3) {
-      if (env.NAITEA_INDEXNOW_MODE === 'live') {
-        ctx.waitUntil(searchRPC(env,'naitea_indexnow_retention',{}).catch(()=>console.warn('Naïtéa : rétention IndexNow indisponible')));
-      }
       if (env.NAITEA_ACQUISITION_RETENTION_ENABLED === 'true') {
         ctx.waitUntil(searchRPC(env,'naitea_acquisition_retention',{}).catch(()=>console.warn('Naïtéa : rétention agrégée indisponible')));
       }

@@ -1,4 +1,4 @@
-import { acquisitionEnabled, countAcquisition } from './acquisition.mjs';
+import { acquisitionEnabled, acquisitionNoticeVersion, countAcquisition } from './acquisition.mjs';
 import { bytes } from './public-workshop.mjs';
 
 const offers = new Set(['', 'fiche', 'pro', 'pro-plus']);
@@ -74,8 +74,9 @@ export async function launchWaitlist(request, env, ctx) {
     if (!response.ok) console.warn('[naitea-waitlist] brevo_rejected', { status: response.status });
     stage = 'brevo_response';
     await response.body?.cancel();
-    if (response.status === 201 && form.getAll('mesure_acquisition').length === 1 && form.get('mesure_acquisition') === 'oui' && acquisitionEnabled(env) && url.origin === 'https://naitea.fr' && ctx?.waitUntil) {
-      ctx.waitUntil(countAcquisition(env, form.get('origine'), offer));
+    if (response.status === 201 && form.getAll('mesure_acquisition').length === 1 && form.get('mesure_acquisition') === 'oui' &&
+      form.getAll('notice_acquisition').length === 1 && form.get('notice_acquisition') === acquisitionNoticeVersion && acquisitionEnabled(env) && url.origin === 'https://naitea.fr' && ctx?.waitUntil) {
+      ctx.waitUntil(countAcquisition(env, form.get('origine'), offer, email));
     }
     if (!response.ok) return respond(503, unavailable);
   } catch {

@@ -3,7 +3,6 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const { createHash } = require('node:crypto');
-const { editorialFingerprint } = require('../server/editorial-fingerprint.cjs');
 const { createHandler } = require('../api/landing.js');
 const ROOT = path.resolve(__dirname, '..');
 const OUTPUT = path.join(ROOT, 'dist', 'public');
@@ -107,8 +106,7 @@ function build() {
 }
 naiteaLoadAuth();`);
   fs.writeFileSync(path.join(OUTPUT, 'pro.html'), pro);
-  const landingHtml = renderLanding();
-  fs.writeFileSync(path.join(OUTPUT, 'index.html'), landingHtml);
+  fs.writeFileSync(path.join(OUTPUT, 'index.html'), renderLanding());
   files.push('pro.html', 'index.html');
   for (const file of ['assets/beta-preview.js', 'assets/beta-preview.css']) if (!files.includes(file)) throw Error('Le verrouillage de l’aperçu est absent.');
   const authors = require('../marketing/blog-authors.json');
@@ -144,10 +142,10 @@ naiteaLoadAuth();`);
   // Cloudflare can build from a shallow checkout. Git treats the shallow
   // boundary as a file creation, so a build could otherwise look like an edit.
   const landingSources = ['marketing/landing.html', 'api/landing.js'];
-  const sourceHash = createHash('sha256');
-  for (const file of landingSources) sourceHash.update(fs.readFileSync(path.join(ROOT, file)));
-  const landingFingerprint = createHash('sha256').update(editorialFingerprint(landingHtml)).digest('hex');
-  let landingLastmod = sourceHash.digest('hex') === '1aaee8778d4eda9449125712c2c0396457f5de7042ef7698c237d8063d38b391'
+  const contentHash = createHash('sha256');
+  for (const file of landingSources) contentHash.update(fs.readFileSync(path.join(ROOT, file)));
+  const landingFingerprint = contentHash.digest('hex');
+  let landingLastmod = landingFingerprint === '1aaee8778d4eda9449125712c2c0396457f5de7042ef7698c237d8063d38b391'
     ? '2026-12-06T13:41:35Z' : null;
   try {
     const git = args => execFileSync('git', args,

@@ -274,6 +274,7 @@
         "cards": [
           {
             "title": "Fiche professionnelle",
+            "price": "Gratuit",
             "body": [
               {
                 "items": [
@@ -281,11 +282,11 @@
                   "Affiche tes coordonnées et ton site internet."
                 ]
               }
-            ],
-            "offer": "fiche"
+            ]
           },
           {
             "title": "Naïtéa PRO",
+            "price": "9,90 €",
             "period": "/ mois",
             "body": [
               {
@@ -294,11 +295,11 @@
                   "Ateliers et suivi administratif des familles."
                 ]
               }
-            ],
-            "offer": "pro"
+            ]
           },
           {
             "title": "Naïtéa PRO+",
+            "price": "19,90 €",
             "period": "/ mois",
             "body": [
               {
@@ -307,20 +308,13 @@
                   "Studio de communication accessible en démonstration."
                 ]
               }
-            ],
-            "offer": "pro-plus"
+            ]
           }
         ],
         "after": [
-          {
-            "type": "commercial-status",
-            "features": [
-              "booking",
-              "demonstration",
-              "payments",
-              "e-invoicing"
-            ]
-          }
+          [
+            "Les inscriptions au logiciel se font sur invitation. Le suivi du chiffre d’affaires et les outils de facturation sont accessibles dans la démonstration. La facturation électronique n’est pas disponible."
+          ]
         ]
       },
       {
