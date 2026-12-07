@@ -33,7 +33,7 @@
     "NAITEA_WORKSHOPS_ENABLED": "true",
     "NAITEA_PUBLICATION_ENABLED": "true",
     "NAITEA_DYNAMIC_SITEMAP_ENABLED": "true",
-    "NAITEA_INDEXNOW_MODE": "simulate",
+    "NAITEA_INDEXNOW_MODE": "live",
     "NAITEA_INDEXNOW_KEY": "bb6867bd16634ff6859b9cf62213c8f4",
     "SUPABASE_URL": "https://eedbpqawsrkopoonqpbx.supabase.co",
     "NAITEA_BOOKING_ORIGIN": "https://naitea.fr",
