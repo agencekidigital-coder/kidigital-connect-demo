@@ -1,0 +1,37 @@
+{
+  "agenda": {
+    "src": "/assets/landing/optimized/agenda-demo-640.d42a00420ac2.webp",
+    "srcset": "/assets/landing/optimized/agenda-demo-400.60a3b5c623c2.webp 400w, /assets/landing/optimized/agenda-demo-640.d42a00420ac2.webp 640w, /assets/landing/optimized/agenda-demo-960.9cd3b1be7f83.webp 960w, /assets/landing/optimized/agenda-demo-1280.5e1dc2710b0f.webp 1280w",
+    "alt": "Votre espace Naïtea : navigation, suivi de l’activité et calendrier des ateliers, avec des données de démonstration",
+    "width": "1440",
+    "height": "1000"
+  },
+  "ateliers": {
+    "src": "/assets/landing/optimized/outil-ateliers-640.e03823f233f8.webp",
+    "srcset": "/assets/landing/optimized/outil-ateliers-400.8549b41c71d0.webp 400w, /assets/landing/optimized/outil-ateliers-640.e03823f233f8.webp 640w, /assets/landing/optimized/outil-ateliers-960.617742229cb4.webp 960w, /assets/landing/optimized/outil-ateliers-1180.aa0f143f419d.webp 1180w",
+    "alt": "Les ateliers et leurs informations de réservation. Données fictives.",
+    "width": "1180",
+    "height": "850"
+  },
+  "familles": {
+    "src": "/assets/landing/optimized/outil-familles-640.0ff70488869a.webp",
+    "srcset": "/assets/landing/optimized/outil-familles-400.bad73fc24309.webp 400w, /assets/landing/optimized/outil-familles-640.0ff70488869a.webp 640w, /assets/landing/optimized/outil-familles-960.905d907c6c8c.webp 960w, /assets/landing/optimized/outil-familles-1180.2ce979a89ef0.webp 1180w",
+    "alt": "Le suivi des familles et les filtres par prestation. Données fictives.",
+    "width": "1180",
+    "height": "850"
+  },
+  "studio": {
+    "src": "/assets/landing/optimized/outil-studio-640.ed2b8453e42d.webp",
+    "srcset": "/assets/landing/optimized/outil-studio-400.b1882d92b756.webp 400w, /assets/landing/optimized/outil-studio-640.ed2b8453e42d.webp 640w, /assets/landing/optimized/outil-studio-960.6adbf90b4910.webp 960w, /assets/landing/optimized/outil-studio-1180.730a30416557.webp 1180w",
+    "alt": "Le studio de création et ses outils de personnalisation. Données fictives.",
+    "width": "1180",
+    "height": "850"
+  },
+  "fiche": {
+    "src": "/assets/landing/optimized/outil-fiche-640.257054e245ae.webp",
+    "srcset": "/assets/landing/optimized/outil-fiche-400.92491003498d.webp 400w, /assets/landing/optimized/outil-fiche-640.257054e245ae.webp 640w, /assets/landing/optimized/outil-fiche-960.38612ea4e84f.webp 960w, /assets/landing/optimized/outil-fiche-1200.18f020228e25.webp 1200w",
+    "alt": "La fiche professionnelle visible par les familles. Portrait d’illustration et données fictives.",
+    "width": "1440",
+    "height": "1000"
+  }
+}

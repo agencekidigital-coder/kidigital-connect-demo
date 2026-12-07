@@ -1,3 +1,4 @@
+import { renderCommercialPage } from './commercial-page.mjs';
 import metadata from './public-metadata.cjs';
 import structuredData from './structured-data.cjs';
 import dates from './publication-dates.cjs';
@@ -10,7 +11,7 @@ import editorialRecords from '../marketing/editorial-pages.json' with { type: 'j
 const origin = 'https://naitea.fr';
 const slugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const publishedArticles = articles.filter(article => article.published !== false);
-const orderedArticles = [...publishedArticles].sort((a, b) => Date.parse(b.publishedAt ?? b.date) - Date.parse(a.publishedAt ?? a.date));
+const orderedArticles = [...publishedArticles].sort((a, b) => (Date.parse(b.publishedAt ?? b.date) || 0) - (Date.parse(a.publishedAt ?? a.date) || 0));
 const dateFormat = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'long', timeZone: 'Europe/Paris' });
 
 function escapeHtml(value) {
@@ -40,7 +41,7 @@ function renderBlock(block, currentPath) {
       `<dt>${escapeHtml(question)}</dt><dd>${renderParagraph(answer)}</dd>`).join('')}</dl>`;
   }
   if (block.type === 'cta') {
-    return block.destination ? renderCTA(block.destination) :
+    return block.destination ? renderCTA(block.destination, block.label) :
       resolveLinks([block.path], currentPath).map(([path, title]) =>
         `<div class="blog-cta"><a class="button" href="${path}">${escapeHtml(block.label ?? title)}</a></div>`).join('');
   }
@@ -90,7 +91,7 @@ function renderArticle(article) {
       <span class="blog-current" aria-current="page">${escapeHtml(article.title)}</span>
     </nav>
     <h1>${escapeHtml(article.title)}</h1>
-    ${renderDate(article.publishedAt ?? article.date)}
+    ${article.date ? renderDate(article.publishedAt ?? article.date) : ''}
     ${article.modifiedAt ? `<p class="blog-updated">Mis à jour le ${renderDate(article.modifiedAt)}</p>` : ''}
     ${renderCover(article.cover)}
     ${headings.length >= 4 ? `<nav class="blog-toc" aria-labelledby="sommaire"><h2 id="sommaire">Sommaire</h2>
@@ -107,7 +108,7 @@ function renderArticle(article) {
     }).join('')}
     ${sources.length ? `<section><h2>Sources</h2><ul>${sources.map(source =>
       `<li><a href="${escapeHtml(source.url)}">${escapeHtml(source.title)}</a></li>`).join('')}</ul></section>` : ''}
-    ${renderCTA(category?.audience)}
+    ${article.sections.some(section => section.blocks.some(block => block.type === 'cta' && block.destination === category?.audience)) ? '' : renderCTA(category?.audience)}
     ${renderLinks('Articles associés', related)}
     ${renderLinks('À découvrir aussi', resolveLinks(article.relatedPages, articlePath(article)))}
   </article>`;
@@ -119,7 +120,7 @@ function renderContents(headings) {
     if (section.level === 3) groups.at(-1).children.push(section);
     else groups.push({ ...section, children: [] });
   }
-  const link = section => `<a href="#${section.id}">${escapeHtml(section.heading)}</a>`;
+  const link = section => `<a href="#${section.id}">${escapeHtml(section.heading.replace(/^\d+\.\s+/, ''))}</a>`;
   return groups.map(group => `<li>${link(group)}${group.children.length
     ? `<ol>${group.children.map(section => `<li>${link(section)}</li>`).join('')}</ol>` : ''}</li>`).join('');
 }
@@ -134,11 +135,12 @@ function renderSections(sections, currentPath) {
   }).join('');
 }
 
-function renderCTA(audience) {
+function renderCTA(audience, label) {
   if (!audience) return '';
-  return audience === 'families'
-    ? '<div class="blog-cta"><a class="button" href="/professionnelles">Consulter l’annuaire</a></div>'
-    : '<div class="blog-cta"><a class="button" href="/#liste-attente">Rejoindre la liste d’attente</a></div>';
+  const families = audience === 'families';
+  const path = families ? '/professionnelles' : '/#liste-attente';
+  const text = label ?? (families ? 'Consulter l’annuaire' : 'Rejoindre la liste d’attente');
+  return `<div class="blog-cta"><a class="button" href="${path}">${escapeHtml(text)}</a></div>`;
 }
 
 function renderLinks(title, links) {
@@ -160,7 +162,7 @@ function renderListing(path, title, intro, listing) {
         ${category && path === '/blog' ? `<a class="blog-category" href="${category.path}">${escapeHtml(category.title)}</a>` : ''}
         <h2><a href="${articlePath(article)}">${escapeHtml(article.title)}</a></h2>
         <p>${escapeHtml(article.description)}</p>
-        ${renderDate(article.publishedAt ?? article.date)}
+        ${article.date ? renderDate(article.publishedAt ?? article.date) : ''}
       </li>`;
     }).join('')}</ul>` : '<p class="blog-empty">Les premiers articles seront bientôt disponibles.</p>'}`;
 }
@@ -220,7 +222,7 @@ function validBlock(block) {
   if (block.type === 'faq') return Array.isArray(block.entries) && block.entries.length > 0 &&
     block.entries.every(entry => entry && nonempty(entry.question) && validParagraph(entry.answer));
   if (block.type === 'cta') return block.destination !== undefined
-    ? ['professionals', 'families'].includes(block.destination) && block.path === undefined && block.label === undefined
+    ? ['professionals', 'families'].includes(block.destination) && block.path === undefined && (block.label === undefined || nonempty(block.label))
     : typeof block.path === 'string' && localPath.test(block.path) && (block.label === undefined || nonempty(block.label));
   if (block.items) return (block.type === undefined || block.type === 'checklist') &&
     !(block.type === 'checklist' && block.ordered) && Array.isArray(block.items) && block.items.length > 0 &&
@@ -241,11 +243,34 @@ function validSections(sections) {
   }
   return true;
 }
+const hasBlocks = values => Array.isArray(values) && values.length > 0 && values.every(validBlock);
+const commercialModes = new Set(['problems', 'pillars', 'agenda', 'ateliers', 'familles', 'studio',
+  'fiche', 'timeline', 'text', 'growth', 'status', 'faq', 'closing']);
+function validCommercialPage(page) {
+  return page.kind === 'logiciel' && [page.cta, page.ctaNote].every(nonempty) && textList(page.summary) &&
+    hasBlocks(page.hero) && Array.isArray(page.sections) && page.sections.length > 0 && page.sections.every(section => {
+      if (!section || !commercialModes.has(section.mode) || !nonempty(section.heading)) return false;
+      if (section.mode === 'faq') {
+        return section.blocks?.length === 1 && section.blocks[0].type === 'faq' &&
+          Array.isArray(section.blocks[0].entries) && section.blocks[0].entries.length > 0 &&
+          section.blocks[0].entries.every(entry => nonempty(entry.question) && hasBlocks(entry.answer));
+      }
+      if (!hasBlocks(section.blocks)) return false;
+      if (section.mode === 'pillars' || section.mode === 'status') {
+        return Array.isArray(section.cards) && section.cards.length === (section.mode === 'pillars' ? 4 : 3) &&
+          section.cards.every(card => nonempty(card.title) && hasBlocks(card.body)) &&
+          (section.mode !== 'status' || hasBlocks(section.after));
+      }
+      if (section.mode === 'closing') return nonempty(section.cta) && nonempty(section.note);
+      return section.cta === undefined || nonempty(section.cta);
+    });
+}
 const editorialPages = editorialRecords.filter(page => page.published === true);
 const pagePaths = new Set();
 for (const page of editorialPages) {
   if (!Object.hasOwn(editorialPaths, page.kind) || !editorialPaths[page.kind].test(page.path) || pagePaths.has(page.path) ||
-      ![page.title, page.description, page.seoTitle, page.seoDescription].every(nonempty) || !validSections(page.sections) ||
+      ![page.title, page.description, page.seoTitle, editorialDescription(page)].every(nonempty) ||
+      !(page.layout === 'commercial' ? validCommercialPage(page) : validSections(page.sections)) ||
       (page.cover !== undefined && !validImage(page.cover)) ||
       (page.toolScript !== undefined && (page.kind !== 'ressource' || !/^\/assets\/resources\/[a-z0-9-]+\.js$/.test(page.toolScript))) ||
       !validList(page.relatedPages, path => localPath.test(path)) ||
@@ -302,7 +327,7 @@ for (const article of articles) {
   }
   if (![article.title, article.description, editorialTitle(article), editorialDescription(article)].every(nonempty) ||
     (article.authorId !== undefined && (!authors.has(article.authorId) || article.author !== undefined)) ||
-    (article.author !== undefined && !validAuthor(article.author)) ||
+    (article.author !== undefined && !validAuthor(article.author)) || (article.authorBio !== undefined && !nonempty(article.authorBio)) ||
     (article.cover !== undefined && !validImage(article.cover)) || !validSections(article.sections) ||
     !categories.has(article.category) || (article.authorId === undefined && article.author === undefined) ||
     !validList(article.credits, credit => credit && authors.has(credit.authorId) && ['contributor', 'reviewer'].includes(credit.role)) ||
@@ -323,7 +348,8 @@ const pages = new Map([
   ['/blog', { title: 'Le blog Naïtéa', description: 'Conseils pour les pros de la périnatalité et de la parentalité.', body: renderListing('/blog', 'Le blog Naïtea',
     'Des conseils pour développer et organiser son activité dans la périnatalité et la parentalité.', orderedArticles) }],
   ...publishedArticles.map(article => {
-    const model = { ...article, author: authors.get(article.authorId) ?? article.author,
+    const author = authors.get(article.authorId) ?? article.author;
+    const model = { ...article, author: article.authorBio ? { ...author, bio: article.authorBio } : author,
       sections: articleSections(article.sections), category: categories.get(article.category),
       contributors: article.credits?.filter(credit => credit.role === 'contributor').map(credit => authors.get(credit.authorId)) };
     return ['/blog/' + article.slug, { ...model, body: renderArticle(model) }];
@@ -331,7 +357,9 @@ const pages = new Map([
   ...[...categories.values()].filter(category => category.articles.length).map(category => [category.path, {
     ...category, body: renderListing(category.path, category.title, category.intro, category.articles),
   }]),
-  ...editorialPages.map(page => [page.path, { ...page, body: `<article class="blog-article">
+  ...editorialPages.map(page => [page.path, { ...page, body: page.layout === 'commercial'
+    ? renderCommercialPage(page, { escapeHtml, renderBlock, renderLinks, resolveLinks })
+    : `<article class="blog-article">
     <h1>${escapeHtml(page.title)}</h1>
     <p class="blog-intro">${escapeHtml(page.description)}</p>
     ${renderCover(page.cover)}
@@ -409,7 +437,7 @@ export function editorialResponse(request, pathname, setSchema) {
   <meta name="viewport" content="width=device-width, initial-scale=1">
   ${seo}
   <link rel="stylesheet" href="/assets/landing/landing.css">
-  <link rel="stylesheet" href="/assets/blog.css">
+  <link rel="stylesheet" href="${page.layout === 'commercial' ? '/assets/landing/commercial.css' : '/assets/blog.css'}">
   ${page.toolScript ? `<script type="module" src="${page.toolScript}"></script>` : ''}
 </head>
 <body>
@@ -418,9 +446,9 @@ export function editorialResponse(request, pathname, setSchema) {
     <a class="brand" href="/" aria-label="Naïtea, accueil">
       <img src="/assets/berceau/transparent/naitea-logo.png" alt="Naïtea" width="160" height="53">
     </a>
-    <a class="blog-home" href="/">Découvrir Naïtea</a>
+    <a class="${page.layout === 'commercial' ? 'text-link' : 'blog-home'}" href="/">Découvrir Naïtea</a>
   </div></header>
-  <main id="contenu" class="blog-main wrap" tabindex="-1">${collectionNavigation(canonicalPath)}${page.body}</main>
+  <main id="contenu" class="${page.layout === 'commercial' ? 'commercial-main' : 'blog-main wrap'}" tabindex="-1">${page.layout === 'commercial' ? '' : collectionNavigation(canonicalPath)}${page.body}</main>
 </body>
 </html>`, { headers: { 'Content-Type': 'text/html; charset=utf-8' } });
 }
