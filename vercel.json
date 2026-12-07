@@ -13,6 +13,11 @@
   ],
   "redirects": [
     {
+      "source": "/",
+      "destination": "/review-menu.html",
+      "permanent": false
+    },
+    {
       "source": "/marketing/landing.html",
       "destination": "/decouvrir",
       "permanent": false
