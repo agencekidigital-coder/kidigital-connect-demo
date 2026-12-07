@@ -190,12 +190,39 @@ test('a populated blog category stays out of indexing until editorial approval',
   assert.equal(new Set(anchors).size, anchors.length);
   for (const id of anchors) assert.ok(article.includes('<h2 id="' + id + '" tabindex="-1">'));
   assert.doesNotMatch(await (await live('/sitemap.xml')).text(), /blog\/categorie/);
-  for (const path of ['/blog/categorie/entreprendre', '/blog/categorie/se-faire-connaitre',
-      '/blog/categorie/cote-familles', '/logiciel-doula', '/metiers/doula',
+  for (const path of ['/blog/categorie/se-faire-connaitre',
+      '/blog/categorie/cote-familles', '/metiers/doula',
       '/fonctionnalites/agenda', '/ressources/checklist', '/professionnelles/doulas',
       '/marketing/editorial-pages.json', '/marketing/blog-categories.json']) {
     assert.equal((await live(path)).status, 404, path);
   }
+});
+
+test('the doula guide and landing are linked, canonical and indexable', async () => {
+  const origin = 'https://naitea.fr';
+  const live = path => worker.fetch(new Request(origin + path), environment(), {});
+  const guide = '/blog/comment-devenir-doula';
+  const commercial = '/logiciel-doula';
+  const existing = '/blog/logiciel-gestion-perinatalite-definition';
+  for (const [path, type] of [[guide, 'BlogPosting'], [commercial, 'WebPage']]) {
+    const response = await live(path);
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('X-Robots-Tag'), null);
+    const html = await response.text();
+    assert.ok(html.includes('rel="canonical" href="' + origin + path + '"'));
+    assert.equal((html.match(/<h1(?:\s|>)/g) ?? []).length, 1);
+    assert.ok(html.includes('"@type":"' + type + '"'));
+    assert.ok(html.includes('href="/#liste-attente"'));
+    assert.ok(html.includes(path === guide ? commercial : guide));
+  }
+  assert.match(await (await live(guide)).text(), /<a href="https:\/\/kidigital\.fr\/">Créer un site internet<\/a>/);
+  assert.match(await (await live('/')).text(), /href="\/logiciel-doula"/);
+  const old = await (await live(existing)).text();
+  assert.ok(old.includes('href="' + guide + '"'));
+  assert.ok(old.includes('href="' + commercial + '"'));
+  assert.equal((await live('/blog/categorie/entreprendre')).headers.get('X-Robots-Tag'), 'noindex, follow');
+  const xml = await (await live('/sitemap.xml')).text();
+  for (const path of [guide, commercial]) assert.ok(xml.includes('<loc>' + origin + path + '</loc>'));
 });
 
 test('auth is frame protected and HEAD never returns a body', async () => {

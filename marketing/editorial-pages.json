@@ -1,1 +1,435 @@
-[]
+[
+  {
+    "kind": "logiciel",
+    "path": "/logiciel-doula",
+    "title": "Naïtéa, le logiciel de gestion tout-en-un pour les doulas",
+    "description": "Découvrez Naïtéa, le logiciel pensé pour les doulas : agenda, réservations, ateliers, suivi des familles, communication et visibilité.",
+    "seoTitle": "Logiciel de gestion pour doula tout-en-un | Naïtéa",
+    "layout": "commercial",
+    "published": true,
+    "hero": [
+      [
+        "Gère tes rendez-vous, tes ateliers et le suivi de tes familles au même endroit."
+      ]
+    ],
+    "cta": "Je rejoins l'aventure Naïtéa",
+    "ctaNote": "Inscris-toi gratuitement à la liste d'attente pour être informée du lancement.",
+    "relatedPages": [
+      "/blog/comment-devenir-doula",
+      "/blog/logiciel-gestion-perinatalite-definition"
+    ],
+    "sections": [
+      {
+        "heading": "Le quotidien d’une doula indépendante",
+        "mode": "problems",
+        "blocks": [
+          [
+            "Un rendez-vous noté dans ton agenda."
+          ],
+          [
+            "Une inscription à un atelier reçue sur Instagram."
+          ],
+          [
+            "Des informations à retrouver dans un tableau Excel."
+          ],
+          [
+            "Un visuel à créer pour annoncer tes prochaines disponibilités."
+          ],
+          [
+            "Des emails auxquels répondre entre deux accompagnements."
+          ],
+          [
+            "Et cette petite voix qui te rappelle qu'il faut aussi penser à communiquer pour trouver de nouvelles clientes..."
+          ],
+          [
+            "Ça te parle ?"
+          ],
+          [
+            "Être doula, c'est exercer un métier passionnant. Mais c'est aussi jongler avec toutes les responsabilités d'une entrepreneuse."
+          ],
+          [
+            "Et si ton organisation devenait un peu plus légère ?"
+          ]
+        ]
+      },
+      {
+        "heading": "Quatre outils pour gérer ton activité de doula",
+        "mode": "pillars",
+        "cards": [
+          {
+            "title": "T'organiser",
+            "body": [
+              [
+                "Retrouve tes rendez-vous, tes disponibilités, tes ateliers collectifs et tes accompagnements individuels dans un agenda centralisé."
+              ]
+            ]
+          },
+          {
+            "title": "Gérer ton activité",
+            "body": [
+              [
+                "Retrouve tes inscriptions, tes réservations et les informations administratives de tes familles au même endroit."
+              ]
+            ]
+          },
+          {
+            "title": "Communiquer",
+            "body": [
+              [
+                "Crée des supports de communication adaptés à ton univers, à tes prestations et à ton identité visuelle."
+              ]
+            ]
+          },
+          {
+            "title": "Te faire connaître",
+            "body": [
+              [
+                "Présente ton activité grâce à ta fiche professionnelle et fais-toi découvrir par de nouvelles familles dans l'annuaire Naïtéa."
+              ]
+            ]
+          }
+        ],
+        "blocks": [
+          [
+            "Un environnement pensé pour ton métier, et non l'inverse."
+          ]
+        ]
+      },
+      {
+        "heading": "Agenda et réservations en ligne pour les doulas",
+        "mode": "agenda",
+        "blocks": [
+          [
+            "Un accompagnement prénatal à domicile le matin ? Un rendez-vous individuel l'après-midi ? Un cercle de parents le samedi ?"
+          ],
+          [
+            "Ton activité ne ressemble pas forcément à celle d'une autre professionnelle. Ton organisation doit pouvoir s'y adapter."
+          ],
+          [
+            "Avec Naïtéa, notre objectif est de te permettre de :"
+          ],
+          {
+            "items": [
+              "Définir tes disponibilités.",
+              "Organiser tes accompagnements individuels.",
+              "Programmer tes ateliers collectifs.",
+              "Proposer plusieurs modalités de rendez-vous.",
+              "Partager tes liens de réservation.",
+              "Synchroniser ton agenda Google.",
+              "Retrouver tes inscriptions et tes rendez-vous."
+            ]
+          },
+          [
+            "Les familles peuvent choisir parmi les créneaux proposés, sans multiplier les allers-retours par message."
+          ],
+          [
+            "Ton agenda travaille pour toi, même lorsque tu es en train d'accompagner une famille."
+          ]
+        ]
+      },
+      {
+        "heading": "Inscription et gestion des ateliers de doula",
+        "mode": "ateliers",
+        "blocks": [
+          [
+            "Cercle de futures mamans, rencontre post-partum, atelier massage bébé ou moment de partage entre parents..."
+          ],
+          [
+            "Organiser un atelier devrait être aussi agréable que de l'animer."
+          ],
+          [
+            "Naïtéa te permet, dans son espace bêta, de créer tes ateliers, de définir leur capacité d'accueil et de centraliser les inscriptions."
+          ],
+          [
+            "Tu peux partager une page dédiée à ton événement et retrouver les informations utiles à son organisation."
+          ],
+          [
+            "Plus besoin de compter les participantes dans tes conversations Instagram ou de rechercher les coordonnées d'une famille dans tes anciens messages."
+          ]
+        ]
+      },
+      {
+        "heading": "Suivi administratif des familles pour les doulas",
+        "mode": "familles",
+        "blocks": [
+          [
+            "Tu accompagnes parfois une famille pendant plusieurs mois. D'autres font appel à toi pour un rendez-vous ponctuel ou participent à plusieurs de tes ateliers."
+          ],
+          [
+            "Avec le suivi administratif des familles, tu peux retrouver leurs coordonnées, leurs réservations et leur historique d'inscriptions."
+          ],
+          [
+            "Un espace pensé pour faciliter ton organisation et conserver les informations nécessaires à ton activité."
+          ],
+          [
+            "Naïtéa est un outil de gestion non médicale. Il n'est pas destiné à héberger des dossiers médicaux ou à assurer un suivi clinique."
+          ]
+        ]
+      },
+      {
+        "heading": "Studio de communication pour les doulas",
+        "mode": "studio",
+        "blocks": [
+          [
+            "Parce que communiquer sur ton activité ne devrait pas devenir un deuxième métier."
+          ],
+          [
+            "Avec le studio créatif Naïtéa, notre ambition est de te permettre de créer des supports cohérents avec ton identité visuelle, sans repartir de zéro à chaque publication."
+          ],
+          [
+            "Imagine pouvoir retrouver tes couleurs, ton logo et ton univers graphique pour créer :"
+          ],
+          {
+            "items": [
+              "Tes annonces d'ateliers.",
+              "Tes plannings mensuels.",
+              "Tes publications pour les réseaux sociaux.",
+              "Tes supports de communication."
+            ]
+          },
+          [
+            "Moins de temps passé à chercher l'inspiration. Plus de temps pour partager ce qui te passionne."
+          ],
+          [
+            "Le studio créatif est actuellement présenté en démonstration dans le cadre du prélancement."
+          ]
+        ]
+      },
+      {
+        "heading": "Fiche professionnelle et visibilité des doulas dans l’annuaire Naïtéa",
+        "mode": "fiche",
+        "blocks": [
+          [
+            "Tu peux avoir de belles compétences, une formation solide et une véritable passion pour ton métier."
+          ],
+          [
+            "Mais si les familles ne te connaissent pas encore, difficile de faire grandir ton activité."
+          ],
+          [
+            "C'est pourquoi Naïtéa ne s'arrête pas à la gestion de ton quotidien."
+          ],
+          [
+            "Grâce à ta fiche professionnelle publique, tu peux présenter :"
+          ],
+          {
+            "items": [
+              "Ton parcours.",
+              "Tes spécialités.",
+              "Ton approche.",
+              "Ta zone d'intervention.",
+              "Tes accompagnements, selon les fonctionnalités disponibles."
+            ]
+          },
+          [
+            "Ta fiche est conçue pour être accessible aux moteurs de recherche et faciliter la découverte de ton activité par les familles."
+          ],
+          [
+            "Parce que ta visibilité ne devrait pas dépendre uniquement d'un algorithme Instagram."
+          ]
+        ],
+        "cta": "Je découvre l'aventure Naïtéa"
+      },
+      {
+        "heading": "Une journée type avec un logiciel de gestion pour doula",
+        "mode": "timeline",
+        "blocks": [
+          [
+            "À 9 h, tu consultes les rendez-vous de la journée dans ton agenda."
+          ],
+          [
+            "Pendant un accompagnement, une famille réserve un créneau. Dans le parcours prévu, tu reçois une notification dès la réservation. Naïtéa prépare le lien si le rendez-vous est en visio, envoie l’e-mail de confirmation et programme un rappel pour la famille."
+          ],
+          [
+            "À midi, tu fais le point sur les inscriptions à ton prochain atelier."
+          ],
+          [
+            "En fin de journée, tu prépares le visuel de ton prochain atelier dans le studio."
+          ],
+          [
+            "L’objectif est de t’éviter de préparer chaque lien, e-mail ou rappel à la main. La génération automatique de factures fait partie des fonctionnalités prévues au lancement. La facturation électronique est envisagée pour la suite, sans date annoncée."
+          ],
+          [
+            "Cette journée illustre le parcours visé. Certaines automatisations sont en test ou en préparation."
+          ]
+        ]
+      },
+      {
+        "heading": "Un logiciel qui grandit avec ton activité de doula",
+        "mode": "growth",
+        "blocks": [
+          [
+            "Au démarrage, tu peux commencer par organiser tes rendez-vous et présenter tes accompagnements. Avec plus de familles ou d’ateliers, tu peux centraliser les réservations, les inscriptions et la préparation de tes publications."
+          ],
+          [
+            "Naïtéa sert à gérer ton activité professionnelle et le suivi administratif des familles. L’accompagnement reste non médical."
+          ]
+        ]
+      },
+      {
+        "heading": "Logiciel pour doula : fonctionnalités publiques, bêta et à venir",
+        "mode": "status",
+        "cards": [
+          {
+            "title": "Déjà accessibles publiquement :",
+            "body": [
+              {
+                "items": [
+                  "Les fiches professionnelles publiées.",
+                  "L'annuaire Naïtéa.",
+                  "L'inscription à la liste d'attente."
+                ]
+              }
+            ]
+          },
+          {
+            "title": "En cours de test auprès des bêta-testeuses :",
+            "body": [
+              {
+                "items": [
+                  "L'agenda et les réservations.",
+                  "La gestion des ateliers et des accompagnements.",
+                  "Le suivi administratif des familles.",
+                  "La synchronisation Google Agenda."
+                ]
+              }
+            ]
+          },
+          {
+            "title": "En démonstration ou prévus pour le lancement :",
+            "body": [
+              {
+                "items": [
+                  "Le studio de communication.",
+                  "Le paiement en ligne.",
+                  "La facturation intégrée."
+                ]
+              }
+            ]
+          }
+        ],
+        "blocks": [
+          [
+            "Naïtéa grandit actuellement aux côtés de professionnelles qui participent à sa bêta."
+          ]
+        ],
+        "after": [
+          [
+            "Nous avançons progressivement, en tenant compte des besoins réels des professionnelles et de leurs retours d'expérience."
+          ]
+        ]
+      },
+      {
+        "heading": "Questions fréquentes sur le logiciel pour doula",
+        "mode": "faq",
+        "blocks": [
+          {
+            "type": "faq",
+            "entries": [
+              {
+                "question": "Qu'est-ce que Naïtéa ?",
+                "answer": [
+                  [
+                    "Naïtéa est un logiciel de gestion tout-en-un destiné aux professionnelles de la périnatalité et de la parentalité. Il réunit des outils d'organisation, de gestion administrative, de communication et de visibilité."
+                  ]
+                ]
+              },
+              {
+                "question": "Naïtéa est-il adapté aux doulas ?",
+                "answer": [
+                  [
+                    "Oui. Naïtéa est conçu pour répondre aux besoins des doulas, notamment la gestion des accompagnements individuels, des ateliers collectifs, des réservations et de leur visibilité professionnelle."
+                  ]
+                ]
+              },
+              {
+                "question": "Puis-je utiliser Naïtéa si je débute mon activité ?",
+                "answer": [
+                  [
+                    "Oui. Naïtéa est pensé aussi bien pour les professionnelles en cours d'installation que pour celles qui souhaitent mieux structurer leur activité existante."
+                  ],
+                  [
+                    "Si tu envisages de te lancer, découvre également notre guide : ",
+                    {
+                      "anchor": "Comment devenir doula en France ?",
+                      "url": "/blog/comment-devenir-doula"
+                    }
+                  ]
+                ]
+              },
+              {
+                "question": "Pourrai-je utiliser Naïtéa si j'ai déjà un site internet ?",
+                "answer": [
+                  [
+                    "Oui. Naïtéa est conçu pour compléter ton site internet et faciliter la présentation et la réservation de tes prestations. Les modalités d'intégration seront précisées lors du lancement."
+                  ]
+                ]
+              },
+              {
+                "question": "Naïtéa pourra-t-il remplacer mon agenda actuel ?",
+                "answer": [
+                  [
+                    "L'objectif est de centraliser ton organisation dans Naïtéa tout en permettant une synchronisation avec Google Agenda, actuellement testée en bêta."
+                  ]
+                ]
+              },
+              {
+                "question": "Puis-je créer une fiche professionnelle si je suis doula ?",
+                "answer": [
+                  [
+                    "Oui. Les fiches professionnelles publiques permettent de présenter ton activité et de rejoindre l'annuaire Naïtéa, sous réserve de validation de ton profil."
+                  ]
+                ]
+              },
+              {
+                "question": "Naïtéa est-il un logiciel médical ?",
+                "answer": [
+                  [
+                    "Non. Naïtéa est destiné à la gestion d'activités non médicales. Il ne permet pas de réaliser un suivi clinique et ne remplace pas un logiciel médical."
+                  ]
+                ]
+              },
+              {
+                "question": "Combien coûtera Naïtéa ?",
+                "answer": [
+                  [
+                    "Les tarifs définitifs seront communiqués lors du lancement. L'inscription à la liste d'attente est gratuite et ne nécessite aucun engagement."
+                  ]
+                ]
+              },
+              {
+                "question": "Quand pourrai-je utiliser Naïtéa ?",
+                "answer": [
+                  [
+                    "Le logiciel est actuellement en phase de prélancement et de bêta sur invitation. En rejoignant la liste d'attente, tu pourras être informée de son ouverture."
+                  ]
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "heading": "Liste d’attente du logiciel Naïtéa pour les doulas",
+        "mode": "closing",
+        "blocks": [
+          [
+            "Tu accompagnes les familles dans leurs plus grandes aventures."
+          ],
+          [
+            "Laisse Naïtéa t'accompagner dans la tienne."
+          ],
+          [
+            "Construisons ensemble un quotidien professionnel plus simple, plus serein et qui te ressemble."
+          ]
+        ],
+        "cta": "Je rejoins l'aventure Naïtéa",
+        "note": "Inscription gratuite à la liste d'attente, sans engagement."
+      }
+    ],
+    "summary": [
+      "Agenda et réservations en ligne pour tes rendez-vous et ateliers.",
+      "Suivi administratif des familles et historique des inscriptions.",
+      "Studio de communication en démonstration et fiche professionnelle dans l’annuaire Naïtéa."
+    ]
+  }
+]
