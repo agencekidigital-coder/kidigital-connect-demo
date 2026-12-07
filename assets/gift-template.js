@@ -79,7 +79,7 @@
   const temporary=canvas.getContext('2d');temporary.font='22px "Source Sans 3", Arial';
   const summaries=['Pour '+v.recipient+(v.sender?' · De la part de '+v.sender:''),v.service,v.amount+' · Code '+v.code+' · Valable jusqu’au '+v.expires,'DÉMONSTRATION · Bon fictif sans valeur réelle.'];
   const lines=summaries.flatMap(t=>wrap(t,1520,s=>temporary.measureText(s).width));const imageHeight=Math.round(h*1.6);canvas.height=imageHeight+40+lines.length*30;
-  const ctx=canvas.getContext('2d');if(!transparent){ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);}ctx.drawImage(image,0,0,canvas.width,imageHeight);
+  const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(image,0,0,canvas.width,imageHeight);
   ctx.save();ctx.scale(1.6,1.6);
   for(const {field:f,box:b} of boxes){if(f.opaque){ctx.fillStyle=f.background;ctx.fillRect(b.x,b.y,b.width,b.height);}ctx.font=(f.bold?'600 ':'400 ')+b.size+'px '+FONT[f.font];ctx.fillStyle=f.color;ctx.textAlign=f.align;ctx.textBaseline='alphabetic';b.lines.forEach((s,i)=>ctx.fillText(s,b.textX,b.baseline+i*b.lineHeight));}
   ctx.restore();ctx.font='22px "Source Sans 3", Arial';ctx.fillStyle='#590425';ctx.textAlign='left';lines.forEach((s,i)=>ctx.fillText(s,40,imageHeight+32+i*30));
