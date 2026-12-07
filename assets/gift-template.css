@@ -1,0 +1,12 @@
+.naitea-gift-template-editor{margin:22px 0;padding:24px;border:1px solid #e7d6c8;border-radius:16px;background:#fffdf9}
+.naitea-gift-template-editor h3{margin:0 0 12px}.naitea-gift-template-editor>p{font-size:15px;line-height:1.55}.naitea-gift-template-editor [hidden]{display:none!important}
+.naitea-gift-template-settings{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin:18px 0}
+.naitea-gift-template-settings>label{display:grid;gap:8px;min-width:0;font-size:14px}.naitea-gift-template-settings .checkline{display:flex;align-items:center}
+.naitea-gift-template-settings input[type=range]{width:100%;padding:0;height:32px;accent-color:#590425}.naitea-gift-template-settings input[type=color]{height:44px;width:100%;padding:4px}
+.naitea-gift-template-add{display:flex;gap:10px;align-items:end;flex-wrap:wrap}.naitea-gift-template-add .field{flex:1;min-width:180px}.naitea-gift-template-add button{margin-bottom:18px;white-space:normal}
+.naitea-gift-art.naitea-imported-gift{max-width:760px;background:#fffdf9}.naitea-imported-gift-canvas{display:block;width:100%;height:auto;overflow:hidden}
+.naitea-imported-gift-canvas [data-gift-field]{cursor:move;touch-action:none}.naitea-imported-gift-canvas [data-gift-field] .naitea-gift-field-zone{stroke:#59042566;stroke-width:1;stroke-dasharray:6 4}.naitea-imported-gift-canvas [data-gift-field].is-selected .naitea-gift-field-zone,.naitea-imported-gift-canvas [data-gift-field]:focus .naitea-gift-field-zone{stroke:#bf5b45;stroke-width:3;stroke-dasharray:none}
+.naitea-imported-gift-summary{padding:18px 22px;border-top:1px solid #e7d6c8;font-size:14px}.naitea-gift-art .naitea-imported-gift-summary p{margin:6px 0;overflow-wrap:anywhere}.naitea-imported-gift-summary .fine{font-size:12px}.naitea-gift-template-warning{padding:12px 18px;font-size:14px;color:#8b1736}
+.naitea-gift-design .naitea-gift-templates{grid-template-columns:repeat(4,minmax(0,1fr))}.naitea-template.imported{background:linear-gradient(135deg,#fffdf9 50%,#f2dfcc 50%)}
+@media(min-width:1000px){.naitea-gift-editor-layout>div{position:sticky;top:145px;align-self:start}}
+@media(max-width:700px){.naitea-gift-template-editor{padding:18px}.naitea-gift-template-settings{grid-template-columns:1fr}.naitea-gift-design .naitea-gift-templates{grid-template-columns:repeat(2,minmax(0,1fr))}.naitea-imported-gift-summary{padding:14px 16px}.naitea-gift-template-add button{margin-bottom:8px}}

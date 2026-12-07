@@ -24,7 +24,7 @@
 }
 .commercial-main figure figcaption { margin-top: 10px; font-size: 15px; color: var(--muted); }
 .commercial-main p a:not(.button), .commercial-main footer a { text-decoration: underline; text-underline-offset: 4px; }
-.commercial-problems, .commercial-status, .commercial-feature:nth-of-type(even) { background: #f3e6d8; }
+.commercial-problems, .commercial-feature:nth-of-type(even) { background: #f3e6d8; }
 .commercial-feature-grid {
   display: grid;
   grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
@@ -48,24 +48,10 @@
 }
 .commercial-cards h3 { font-size: clamp(21px, 3vw, 26px); margin-block: 8px; }
 .commercial-problems .commercial-cards { grid-template-columns: repeat(3, 1fr); }
-.commercial-status .commercial-cards { grid-template-columns: repeat(3, 1fr); }
-.commercial-timeline .commercial-cards { list-style: decimal; counter-reset: timeline; }
-.commercial-timeline li { counter-increment: timeline; }
-.commercial-timeline li::before {
-  content: counter(timeline);
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  margin-bottom: 10px;
-  background: var(--plum);
-  color: var(--cream);
-}
-.commercial-faq { max-width: 840px; }
-.commercial-faq article { border-top: 1px solid var(--line); padding-block: 18px; }
-.commercial-faq article:last-child { border-bottom: 1px solid var(--line); }
-.commercial-faq h3 { margin-bottom: 8px; }
+.commercial-faq-list { max-width: 840px; margin-inline: auto; }
+.commercial-faq-list article { border-top: 1px solid var(--line); padding-block: 18px; }
+.commercial-faq-list article:last-child { border-bottom: 1px solid var(--line); }
+.commercial-faq-list h3 { margin-bottom: 8px; }
 .commercial-problems .commercial-cards > li { text-align: center; }
 .commercial-problems .commercial-cards img { display: block; margin: 0 auto 12px; }
 .commercial-growth-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: clamp(24px, 5vw, 72px); }
@@ -74,12 +60,85 @@
 .commercial-main .closing-panel .button-light { color: #590425; background: #fff4e5; border-color: #fff4e5; }
 .commercial-main .closing-panel .button-light:hover { background: #f5dfc2; }
 .commercial-main .closing-panel .button-light:focus-visible { outline: 3px solid #fff4e5; outline-offset: 4px; }
-.commercial-faq p + p { margin-top: 10px; }
+.commercial-faq-list p + p { margin-top: 10px; }
 .commercial-text h2 { margin-bottom: 16px; }
 .commercial-text p { max-width: 72ch; margin-top: 10px; }
 .commercial-footer-links { display: flex; flex-wrap: wrap; gap: 12px 24px; list-style: none; padding: 0; }
 @media (max-width: 760px) {
-  .commercial-feature-grid, .commercial-growth-grid, .commercial-problems .commercial-cards, .commercial-status .commercial-cards { grid-template-columns: 1fr; }
+  .commercial-feature-grid, .commercial-growth-grid, .commercial-problems .commercial-cards { grid-template-columns: 1fr; }
   .commercial-feature:nth-of-type(even) figure { order: initial; }
   .commercial-hero { gap: 26px; }
+}
+
+.commercial-callout {
+  max-width: 930px;
+  margin: clamp(24px, 5vw, 56px) auto 0;
+  padding: clamp(24px, 5vw, 54px);
+  text-align: center;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 22px;
+}
+.commercial-callout p { text-wrap: wrap; }
+.commercial-callout p:first-child { font: 600 clamp(28px, 4vw, 42px)/1.15 var(--title); }
+.commercial-callout p + p { margin-top: 16px; }
+.commercial-callout p:last-child { font-weight: 650; }
+.commercial-pillars .section-intro, .commercial-faq .section-intro, .commercial-pricing .section-intro {
+  max-width: none;
+  text-align: center;
+  margin-inline: auto;
+}
+.commercial-section-cta { margin-top: 28px; text-align: center; }
+.commercial-day {
+  --timeline-track: #d7ab91;
+  list-style: none;
+  max-width: 830px;
+  margin: 0 auto;
+  padding: 0;
+}
+.commercial-day li {
+  display: grid;
+  grid-template-columns: minmax(100px, 1fr) 3.5fr;
+  gap: 30px;
+  position: relative;
+  padding-bottom: 20px;
+}
+.commercial-day li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 24px;
+  bottom: -16px;
+  width: 2px;
+  background: var(--timeline-track);
+}
+.commercial-day-time { font-weight: 700; padding: 18px 0 0 17px; }
+.commercial-day li > div {
+  padding: 16px 22px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+.commercial-day-time::before {
+  content: "";
+  position: absolute;
+  left: -4px;
+  top: 24px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--plum);
+  z-index: 1;
+}
+.commercial-pricing { background: #f3e6d8; }
+.commercial-pricing-intro, .commercial-pricing-note { max-width: 72ch; margin-inline: auto; text-align: center; }
+.commercial-pricing-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-block: 28px; }
+.commercial-pricing-grid .button { margin-top: auto; }
+@media (min-width: 1024px) {
+  .commercial-pillars h2, .commercial-faq .section-intro h2 { white-space: nowrap; font-size: clamp(30px, 3vw, 45px); }
+}
+@media (max-width: 760px) {
+  .commercial-pricing-grid { grid-template-columns: 1fr; }
+  .commercial-day li { grid-template-columns: 1fr; gap: 7px; padding-left: 18px; }
+  .commercial-day-time { padding-left: 0; }
 }
