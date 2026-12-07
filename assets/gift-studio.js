@@ -72,7 +72,7 @@
   if(d.template==='imported'){
    const im=T.normalize(d.imported),area={x:0,y:0,w:1000,h:h*.85},scale=Math.min(area.w/im.width,area.h/im.height),iw=im.width*scale,ih=im.height*scale,ix=(1000-iw)/2,iy=(area.h-ih)/2;
    const layers=[imageLayer(im.image,{x:ix/10,y:iy/h*100,width:iw/10,height:ih/h*100},'artwork')];
-   if(layers[0]){layers[0].fit='contain';layers[0].imageWidth=im.width;layers[0].imageHeight=im.height;}
+   if(layers[0]){Object.assign(layers[0],{x:ix/10,y:iy/h*100,width:iw/10,height:ih/h*100,fit:'contain',imageWidth:im.width,imageHeight:im.height});}
    for(const v of im.fields)layers.push({...v,type:'field',field:v.id,id:v.id,x:(ix+v.x*iw/100)/10,y:(iy+v.y*ih/100)/h*100,width:v.width*iw/1000,height:v.height*ih/h,fontSize:v.fontSize*iw/1000});
    return{...f,h,background:'#ffffff',accent:'#590425',motif:'none',layers:layers.filter(Boolean),imported:true,coordinate:{x:ix,y:iy,width:iw,height:ih}};
   }
