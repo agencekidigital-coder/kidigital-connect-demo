@@ -11,7 +11,7 @@
   const originalFetch=window.fetch.bind(window);
   const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json','Cache-Control':'no-store'}});
   window.fetch=async (input,init)=>{
-    const u=new URL(typeof input==='string'?input:input.url,location.href);
+    const u=new URL(input instanceof Request?input.url:String(input),location.href);
     if(['blob:','data:'].includes(u.protocol))return originalFetch(input,init);
     if(u.origin!==location.origin)return json({error:'Aperçu : connexion externe désactivée.'},423);
     if(u.pathname==='/api/deployment')return json({mode:'preview',businessData:'fictional-browser-only',accountProfile:true,servicePersistence:true,workshopPersistence:true,workshopPublication:true,realBookings:false,familyBeta:false,preparationOnly:false,payments:false,invoices:false,remoteAI:false,cohortAccess:false,googleCalendarConfigured:false});
