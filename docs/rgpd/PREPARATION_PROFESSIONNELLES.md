@@ -1,4 +1,4 @@
-# Préparation des professionnelles — mise en ligne à autoriser
+# Préparation des professionnelles — mise en ligne autorisée le 7 décembre
 
 Laureen a validé les six textes le 7 décembre 2026, avec son compte fondatrice et la référence « Validation exploitante du 07/12/2026 ». Les CGV payantes et le texte de prospection restent en brouillon. Le contrôle agrégé effectué après cette validation trouve six professionnelles actives hors fondatrice, sans acceptation des nouveaux documents ni confirmation du périmètre non médical.
 
@@ -12,7 +12,7 @@ Elle confirme aussi que son activité sur Naïtea est non médicale et renseigne
 
 Seuls les comptes vérifiés disposant d’un accès actif à la cohorte peuvent utiliser ce parcours. Les comptes non invités, suspendus, anonymes ou expirés sont refusés. Les demandes de droits, exports, dossiers familles, incidents et tâches planifiées du nouveau module restent fermés pendant cette préparation.
 
-## Déploiement proposé après accord
+## Déploiement autorisé
 
 1. Recontrôler la branche en production, les migrations et les six versions publiées ; intégrer les changements applicatifs plus récents s’il y en a.
 2. Appliquer uniquement la migration additive privacy_professional_document_preparation. Son nouveau booléen est faux par défaut ; elle n’active aucun parcours.
@@ -29,3 +29,5 @@ Tu peux préparer les nouvelles conditions de Naïtea depuis ton compte : https:
 Lis puis confirme les CGU professionnelles, l’accord de sous-traitance et la politique de confidentialité. Confirme ensuite que ton activité sur Naïtea est non médicale et enregistre ta règle de conservation. Tes données déjà saisies sont conservées et les réservations actuelles continuent pendant cette préparation. Les suppressions automatiques restent désactivées.
 
 Ce message est un brouillon ; aucun envoi n’est effectué par ce lot.
+
+L’accord explicite de Laureen a été reçu pour cette préparation professionnelle. La migration distante porte la version 20261207130002 ; le fichier local est aligné sur cet historique sans modification du SQL. Les contrôles de publication et le résultat de sauvegarde sont consignés dans le dossier de suivi après la bascule.
