@@ -32,7 +32,7 @@
       return;
     }
     const requestedSection=new URLSearchParams(location.search).get('review-section');
-    const section=['cadeaux','imported'].includes(requestedSection)?'cadeaux':'offers';
+    const section=['cadeaux','imported','gift-studio'].includes(requestedSection)?'cadeaux':'offers';
     const timer=setInterval(()=>{
       const nav=document.querySelector('.sidebar [data-nav="'+section+'"]');
       if(!window.__switchUser||!nav)return;
@@ -42,10 +42,10 @@
         const importTimer=setInterval(()=>{const radio=document.querySelector('#naiteaGiftDesign [name=template][value=imported]');if(!radio)return;clearInterval(importTimer);radio.checked=true;radio.dispatchEvent(new Event('change',{bubbles:true}));radio.scrollIntoView({block:'center',behavior:'instant'});},100);
       }
       if(requestedSection==='cadeaux'&&!savedPhoto){
-        const photoTimer=setInterval(async()=>{
-          const input=document.querySelector('#naiteaGiftDesign [data-gift-image=photo]');if(!input)return;clearInterval(photoTimer);
-          try{const blob=await(await originalFetch('/assets/photos/family-1.jpg')).blob();const dt=new DataTransfer();dt.items.add(new File([blob],'photo-exemple.jpg',{type:'image/jpeg'}));input.files=dt.files;input.dispatchEvent(new Event('change',{bubbles:true}));}catch{}
-        },100);
+        const photoTimer=setInterval(()=>{const photo=document.querySelector('[data-gift-photo-src="/assets/photos/family-5.jpg"]');if(!photo)return;clearInterval(photoTimer);photo.click();},100);
+      }
+      if(requestedSection==='gift-studio'){
+        const studioTimer=setInterval(()=>{const form=document.querySelector('#naiteaGiftDesign');if(!form)return;clearInterval(studioTimer);form.style.scrollMarginTop='150px';form.scrollIntoView({block:'start',behavior:'instant'});},100);
       }
     },100);
   });
