@@ -344,6 +344,7 @@ async function route(request, env, ctx, pathname, setSchema) {
   if (['/parametres-facturation', '/parametres-facturation.html'].includes(pathname)) return asset(env, request, '/parametres-facturation.html');
   if(['/parametres-agenda','/parametres-agenda.html'].includes(pathname))return asset(env,request,'/parametres-agenda.html');
   if (['/parametres-reservations', '/parametres-reservations.html'].includes(pathname)) return asset(env, request, '/parametres-reservations.html');
+  if (pathname === '/favicon.ico') return asset(env, request, '/assets/landing/optimized/favicon-transparent-64.5140cc647e86.png');
   if (pathname.startsWith('/assets/')) return asset(env, request, pathname);
   return new Response('Page introuvable.', { status: 404, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } });
 }

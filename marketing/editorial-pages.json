@@ -13,7 +13,7 @@
       ]
     ],
     "cta": "Je rejoins l'aventure Naïtéa",
-    "ctaNote": "Inscris-toi gratuitement à la liste d'attente pour être informée du lancement.",
+    "ctaNote": "Inscription gratuite, sans engagement.",
     "relatedPages": [
       "/blog/comment-devenir-doula",
       "/blog/logiciel-gestion-perinatalite-definition"
@@ -68,7 +68,7 @@
             "title": "Gérer ton activité",
             "body": [
               [
-                "Retrouve tes inscriptions, tes réservations et les informations administratives de tes familles au même endroit."
+                "Retrouve tes réservations, tes inscriptions et le suivi administratif de tes familles. Pour le suivi du chiffre d’affaires, la gestion des factures et la facturation électronique, consulte le détail des offres."
               ]
             ]
           },
@@ -93,7 +93,8 @@
           [
             "Un environnement pensé pour ton métier, et non l'inverse."
           ]
-        ]
+        ],
+        "cta": "Je rejoins l’aventure Naïtéa"
       },
       {
         "heading": "Agenda et réservations en ligne pour les doulas",
@@ -138,7 +139,7 @@
             "Organiser un atelier devrait être aussi agréable que de l'animer."
           ],
           [
-            "Naïtéa te permet, dans son espace bêta, de créer tes ateliers, de définir leur capacité d'accueil et de centraliser les inscriptions."
+            "Naïtéa te permet, avec un accès sur invitation, de créer tes ateliers, de définir leur capacité d'accueil et de centraliser les inscriptions."
           ],
           [
             "Tu peux partager une page dédiée à ton événement et retrouver les informations utiles à son organisation."
@@ -191,7 +192,7 @@
             "Moins de temps passé à chercher l'inspiration. Plus de temps pour partager ce qui te passionne."
           ],
           [
-            "Le studio créatif est actuellement présenté en démonstration dans le cadre du prélancement."
+            "Le studio créatif est accessible dans la démonstration."
           ]
         ]
       },
@@ -234,24 +235,19 @@
         "mode": "timeline",
         "blocks": [
           [
-            "À 9 h, tu consultes les rendez-vous de la journée dans ton agenda."
+            "Tu retrouves les rendez-vous de la journée dans ton agenda."
           ],
           [
-            "Pendant un accompagnement, une famille réserve un créneau. Dans le parcours prévu, tu reçois une notification dès la réservation. Naïtéa prépare le lien si le rendez-vous est en visio, envoie l’e-mail de confirmation et programme un rappel pour la famille."
+            "Une famille réserve un créneau. Tu retrouves son rendez-vous et les informations utiles dans ton espace."
           ],
           [
-            "À midi, tu fais le point sur les inscriptions à ton prochain atelier."
+            "Tu consultes les inscriptions et les places restantes pour ton prochain atelier."
           ],
           [
-            "En fin de journée, tu prépares le visuel de ton prochain atelier dans le studio."
-          ],
-          [
-            "L’objectif est de t’éviter de préparer chaque lien, e-mail ou rappel à la main. La génération automatique de factures fait partie des fonctionnalités prévues au lancement. La facturation électronique est envisagée pour la suite, sans date annoncée."
-          ],
-          [
-            "Cette journée illustre le parcours visé. Certaines automatisations sont en test ou en préparation."
+            "Tu prépares le visuel de ton prochain atelier dans la démonstration du studio."
           ]
-        ]
+        ],
+        "cta": "Je veux simplifier mon organisation"
       },
       {
         "heading": "Un logiciel qui grandit avec ton activité de doula",
@@ -266,55 +262,56 @@
         ]
       },
       {
-        "heading": "Logiciel pour doula : fonctionnalités publiques, bêta et à venir",
-        "mode": "status",
+        "mode": "pricing",
+        "heading": "Tarifs Naïtéa pour les doulas",
+        "blocks": [
+          [
+            "Tarifs annoncés sur Naïtéa. L’inscription à la liste d’attente est gratuite et ne déclenche aucun abonnement."
+          ]
+        ],
         "cards": [
           {
-            "title": "Déjà accessibles publiquement :",
+            "title": "Fiche professionnelle",
+            "price": "Gratuit",
             "body": [
               {
                 "items": [
-                  "Les fiches professionnelles publiées.",
-                  "L'annuaire Naïtéa.",
-                  "L'inscription à la liste d'attente."
+                  "Présente tes accompagnements dans l’annuaire Naïtéa.",
+                  "Affiche tes coordonnées et ton site internet."
                 ]
               }
             ]
           },
           {
-            "title": "En cours de test auprès des bêta-testeuses :",
+            "title": "Naïtéa PRO",
+            "price": "9,90 €",
+            "period": "/ mois",
             "body": [
               {
                 "items": [
-                  "L'agenda et les réservations.",
-                  "La gestion des ateliers et des accompagnements.",
-                  "Le suivi administratif des familles.",
-                  "La synchronisation Google Agenda."
+                  "Agenda et liens de réservation.",
+                  "Ateliers et suivi administratif des familles."
                 ]
               }
             ]
           },
           {
-            "title": "En démonstration ou prévus pour le lancement :",
+            "title": "Naïtéa PRO+",
+            "price": "19,90 €",
+            "period": "/ mois",
             "body": [
               {
                 "items": [
-                  "Le studio de communication.",
-                  "Le paiement en ligne.",
-                  "La facturation intégrée."
+                  "La formule inclut le périmètre PRO.",
+                  "Studio de communication accessible en démonstration."
                 ]
               }
             ]
           }
         ],
-        "blocks": [
-          [
-            "Naïtéa grandit actuellement aux côtés de professionnelles qui participent à sa bêta."
-          ]
-        ],
         "after": [
           [
-            "Nous avançons progressivement, en tenant compte des besoins réels des professionnelles et de leurs retours d'expérience."
+            "Les inscriptions au logiciel se font sur invitation. Le suivi du chiffre d’affaires et les outils de facturation sont accessibles dans la démonstration. La facturation électronique n’est pas disponible."
           ]
         ]
       },
@@ -360,7 +357,7 @@
                 "question": "Pourrai-je utiliser Naïtéa si j'ai déjà un site internet ?",
                 "answer": [
                   [
-                    "Oui. Naïtéa est conçu pour compléter ton site internet et faciliter la présentation et la réservation de tes prestations. Les modalités d'intégration seront précisées lors du lancement."
+                    "Oui. Ta fiche et tes liens de réservation peuvent compléter ton site internet."
                   ]
                 ]
               },
@@ -368,7 +365,7 @@
                 "question": "Naïtéa pourra-t-il remplacer mon agenda actuel ?",
                 "answer": [
                   [
-                    "L'objectif est de centraliser ton organisation dans Naïtéa tout en permettant une synchronisation avec Google Agenda, actuellement testée en bêta."
+                    "Naïtéa centralise tes rendez-vous. La synchronisation Google Agenda dépend de la configuration de ton compte."
                   ]
                 ]
               },
@@ -392,7 +389,7 @@
                 "question": "Combien coûtera Naïtéa ?",
                 "answer": [
                   [
-                    "Les tarifs définitifs seront communiqués lors du lancement. L'inscription à la liste d'attente est gratuite et ne nécessite aucun engagement."
+                    "La fiche professionnelle est gratuite. Les tarifs annoncés sont de 9,90 € par mois pour PRO et de 19,90 € par mois pour PRO+."
                   ]
                 ]
               },
@@ -400,7 +397,7 @@
                 "question": "Quand pourrai-je utiliser Naïtéa ?",
                 "answer": [
                   [
-                    "Le logiciel est actuellement en phase de prélancement et de bêta sur invitation. En rejoignant la liste d'attente, tu pourras être informée de son ouverture."
+                    "L’accès se fait sur invitation. Inscris-toi à la liste d’attente pour être informée de l’ouverture des inscriptions."
                   ]
                 ]
               }
