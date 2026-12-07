@@ -12,7 +12,7 @@ test('preview HTML has rendered SEO metadata, correct schema and no search index
   assert(res.body.includes('name="robots" content="noindex, nofollow"'));
   assert(!res.body.includes('{{'));
   const schema = JSON.parse(res.body.match(/<script type="application\/ld\+json">(.*?)<\/script>/s)[1]);
-  assert.equal(schema['@graph'].find(x => x['@type'] === 'WebApplication').name, 'Naïtea');
+  assert.equal(schema['@graph'].find(x => x['@type'] === 'WebApplication').name, 'Naïtéa');
   assert.equal(schema['@graph'].some(x => x.aggregateRating || x.offers), false);
   const videos = schema['@graph'].filter(x => x['@type'] === 'VideoObject');
   assert.equal(videos.length, 2);

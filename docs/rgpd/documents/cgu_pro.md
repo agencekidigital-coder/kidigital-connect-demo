@@ -1,13 +1,13 @@
 # Conditions d’utilisation professionnelles
 
-[PROJET] Version de travail du 6 décembre 2026 — validation juridique requise, non publiée.
+Version du 7 décembre 2026.
 
 ## 1. Parties, accès et service
 Laureen DEMAN, entrepreneur individuel exerçant sous le nom KIDIGITAL, SIREN 943 666 222, SIRET 94366622200014, 31 rue Verte, 59710 Ennevelin, France. Contact : contact@naitea.fr.
 Le contrat lie l’exploitante de Naïtea à la professionnelle identifiée par son compte. Le compte est individuel, réservé à une personne majeure autorisée à engager son activité. La professionnelle fournit des informations exactes, protège ses identifiants et signale immédiatement tout accès suspect. L’admission à une bêta ne vaut pas souscription automatique à une offre payante.
 
 ## 2. Périmètre fonctionnel
-Naïtea propose une fiche publique, des accompagnements et ateliers, des disponibilités, des réservations et un suivi administratif des familles, selon les fonctions réellement activées et l’offre souscrite. Les intégrations Google Agenda/Meet et les paiements nécessitent une connexion autorisée et une configuration propre à la professionnelle. Une fonction annoncée pour une version future n’est pas réputée disponible. Les conditions commerciales sont distinctes des présentes CGU.
+Naïtea propose une fiche publique, des accompagnements et ateliers, des disponibilités, des réservations et un suivi administratif des familles, selon les fonctions réellement activées et l’offre souscrite. Les intégrations Google Agenda, Google Meet, WhatsApp et les paiements nécessitent une connexion autorisée et une configuration propre à la professionnelle. Une fonction annoncée pour une version future n’est pas réputée disponible. Les conditions commerciales sont distinctes des présentes CGU.
 
 ## 3. Activité non médicale
 Ce périmètre est réservé à l’organisation d’activités non médicales de parentalité. Il ne permet aucun dossier patient, diagnostic, ordonnance, questionnaire médical, suivi clinique ou document de santé. La professionnelle vérifie également qu’un intitulé, une photo ou un motif de réservation ne révèle pas une information de santé. Un hébergement HDS adapté et une validation préalable seraient nécessaires avant tout usage entrant dans ce périmètre. Aucun certificat HDS de Naïtea n’est revendiqué.
@@ -20,8 +20,8 @@ L’accord de sous-traitance (DPA) encadre les données de familles confiées à
 
 ## 6. Réversibilité, suspension et fin
 La professionnelle peut demander une restitution exploitable ou l’effacement des données confiées, sous réserve d’une conservation légalement requise. L’export en libre-service et ses limites sont indiqués dans l’interface ; les éléments écartés, volumes élevés, photos et données externes font l’objet d’une restitution complémentaire contrôlée. Les preuves contractuelles et documents comptables nécessaires ne sont pas effacés indistinctement.
-[À VALIDER : délais de restitution complémentaire, préavis de suspension hors urgence, éventuels frais proportionnés et sort des intégrations.]
+La demande de restitution ou de clôture est adressée à contact@naitea.fr. Naïtea confirme sa prise en charge et précise les étapes, le périmètre et le délai adapté. L’export en libre-service est accessible sans frais supplémentaires ; une prestation exceptionnelle doit être convenue avant intervention, sans neutraliser les droits légaux. Une suspension hors urgence fait l’objet d’une information motivée et d’une possibilité de réponse. Les copies d’exploitation de sauvegarde sont conservées au maximum sept jours ; les documents soumis à une obligation légale ou à un litige sont traités séparément. La déconnexion d’une intégration ne supprime pas automatiquement les données déjà transmises au fournisseur.
 
 ## 7. Disponibilité et litiges
-Naïtea applique des mesures adaptées à son périmètre, sans garantie absolue de disponibilité ou d’absence d’incident. Aucun SLA, plafond de responsabilité, juridiction exclusive ou limitation impérative n’est inventé ici.
-[À VALIDER : engagements de support et de disponibilité, responsabilité, droit applicable, règlement amiable et juridiction compétente selon les dispositions impératives.]
+Naïtea applique des mesures adaptées à son périmètre, sans garantie absolue de disponibilité ou d’absence d’incident. Aucun engagement de disponibilité permanente ni délai de rétablissement garanti n’est proposé pendant la bêta. Les demandes d’assistance sont reçues à contact@naitea.fr.
+Les parties répondent de leurs obligations dans les conditions du droit applicable. Le présent texte ne limite pas les droits et garanties impératifs. Il est soumis au droit français. Une réclamation peut être adressée à contact@naitea.fr afin de rechercher une solution amiable ; à défaut, les juridictions compétentes sont déterminées par les règles de droit commun.

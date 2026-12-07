@@ -1,3 +1,16 @@
+const authors = require('../marketing/blog-authors.json');
+const videoPublication = require('../marketing/video-publication.json');
+const { isCalendarDate, isZonedTimestamp } = require('./publication-dates.cjs');
+
+function videoUploadDate(id) {
+  const { date, publishedAt } = videoPublication[id];
+  if (!isCalendarDate(date) || (publishedAt !== undefined && !isZonedTimestamp(publishedAt))) {
+    throw new Error('Date de publication de vidéo invalide : ' + id);
+  }
+  // Archived previews and creation records establish the day, without a public release time.
+  return publishedAt ?? date;
+}
+
 const ORIGIN = 'https://naitea.fr';
 const SCHEMA = 'https://schema.org/';
 const ref = id => ({ '@id': id });
@@ -25,27 +38,29 @@ const serialize = data => JSON.stringify(data).replace(/[<>&\u2028\u2029]/g, c =
 const script = nodes => nodes?.length ? '<script type="application/ld+json">' + serialize(graph(nodes)) + '</script>' : '';
 
 function homeGraph(home, assetOrigin, summary) {
+  const founder = authorEntity({ ...authors['laureen-deman'], slug: 'laureen-deman' });
   const org = homeId('organisation', home);
   const website = homeId('website', home);
   const application = homeId('application', home);
   const description = 'Logiciel pour les professionnelles et professionnels de la périnatalité, de la parentalité et de la petite enfance.';
   const videos = [
-    ['pro', 'Démonstration de l’espace professionnel Naïtea', 'Calendrier, ateliers, disponibilités, familles, studio et bons cadeaux. Enregistrement commenté en français avec des données fictives.', 'PT34S'],
+    ['pro', 'Démonstration de l’espace professionnel Naïtéa', 'Calendrier, ateliers, disponibilités, familles, studio et bons cadeaux. Enregistrement commenté en français avec des données fictives.', 'PT34S'],
     ['familles', 'Démonstration de la fiche visible par les familles', 'Présentation de la professionnelle, ateliers et rendez-vous individuels. Voix et sous-titres français. Réservations et paiements de démonstration.', 'PT35.625S'],
   ].map(([id, name, description, duration]) => ({
     '@type': 'VideoObject', ...homeId('video-' + id, home), name, description, inLanguage: 'fr-FR',
     url: home + '#demo-' + id, contentUrl: assetOrigin + '/assets/landing/demo-' + id + '.mp4',
     thumbnailUrl: assetOrigin + '/assets/landing/demo-' + id + '-poster.jpg',
-    uploadDate: '2026-11-21', duration, publisher: org,
+    uploadDate: videoUploadDate(id), duration, publisher: org,
   }));
   return graph([
-    { '@type': 'Organization', ...org, name: 'Naïtea', url: home, description,
-      logo: assetOrigin + '/assets/berceau/transparent/naitea-logo.png', founder: { '@type': 'Person', name: 'Laureen' } },
-    { '@type': 'WebSite', ...website, name: 'Naïtea', url: home, inLanguage: 'fr-FR', publisher: org },
+    { '@type': 'Organization', ...org, name: 'Naïtéa', url: home, description,
+      logo: assetOrigin + '/assets/berceau/transparent/naitea-logo.png', founder: ref(founder['@id']) },
+    founder,
+    { '@type': 'WebSite', ...website, name: 'Naïtéa', url: home, inLanguage: 'fr-FR', publisher: org },
     { '@type': 'WebPage', ...homeId('page', home), url: home, name: 'Logiciel tout en 1 périnatalité et parentalité | Naïtéa',
       inLanguage: 'fr-FR', description, abstract: summary, publisher: org, isPartOf: website, mainEntity: application,
       video: videos.map(video => ref(video['@id'])) },
-    { '@type': 'WebApplication', ...application, name: 'Naïtea', url: home, applicationCategory: 'BusinessApplication',
+    { '@type': 'WebApplication', ...application, name: 'Naïtéa', url: home, applicationCategory: 'BusinessApplication',
       operatingSystem: 'Web', inLanguage: 'fr-FR', description, publisher: org,
       featureList: ['Gestion des ateliers collectifs', 'Rendez-vous individuels', 'Fiche professionnelle',
         'Suivi des familles', 'Studio de communication', 'Bons cadeaux personnalisables'] },
@@ -139,20 +154,40 @@ function workshopNodes(url, workshop, { seats, image, organizerSlug, plain, now 
   }];
 }
 
-function appointmentNodes(url, service, { image, providerSlug, plain, modalities }) {
+function appointmentNodes(url, service, { image, providerSlug, plain, modalities, area }) {
   const provider = professionalRef(providerSlug, service.business_name);
   return [serviceNode(service, url, url + '#service', provider, plain, {
-    bookingURL: url, image, modalities,
+    bookingURL: url, image, modalities, area,
   })];
+}
+
+function authorEntity(author) {
+  if (!author) return undefined;
+  const url = localURL(author.pagePath) || publicURL(author.url);
+  return {
+    '@type': author.type || 'Person', '@id': author.slug ? ORIGIN + '/blog#author-' + author.slug : undefined,
+    name: author.name, description: author.bio, image: localURL(author.photo?.path), url,
+  };
+}
+
+function authorPageNodes(url, author) {
+  const person = authorEntity(author);
+  return [
+    { '@type': 'ProfilePage', '@id': url + '#page', url, name: author.name, inLanguage: 'fr-FR',
+      isPartOf: homeId('website'), mainEntity: ref(person['@id']) },
+    person,
+  ];
 }
 
 function articleNodes(url, article) {
   if (!article) return [];
   return [
     { '@type': 'BlogPosting', '@id': url + '#article', url, headline: article.title,
-      description: article.description, inLanguage: 'fr-FR', datePublished: article.date,
-      dateModified: article.updatedOn, publisher: homeId('organisation'), mainEntityOfPage: url,
-      isPartOf: { '@type': 'Blog', '@id': ORIGIN + '/blog#blog', name: 'Le blog Naïtea', url: ORIGIN + '/blog' } },
+      description: article.description, inLanguage: 'fr-FR', datePublished: article.publishedAt ?? article.date,
+      dateModified: article.modifiedAt, image: localURL(article.cover?.path),
+      author: authorEntity(article.author),
+      publisher: homeId('organisation'), mainEntityOfPage: url,
+      isPartOf: { '@type': 'Blog', '@id': ORIGIN + '/blog#blog', name: 'Le blog Naïtéa', url: ORIGIN + '/blog' } },
     { '@type': 'BreadcrumbList', '@id': url + '#breadcrumb', itemListElement: [
       { '@type': 'ListItem', position: 1, name: 'Tous les articles', item: ORIGIN + '/blog' },
       { '@type': 'ListItem', position: 2, name: article.title, item: url },
@@ -160,4 +195,4 @@ function articleNodes(url, article) {
   ];
 }
 
-module.exports = { homeGraph, serialize, script, profileNodes, workshopNodes, appointmentNodes, articleNodes };
+module.exports = { homeGraph, serialize, script, profileNodes, workshopNodes, appointmentNodes, articleNodes, authorPageNodes };

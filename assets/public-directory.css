@@ -1,0 +1,16 @@
+.directory-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: 1rem;
+  padding: 0;
+  list-style: none;
+}
+
+.directory-cards .family-section {
+  margin: 0;
+}
+
+.directory-cards a {
+  text-decoration: underline;
+  text-underline-offset: .15em;
+}

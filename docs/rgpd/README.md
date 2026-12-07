@@ -1,6 +1,6 @@
 # Dossier RGPD Naïtea
 
-Travail préparé pour Laureen DEMAN / EI KIDIGITAL, le 6 décembre 2026, sur la branche `audit/rgpd-integrated-2026-12-06`, intégrant la version applicative `9dd6f85`. Le module de droits, les projets juridiques et les purges de ce chantier ne sont pas activés en production. Le parcours WhatsApp et ses notices ont été publiés séparément avec autorisation.
+Travail préparé pour Laureen DEMAN / EI KIDIGITAL, le 6 décembre 2026, sur la branche `release/rgpd-staging-2026-12-07`, intégrant la version applicative `42c8bfd`. Le module de droits, les projets juridiques et les purges de ce chantier ne sont pas activés en production. Le parcours WhatsApp et ses notices ont été publiés séparément avec autorisation.
 
 Commencer par [le rapport de livraison](VALIDATION.md), puis [l’audit](AUDIT_RGPD.md) et [la checklist d’activation](CHECKLIST_LANCEMENT.md).
 
@@ -18,3 +18,5 @@ Fiche professionnelle gratuite ; PRO 9,90 €/mois ; PRO+ 19,90 €/mois ; mensu
 - [Procédure de déploiement](DEPLOIEMENT.md) ; [désactivation sans suppression](ROLLBACK.sql) ; [seed de brouillons uniquement](SEED_DRAFTS.sql).
 
 Les champs à compléter empêchent la publication automatique. Ces textes doivent être adaptés et relus avant de devenir des engagements. Les purges et le périmètre médical restent fermés. L’absence de cas d’usage médical pendant la bêta ne dispense pas de contrôler les données indirectement sensibles.
+
+La première bascule proposée est réservée à la fondatrice pour valider six textes dans Naïtea, sans ouvrir les portails publics/pro ni les suppressions automatiques. Elle demande sept migrations additives et conserve les réservations actuelles. Voir DEPLOIEMENT.md.

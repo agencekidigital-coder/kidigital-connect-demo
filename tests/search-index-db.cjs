@@ -37,18 +37,80 @@ const { randomUUID } = require('node:crypto');
     assert(original.lastmod);
     assert.deepEqual((await paths()).map(x => x.path), [workshopPath, profilePath]);
 
+    const snapshot = async () => (await q('select public.naitea_indexnow_snapshot(true,true) result')).rows[0].result;
+    const reconcile = async () => {
+      const current = await snapshot();
+      const state = Object.fromEntries(current.rows.map(row => [row.path, row.fingerprint]));
+      await q('select public.naitea_indexnow_reconcile($1,$2)', [current.observed_at, JSON.stringify(state)]);
+      return state;
+    };
+    const claim = async () => (await q('select * from public.naitea_indexnow_claim() order by path')).rows;
+    const finish = async entries => q('select public.naitea_indexnow_finish($1)', [
+      JSON.stringify(entries.map(entry => ({ ...entry, verified: !entry.removed }))),
+    ]);
+    const baseline = await reconcile();
+    assert.deepEqual(Object.keys(baseline).sort(), [workshopPath, profilePath, '/professionnelles'].sort());
+    const seeded = await claim();
+    assert(seeded.every(row => !row.notify));
+    assert.deepEqual(await claim(), []);
+    await finish(seeded);
+    await reconcile();
+    assert.deepEqual(await claim(), []);
+    const directory = (await q('select public.naitea_public_directory(1) result')).rows[0].result;
+    assert.deepEqual(directory.map(row => row.path), [profilePath]);
+    assert(!JSON.stringify(directory).includes('@'));
+    const related = async path => (await q('select public.naitea_search_related($1,true,true) result', [path])).rows[0].result;
+    assert.deepEqual((await related(profilePath)).map(row => row.path), [workshopPath]);
+    assert.deepEqual((await related(workshopPath)).map(row => row.path), [profilePath]);
+
     await q(`insert into naitea_family_private.settings(professional_id,enabled,public_name,public_email,contract_version,accepted_at)
       values ($1,true,'Cabinet','public@example.test','family-beta-2026-12-03',now())`, [a]);
     assert((await paths()).some(x => x.path.startsWith('/accompagnement')));
+    await reconcile();
+    const published = await claim();
+    assert(published.some(row => row.path.startsWith('/accompagnement') && row.notify && !row.removed));
+    await finish(published);
     await q("update public.naitea_services set status='archived' where id=$1", [service]);
     assert(!(await paths()).some(x => x.path.startsWith('/accompagnement')));
 
     await q("update public.naitea_workshops set reminder_instructions='Interne' where id=$1", [workshop]);
     assert.equal((await paths(workshopPath))[0].lastmod, original.lastmod);
+    await reconcile();
+    const archived = await claim();
+    assert(!archived.some(row => row.path === workshopPath));
+    assert(archived.some(row => row.path.startsWith('/accompagnement') && row.removed));
+    await finish(archived);
     await q("update public.naitea_workshops set description='Nouvelle description' where id=$1", [workshop]);
     assert(Date.parse((await paths(workshopPath))[0].lastmod) > Date.parse(original.lastmod));
+    await reconcile();
+    const edited = await claim();
+    assert(edited.some(row => row.path === workshopPath && row.notify && !row.removed));
+    await finish(edited);
+    // The normal editor preserves published slugs. Model an explicit route migration in the fixture.
+    const renamedPath = '/atelier/nouveau-massage-bebe';
+    const setSlug = async slug => {
+      await db.exec('alter table public.naitea_workshops disable trigger user');
+      try {
+        await q('update public.naitea_workshops set public_slug=$2 where id=$1', [workshop, slug]);
+      } finally {
+        await db.exec('alter table public.naitea_workshops enable trigger user');
+      }
+    };
+    await setSlug('nouveau-massage-bebe');
+    await reconcile();
+    const renamed = await claim();
+    assert(renamed.some(row => row.path === workshopPath && row.removed));
+    assert(renamed.some(row => row.path === renamedPath && !row.removed));
+    await finish(renamed);
+    await setSlug(event.public_slug);
+    await reconcile();
+    await finish(await claim());
     await q("update public.naitea_workshops set starts_at=now()-interval '1 day' where id=$1", [workshop]);
     assert.deepEqual(await paths(workshopPath), []);
+    await reconcile();
+    const expired = await claim();
+    assert(expired.some(row => row.path === workshopPath && row.removed));
+    await finish(expired);
     await q("update public.naitea_workshops set starts_at=now()+interval '1 day', archived_at=now() where id=$1", [workshop]);
     assert.deepEqual(await paths(workshopPath), []);
     await q("update public.naitea_workshops set archived_at=null where id=$1", [workshop]);
@@ -61,6 +123,8 @@ const { randomUUID } = require('node:crypto');
     for (const role of ['anon', 'authenticated']) {
       await db.exec('reset role; set role ' + role);
       await assert.rejects(() => paths(), /permission denied/);
+      await assert.rejects(() => snapshot(), /permission denied/);
+      await assert.rejects(() => claim(), /permission denied/);
     }
     await db.exec('reset role; set role service_role');
     assert.deepEqual(await paths(), []);

@@ -28,7 +28,7 @@
     try { memory = parseChoice(window.localStorage.getItem(KEY)); } catch {}
     const host = document.createElement('div'); host.className = 'naitea-consent-root';
     host.innerHTML = `<section id="naitea-consent-banner" class="naitea-consent-banner" aria-labelledby="naitea-consent-title" role="region" hidden>
-      <div class="naitea-consent-overview"><img class="naitea-consent-icon" src="/_vercel/image?url=%2Fassets%2Flanding%2Fbrand-additions%2Fcookie-3d.png&amp;w=128&amp;q=80" alt="" width="76" height="76" decoding="async"><div><h2 id="naitea-consent-title">Vos choix de confidentialité</h2><p>Aucun traceur publicitaire ou de mesure d’audience. Photos, polices et vidéos hébergées sur Naïtea.</p></div></div>
+      <div class="naitea-consent-overview"><img class="naitea-consent-icon" src="/assets/landing/optimized/cookie-3d-152.bc813a73de47.webp" alt="" width="76" height="76" decoding="async"><div><h2 id="naitea-consent-title">Vos choix de confidentialité</h2><p>Aucun traceur publicitaire ou de mesure d’audience. Photos, polices et vidéos hébergées sur Naïtea.</p></div></div>
       <p class="naitea-consent-note">Votre choix sera mémorisé dans ce navigateur pendant six mois.</p>
       <div class="naitea-consent-actions"><button type="button" class="naitea-consent-choice" data-consent-choice="refused">Tout refuser</button><button type="button" class="naitea-consent-choice" data-consent-choice="accepted">Tout accepter</button><button type="button" class="naitea-consent-choice" data-consent-settings>Personnaliser</button></div>
     </section>

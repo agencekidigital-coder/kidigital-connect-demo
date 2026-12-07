@@ -1,5 +1,7 @@
 import {createPrivacyDocumentHandler} from '../server/privacy-documents.mjs';
-import {createPrivacyHandler,privacyEnabled,scheduledPrivacy} from '../server/privacy-rights.mjs';
+import {createPrivacyHandler,privacyEnabled,privacyAdminPreparationEnabled,scheduledPrivacy} from '../server/privacy-rights.mjs';
+import { directoryPath, directoryResponse } from '../server/public-directory.mjs';
+import { indexNowKeyResponse, runIndexNow } from '../server/indexnow.mjs';
 import structuredData from '../server/structured-data.cjs';
 import { blogResponse } from '../server/blog.mjs';
 import {createGoogleCalendarHandler,calendarConfigured,scheduledCalendarSync,calendarAfterMutation} from '../server/google-calendar.mjs';
@@ -138,6 +140,11 @@ async function asset(env, request, pathname) {
   if (!env.ASSETS?.fetch) return json({ error: 'Ressources indisponibles.' }, 503);
   const url = new URL(request.url); url.pathname = pathname; url.search = '';
   const response = await env.ASSETS.fetch(new Request(url, { method: request.method, headers: request.headers }));
+  if (response.ok && /^(?:\/assets\/landing\/optimized\/[A-Za-z0-9-]+\.[a-f0-9]{12}\.(?:webp|png|woff2))$/.test(pathname)) {
+    const headers = new Headers(response.headers);
+    headers.set('Cache-Control', 'public, max-age=31536000, immutable');
+    return new Response(response.body, { status: response.status, headers });
+  }
   if (response.status !== 200 || !response.headers.get('Content-Type')?.startsWith('video/')) return response;
   const size = Number(response.headers.get('Content-Length') || videoSizes[pathname]);
   if (!Number.isSafeInteger(size) || size <= 0) return response;
@@ -292,7 +299,7 @@ async function route(request, env, ctx, pathname, setSchema) {
   if (pathname === '/api/deployment') {
     const persistence = env.NAITEA_AUTH_ENABLED === 'true' && env.NAITEA_WORKSHOPS_ENABLED === 'true' && !!publicConfig.readPublicConfig(env);
     const familyBeta=bookingConfig(env)?.mode==='family'&&url.origin===bookingConfig(env).origin;
-    return json({ ...capabilities, privacyWorkspace:privacyEnabled(env), remoteAI:workshopAIConfigured(env)||serviceAIConfigured(env),workshopDescriptionAI:workshopAIConfigured(env),serviceDescriptionAI:serviceAIConfigured(env),googleCalendarConfigured:calendarConfigured(env),commit:buildInfo.commit, businessData:persistence?'account-business-data':'fictional-browser-only', preparationOnly: preparationOnly(env), professionalSetup: preparationOnly(env) && persistence && accessEnabled(env), servicePersistence: persistence, publicProfilePersistence: persistence, familyProfile:familyProfileEnabled(env), familyProfileReadOnly:familyProfileEnabled(env)&&!familyBeta, familyBookingSetup:familyBookingSetupEnabled(env),familyBeta, publicFamilyProfileConfigured:publicFamilyProfileConfigured(env), professionalDataExport:accountExportEnabled(env), privacyNoticeVersion:PRIVACY_VERSION, billingProfileSetup:billingSetupEnabled(env),
+    return json({ ...capabilities, privacyWorkspace:privacyEnabled(env), privacyAdministration:privacyEnabled(env)||privacyAdminPreparationEnabled(env), remoteAI:workshopAIConfigured(env)||serviceAIConfigured(env),workshopDescriptionAI:workshopAIConfigured(env),serviceDescriptionAI:serviceAIConfigured(env),googleCalendarConfigured:calendarConfigured(env),commit:buildInfo.commit, businessData:persistence?'account-business-data':'fictional-browser-only', preparationOnly: preparationOnly(env), professionalSetup: preparationOnly(env) && persistence && accessEnabled(env), servicePersistence: persistence, publicProfilePersistence: persistence, familyProfile:familyProfileEnabled(env), familyProfileReadOnly:familyProfileEnabled(env)&&!familyBeta, familyBookingSetup:familyBookingSetupEnabled(env),familyBeta, publicFamilyProfileConfigured:publicFamilyProfileConfigured(env), professionalDataExport:accountExportEnabled(env), privacyNoticeVersion:PRIVACY_VERSION, billingProfileSetup:billingSetupEnabled(env),
       cohortAccess:accessEnabled(env), testInvoicesAvailable:checkoutEnabled(env)&&url.origin===bookingConfig(env)?.origin, testInvoicesConfigured:testInvoicesEnabled(env)&&url.origin===bookingConfig(env)?.origin, manualReceiptsConfigured:manualReceiptsEnabled(env)&&url.origin===bookingConfig(env)?.origin, workshopCheckoutConfigured:checkoutEnabled(env)&&url.origin===bookingConfig(env)?.origin, realBookings: !!bookingConfig(env) && url.origin===bookingConfig(env).origin, workshopPublication: (!preparationOnly(env)||familyProfileEnabled(env)) && env.NAITEA_PUBLICATION_ENABLED === 'true' && persistence, workshopPersistence: persistence, accountProfile: env.NAITEA_AUTH_ENABLED === 'true' && env.NAITEA_PROFILE_ENABLED === 'true' && !!publicConfig.readPublicConfig(env) });
   }
   if (pathname === '/api/public-config') {
@@ -302,8 +309,11 @@ async function route(request, env, ctx, pathname, setSchema) {
   if (pathname === '/api/font') return font(request, env, ctx);
   // Deny at the server even if a provider key is added accidentally.
   if (pathname === '/api' || pathname.startsWith('/api/')) return unavailable();
+  const indexNowKey = indexNowKeyResponse(request, env);
+  if (indexNowKey) return indexNowKey;
   if (pathname === '/robots.txt') return robotsResponse(searchEnabled(url, env));
   if (sitemapPath(pathname)) return sitemapResponse(url, pathname, env, buildInfo);
+  if (directoryPath.test(pathname)) return directoryResponse(request, env);
   if (pathname === '/blog' || pathname.startsWith('/blog/')) {
     const response = blogResponse(request, pathname, setSchema);
     if (response) return response;
@@ -343,7 +353,7 @@ export default {
     catch { response = json({ error: 'Le service est temporairement indisponible.' }, 503); }
     if(response.ok&&['POST','PATCH'].includes(request.method)&&(['/api/workshops','/api/cancellations'].includes(pathname)||/^\/(?:accompagnement[/-]|atelier\/)/.test(pathname)))ctx.waitUntil(calendarAfterMutation(request,env));
     const indexable = response.status === 200 && (
-      (pathname === '/robots.txt' || sitemapPath(pathname)) && searchEnabled(url, env) ||
+      (pathname === '/robots.txt' || sitemapPath(pathname) || directoryPath.test(pathname)) && searchEnabled(url, env) ||
       ['GET', 'HEAD'].includes(request.method) && response.headers.get('Content-Type')?.startsWith('text/html') &&
         await searchPageEligible(url, env, buildInfo)
     );
@@ -351,9 +361,11 @@ export default {
     if ((indexable || landingPath) && request.method === 'GET' && response.headers.get('Content-Type')?.startsWith('text/html')) {
       let html = await response.text();
       if (indexable) {
+        html = html.replaceAll('href="/decouvrir"', 'href="/"');
         html = html.replace(/(<meta name="robots" content=")noindex,\s*nofollow(">)/i, '$1index, follow$2');
         if (getSchema) html = html.replace('</head>', () => structuredData.script(getSchema()) + '</head>');
       } else {
+        html = html.replace(/<!-- directory-link:start -->[\s\S]*?<!-- directory-link:end -->/, '');
         html = html.replace(/<script type="application\/ld\+json">[\s\S]*?<\/script>/, '');
       }
       response = new Response(html, { status: response.status, headers: response.headers });
@@ -365,5 +377,9 @@ export default {
       embed: ['/', '/pro', '/pro/', '/familles', '/familles/', '/index.html', '/pro.html'].includes(pathname) && (url.searchParams.has('embed') || url.searchParams.get('boutique-cadeaux') === '1'),
     });
   },
-  async scheduled(_event,env,ctx){ctx.waitUntil(scheduledFamilyMail(env));ctx.waitUntil(scheduledCalendarSync(env));ctx.waitUntil(scheduledPrivacy(env));},
+  async scheduled(_event,env,ctx){ctx.waitUntil(scheduledFamilyMail(env));ctx.waitUntil(scheduledCalendarSync(env));ctx.waitUntil(scheduledPrivacy(env));
+    ctx.waitUntil(runIndexNow(env, buildInfo).then(result => {
+      if (result?.verified || result?.deferred) console.info('IndexNow', result);
+    }).catch(() => console.error('IndexNow : exécution indisponible')));
+  },
 };

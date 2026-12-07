@@ -34,3 +34,9 @@ Conserver après décision : expéditeurs ciblés, durée, aperçus, date, ident
 Les cycles des 4 et 5 décembre ont également réussi. La [PR privée n° 1](https://github.com/agencekidigital-coder/naitea-backups/pull/1), en brouillon, couvre le futur schéma RGPD sans casser l’ancienne base. Recette : PostgreSQL 17 réel isolé, CLI épinglée et clé temporaire ; 41 contrôles avant RGPD, 44 après, 22 fichiers/configuration ; matrice de 605 contrôles des prérequis. Aucune archive réelle exportée ou déchiffrée, aucune écriture chez les prestataires ; clé réelle inchangée.
 
 La branche principale des sauvegardes reste inchangée. Fusionner le correctif avant l’activation du schéma RGPD. Les services Auth/Storage hébergés complets et la clé privée de Laureen ne sont pas validés par cette recette fictive.
+
+## Vérifications du 7 décembre
+
+Laureen confirme avoir effectué les vérifications demandées et retient les règles 12 mois / 7 jours / 15 jours. La PR privée n° 1 est fusionnée, commit e36b02c. Les workflows de contrôle 47786420554 (base), 47786426504 (fichiers), 47786431546 (configuration) ont réussi sur ce commit. Les archives restent chiffrées ; aucune archive réelle n’a été déchiffrée dans le développement.
+
+Sources légales actualisées : les conditions et le DPA de Cloudflare mentionnent Cloudflare, Inc., 101 Townsend Street, San Francisco CA 94107 ; la page officielle About fournit le numéro +1 650 319 8930. Les conditions Supabase précisent Supabase Pte. Ltd. pour l’achat direct et son adresse à Singapour. La politique de Brevo mentionne Brevo SAS, 17 rue Salneuve, 75017 Paris. Le DPA GitHub nomme GitHub, Inc. Les documents de la bêta utilisent ces sources, sans présenter les contrats et services optionnels de chaque professionnelle comme identiques.

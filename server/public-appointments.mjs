@@ -1,4 +1,6 @@
 import {bookingLegalArgs} from './family-booking-tools.mjs';
+import { searchRelated } from './search-index.mjs';
+import metadata from './public-metadata.cjs';
 import structuredData from './structured-data.cjs';
 import {refreshCalendarForBooking} from './google-calendar.mjs';
 import description from '../assets/offer-description.js';
@@ -66,6 +68,7 @@ export function appointmentPaymentFields(s){
 export const appointmentPaymentQuote=s=>(s.payment_mode||'onsite')+':'+(s.deposit_cents??'');
 export function selectAppointmentPayment(mode,selection){if(mode==='choice'){if(!['online','onsite'].includes(selection))throw Error('choice');return selection;}if(['online','deposit'].includes(mode))return 'online';if(['free','onsite',undefined,null].includes(mode))return 'onsite';throw Error('mode');}
 export function renderAppointmentForm(s,link,day,c,requestKey,today=dayOf(),calendar=null,embed=false,start='',choice='',billingEnabled=false){
+ const provider=c.professionalPath?'<a href="'+esc(c.professionalPath)+'">'+esc(s.business_name)+'</a>':esc(s.business_name);
  const {groups,group,selected}=bookingSelection(s.slots,start,choice),path=publicPath(link);
  const real=c.mode==='family',policy=real?familyPolicyFields(c.familyPolicy):'',visit=real&&selected?.modality==='home'?visitAddressFields():'';
  const href=(params,frame=embed)=>esc(calendarHref(link,params,frame))+'#naitea-reservation';
@@ -78,7 +81,7 @@ export function renderAppointmentForm(s,link,day,c,requestKey,today=dayOf(),cale
  if(embed)booking=layout+(selected?summary+'<a class="btn" href="'+href({date:day,time:group.start,slot:slotKey(selected)},false)+'" target="_blank" rel="noopener noreferrer">Continuer ma réservation</a>':'');
  else if(selected)booking=summary+'<form class="naitea-booking-form" method="post" action="'+path+'"><input type="hidden" name="request_key" value="'+esc(requestKey)+'"><input type="hidden" name="price" value="'+s.price_cents+'"><input type="hidden" name="duration" value="'+s.duration_minutes+'"><input type="hidden" name="payment_quote" value="'+esc(appointmentPaymentQuote(s))+'"><input type="hidden" name="slot" value="'+esc(slotKey(selected))+'"><div class="naitea-appointment-contact">'+familyFields+coparentFields+visit+policy+(billingEnabled&&s.price_cents>0?reservationBillingFields():'')+'<label class="naitea-booking-consent"><input type="checkbox" name="ack" value="yes" required> J’ai compris que mes coordonnées seront transmises à la professionnelle et utilisées pour organiser ce rendez-vous.</label><p>Pour une visio, votre lien sera envoyé par email dès sa préparation par la professionnelle.</p><div class="cf-turnstile" data-sitekey="'+esc(c.site)+'" data-action="appointment_booking"></div>'+appointmentPaymentFields(s)+'<button class="btn" type="submit">'+(s.payment_mode==='online'?'Payer '+esc(money(s.price_cents))+' et réserver':s.payment_mode==='deposit'?'Régler mon acompte de '+esc(money(s.deposit_cents)):s.payment_mode==='choice'?'Continuer la réservation':'Confirmer mon rendez-vous')+'</button></div></form><script src="/assets/booking-billing.js" defer></script><script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>';
  else booking=layout+(choice?'<p role="status">Ce créneau ou cette modalité n’est plus disponible. Choisissez un autre rendez-vous.</p>':'');
- return '<section class="card naitea-booking-panel naitea-public-appointment">'+(s.cover_path?'<img class="naitea-public-cover" src="'+path+'/photo" alt="">':'')+'<h1>'+esc(s.title)+'</h1>'+(s.business_name?'<p>Avec '+esc(s.business_name)+'</p>':'')+'<div class="naitea-service-price-banner"><div><span>Tarif de la séance</span><strong>'+esc(money(s.price_cents))+'</strong></div><div><span>Durée</span><strong>'+s.duration_minutes+' min</strong></div></div><div class="naitea-public-description naitea-formatted-description">'+description.render(s.description)+'</div>'+(s.audience?'<p><strong>Pour qui ?</strong> '+esc(s.audience)+'</p>':'')+(s.extra?'<p>'+esc(s.extra)+'</p>':'')+(s.travel_fees?'<p>Des frais de déplacement peuvent s’ajouter pour une séance à domicile ; montant à confirmer avec la professionnelle.</p>':'')+'<div id="naitea-reservation"><h2>'+(selected&&!embed?'Finalisez votre rendez-vous':'Choisissez votre rendez-vous')+'</h2><p>Horaires de Paris. '+(real?'Vos coordonnées sont utilisées pour organiser ce rendez-vous. ':'Version de test : coordonnées fictives et email de test uniquement. ')+(['online','choice','deposit'].includes(s.payment_mode)?'Aucun argent réel débité.':'Aucun paiement en ligne.')+'</p>'+booking+'</div></section>';
+ return '<section class="card naitea-booking-panel naitea-public-appointment">'+(s.cover_path?'<img class="naitea-public-cover" src="'+path+'/photo" alt="Photo de présentation de '+esc(s.title)+'">':'')+'<h1>'+esc(s.title)+'</h1>'+(s.business_name?'<p>Avec '+provider+'</p>':'')+'<div class="naitea-service-price-banner"><div><span>Tarif de la séance</span><strong>'+esc(money(s.price_cents))+'</strong></div><div><span>Durée</span><strong>'+s.duration_minutes+' min</strong></div></div><div class="naitea-public-description naitea-formatted-description">'+description.render(s.description)+'</div>'+(s.audience?'<p><strong>Pour qui ?</strong> '+esc(s.audience)+'</p>':'')+(s.extra?'<p>'+esc(s.extra)+'</p>':'')+(s.travel_fees?'<p>Des frais de déplacement peuvent s’ajouter pour une séance à domicile ; montant à confirmer avec la professionnelle.</p>':'')+'<div id="naitea-reservation"><h2>'+(selected&&!embed?'Finalisez votre rendez-vous':'Choisissez votre rendez-vous')+'</h2><p>Horaires de Paris. '+(real?'Vos coordonnées sont utilisées pour organiser ce rendez-vous. ':'Version de test : coordonnées fictives et email de test uniquement. ')+(['online','choice','deposit'].includes(s.payment_mode)?'Aucun argent réel débité.':'Aucun paiement en ligne.')+'</p>'+booking+'</div></section>';
 }
 export function createPublicAppointmentHandler({fetchImpl=globalThis.fetch}={}){
  return async(request,env,link,photo=false,setSchema)=>{
@@ -86,7 +89,7 @@ export function createPublicAppointmentHandler({fetchImpl=globalThis.fetch}={}){
   if(!(UUID.test(link)||SLUG.test(link)&&link.length<=180)||!c||url.origin!==c.origin||c.mode!=='family'&&c.testEmail!=='contact@naitea.fr')return photo?new Response(null,{status:404,headers}):box('Accompagnement indisponible','Ce lien de réservation n’est pas actif.','',404);
   if(!['GET','HEAD','POST'].includes(request.method)||photo&&request.method==='POST')return new Response(null,{status:405,headers});
   const call=(u,opts)=>fetchImpl(u,{redirect:'manual',signal:AbortSignal.timeout(10000),...opts});
-  const rpc=async(name,args)=>{const r=await call(c.url+'/rest/v1/rpc/'+name,{method:'POST',headers:{apikey:c.service,'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify(args)});if(!r.ok){r.body?.cancel().catch(()=>{});throw Error('RPC');}return JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await bytes(r,524288)));};
+  const rpc=async(name,args,options)=>{const r=await call(c.url+'/rest/v1/rpc/'+name,{method:'POST',headers:{apikey:c.service,'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify(args),...options});if(!r.ok){r.body?.cancel().catch(()=>{});throw Error('RPC');}return JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await bytes(r,524288)));};
   let committed=false;
   try{
    const resolved=await rpc('naitea_resolve_appointment_link',{p_path:link});
@@ -116,17 +119,37 @@ export function createPublicAppointmentHandler({fetchImpl=globalThis.fetch}={}){
     if(!validService(s))return box('Accompagnement indisponible','Ce lien n’est plus actif.','',404);
     const start=url.searchParams.get('time')||'',choice=url.searchParams.get('slot')||'';
     if(start.length>50||choice.length>150)return fail(link,'Choisissez un créneau valide.');
-    const meta='<link rel="canonical" href="'+esc(url.origin+publicPath(link))+'"><meta property="og:title" content="'+esc(s.title)+'">';
+    const canonicalURL = url.origin + publicPath(link);
+    const modalities = [...new Set(s.modalities?.length ? s.modalities : available.flatMap(item => item.modalities))];
+    const modality = modalities.length === 1 ? modalities[0] : undefined;
+    const locationPublic = modality !== 'video' && modality !== 'phone';
+    let city = locationPublic ? s.booking_city : undefined;
+    const profileSlug = /^\/professionnelle\/([a-z0-9]+(?:-[a-z0-9]+)*)$/.exec(context?.policy?.profile_path || '')?.[1];
+    if (!city && locationPublic && profileSlug && !url.search && url.origin === 'https://naitea.fr') {
+     // Only reuse the city published for this service on the public profile.
+     const profile = await rpc('naitea_professional_family_page', { p_slug: profileSlug },
+      { signal: AbortSignal.timeout(1200) }).catch(() => null);
+     if (profile?.profile?.public_details_enabled === true && profile.profile.workshop_catalog_slug === profileSlug &&
+       Array.isArray(profile.services)) {
+      city = profile.services.find(service => service.id === context.offer_id && service.status === 'active')?.booking_city;
+     }
+    }
+    const seo = metadata.offer(canonicalURL, s, {
+     city, modality,
+     kind: 'Accompagnement', image: s.cover_path ? publicPath(link) + '/photo' : undefined,
+     imageAlt: s.cover_path ? 'Photo de présentation de ' + s.title : undefined, plain: description.plain,
+    });
     if(c.mode==='family'&&!['onsite','free'].includes(s.payment_mode||'onsite'))return box('Paiement en ligne bientôt disponible','Cet accompagnement demande un paiement en ligne. Contactez la professionnelle pour connaître les modalités possibles.','',423);
     if (request.method === 'GET' && c.mode === 'family' && !embed) {
-     const canonicalURL = url.origin + publicPath(link);
      setSchema?.(() => structuredData.appointmentNodes(canonicalURL, s, {
       image: s.cover_path ? canonicalURL + '/photo' : undefined,
       providerSlug: context?.policy?.profile_path?.split('/').at(-1), plain: description.plain,
-      modalities: available.flatMap(item => item.modalities),
+      modalities, area: city,
      }));
     }
-    return html(200,s.title,renderAppointmentForm(s,link,day,{...c,familyPolicy:context?.policy},crypto.randomUUID(),today,{month,availability:available},embed,start,choice,c.mode!=='family'&&reservationBillingEnabled(env)),meta,embed);
+    const related = request.method === 'GET' && !embed ? await searchRelated(url, env) : [];
+    const professionalPath = related.find(row => row.kind === 'professionnels')?.path;
+    return html(200,s.title,renderAppointmentForm(s,link,day,{...c,familyPolicy:context?.policy,professionalPath},crypto.randomUUID(),today,{month,availability:available},embed,start,choice,c.mode!=='family'&&reservationBillingEnabled(env)),embed,seo);
    }
    if(url.search||request.headers.get('origin')!==url.origin||(request.headers.get('content-type')||'').split(';')[0].trim().toLowerCase()!=='application/x-www-form-urlencoded')return fail(link,'Rouvrez le formulaire.',403);
    let f,details;try{f=new URLSearchParams(new TextDecoder('utf-8',{fatal:true}).decode(await bytes(request,8192)));if(c.mode==='family'&&[...new Set(f.keys())].some(k=>f.getAll(k).length!==1))throw Error();details=familyDetails(f);}catch{return fail(link,'Vérifiez votre prénom, nom et téléphone.');}

@@ -85,3 +85,37 @@
 .blog-table th {
   background: var(--paper);
 }
+
+.blog-cover {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-block: 24px;
+  border-radius: 16px;
+}
+
+.blog-author {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  margin-top: 40px;
+  padding: clamp(16px, 4vw, 24px);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--paper);
+}
+
+.blog-author-photo {
+  flex: 0 0 auto;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.blog-author-name {
+  font-weight: 600;
+}
+
+.blog-author-name + p {
+  margin-top: 8px;
+  color: var(--muted);
+}

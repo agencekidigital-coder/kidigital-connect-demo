@@ -97,8 +97,7 @@
   const capture = document.getElementById('capture-dialog');
   document.querySelectorAll('[data-capture]').forEach(button => button.addEventListener('click', () => {
     const preview = button.querySelector('img'), enlarged = document.getElementById('enlarged-capture');
-    const source = new URL(preview.currentSrc || preview.src);
-    enlarged.src = source.searchParams.get('url') || source.href; enlarged.alt = preview.alt;
+    enlarged.src = preview.dataset.fullSrc || preview.currentSrc || preview.src; enlarged.alt = preview.alt;
     document.getElementById('capture-title').textContent = button.dataset.captureLabel;
     videos.forEach(video => video.pause()); closeMenu();
     capture.showModal(); capture.scrollTop = 0; document.documentElement.classList.add('dialog-open');

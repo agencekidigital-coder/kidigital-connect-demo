@@ -1,5 +1,6 @@
 // Public marketing page. No account, contact, payment or database operation.
 const fs = require('node:fs'), path = require('node:path'), crypto = require('node:crypto');
+const { render: renderMetadata } = require('../server/public-metadata.cjs');
 const { homeGraph, serialize } = require('../server/structured-data.cjs');
 const templatePath = path.join(__dirname, '..', 'marketing', 'landing.html');
 function originFor(req, env) {
@@ -31,13 +32,17 @@ function createHandler({ env = process.env, readTemplate = () => fs.readFileSync
       return res.status(200).end(req.method === 'HEAD' ? undefined : content);
     }
     const summaryItems = ['Ateliers, rendez-vous et réservations en ligne.', 'Un CRM pour suivre vos familles.', 'Communication, bons cadeaux et facturation.'];
-    const summary = 'Naïtea, logiciel tout en 1 pour les pros de la périnatalité, de la parentalité et de la petite enfance. ' + summaryItems.join(' ') + ' Cet aperçu utilise des données fictives, sans paiement ni email réel.';
+    const summary = 'Naïtéa, logiciel tout en 1 pour les pros de la périnatalité, de la parentalité et de la petite enfance. ' + summaryItems.join(' ') + ' Cet aperçu utilise des données fictives, sans paiement ni email réel.';
     const schema = homeGraph(canonical, origin, summary);
-    const values = { ORIGIN: origin, CANONICAL: canonical, ROBOTS: 'noindex, nofollow', YEAR: new Intl.DateTimeFormat('fr-FR', { year: 'numeric', timeZone: 'Europe/Paris' }).format(new Date()), SUMMARY_ITEMS: summaryItems.map(text => '<li>' + text + '</li>').join(''), SCHEMA: serialize(schema) };
+    const seo = renderMetadata({
+      canonical, title: 'Logiciel de gestion périnatalité et parentalité',
+      description: 'Logiciel pour les professionnels de la périnatalité et de la parentalité. Gérez ateliers, réservations en ligne et suivi des familles. Liste d’attente ouverte.',
+    });
+    const values = { SEO: seo, ORIGIN: origin, CANONICAL: canonical, ROBOTS: 'noindex, nofollow', YEAR: new Intl.DateTimeFormat('fr-FR', { year: 'numeric', timeZone: 'Europe/Paris' }).format(new Date()), SUMMARY_ITEMS: summaryItems.map(text => '<li>' + text + '</li>').join(''), SCHEMA: serialize(schema) };
     let template = readTemplate();
     // Layout examples requested for review only. Never publish them as customer evidence.
     if (isProduction) template = template.replace(/<!-- preview-testimonials:start -->[\s\S]*?<!-- preview-testimonials:end -->/g, '');
-    const html = template.replace(/\{\{(ORIGIN|CANONICAL|ROBOTS|YEAR|SUMMARY_ITEMS|SCHEMA)\}\}/g, (_, key) => values[key]);
+    const html = template.replace(/\{\{(ORIGIN|CANONICAL|ROBOTS|YEAR|SUMMARY_ITEMS|SCHEMA|SEO)\}\}/g, (_, key) => values[key]);
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
     res.setHeader('ETag', '"' + crypto.createHash('sha256').update(html).digest('hex') + '"');

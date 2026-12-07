@@ -7,11 +7,13 @@ const { createHandler } = require('../api/landing.js');
 const ROOT = path.resolve(__dirname, '..');
 const OUTPUT = path.join(ROOT, 'dist', 'public');
 const PLACEHOLDER = 'https://naitea-render.invalid';
+const PRIVATE_CONFIG_NAME = /^(?:(?:config|credentials|secrets)\.(?:json|ya?ml)|(?:wrangler|package(?:-lock)?)\.jsonc?|.+\.(?:pem|key|p12|pfx))$/i;
 const EXTENSIONS = new Set(['.html', '.css', '.js', '.json', '.png', '.jpg', '.jpeg', '.webp', '.svg', '.ico', '.ttf', '.otf', '.woff', '.woff2', '.mp4', '.vtt', '.txt']);
 
 function copyAssets(source, destination, files) {
   for (const entry of fs.readdirSync(source, { withFileTypes: true })) {
     if (entry.name.startsWith('.')) continue;
+    if (PRIVATE_CONFIG_NAME.test(entry.name)) throw Error('Configuration ou clé refusée dans les ressources publiques.');
     const from = path.join(source, entry.name), to = path.join(destination, entry.name);
     if (entry.isSymbolicLink()) throw Error('Les liens symboliques ne sont pas des ressources publiques autorisées.');
     // Keep provenance notes and narration working files out of the hosted site.
@@ -107,6 +109,16 @@ naiteaLoadAuth();`);
   fs.writeFileSync(path.join(OUTPUT, 'index.html'), renderLanding());
   files.push('pro.html', 'index.html');
   for (const file of ['assets/beta-preview.js', 'assets/beta-preview.css']) if (!files.includes(file)) throw Error('Le verrouillage de l’aperçu est absent.');
+  const authors = require('../marketing/blog-authors.json');
+  for (const article of require('../marketing/blog-articles.json')) {
+    if (article.published === false) continue;
+    const author = article.author ?? (Object.hasOwn(authors, article.authorId) ? authors[article.authorId] : undefined);
+    for (const image of [article.cover, author?.photo]) {
+      if (image && !files.includes(image.path?.slice(1))) {
+        throw Error('Image de l’article absente des ressources publiques : ' + article.slug);
+      }
+    }
+  }
   const manifest = { mode: 'preview', businessData: 'fictional-browser-only', files: files.sort(), totalBytes: files.reduce((sum, f) => sum + fs.statSync(path.join(OUTPUT, f)).size, 0) };
   fs.writeFileSync(path.join(ROOT, 'dist', 'public-manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
   // The asset binding may omit Content-Length; the Worker needs exact lengths for seeking.
@@ -120,7 +132,8 @@ naiteaLoadAuth();`);
   const landingSources = ['marketing/landing.html', 'api/landing.js'];
   const contentHash = createHash('sha256');
   for (const file of landingSources) contentHash.update(fs.readFileSync(path.join(ROOT, file)));
-  let landingLastmod = contentHash.digest('hex') === '48bd98d6473ea9c562320a10b53793f15b054e8ef845e1f5afa8a2b34ccfea26'
+  const landingFingerprint = contentHash.digest('hex');
+  let landingLastmod = landingFingerprint === '1aaee8778d4eda9449125712c2c0396457f5de7042ef7698c237d8063d38b391'
     ? '2026-12-06T13:41:35Z' : null;
   try {
     const git = args => execFileSync('git', args,
@@ -130,7 +143,7 @@ naiteaLoadAuth();`);
       landingLastmod = git(['log', '-1', '--format=%cI', '--', ...landingSources]) || null;
     }
   } catch {}
-  fs.writeFileSync(path.join(ROOT,'dist','build-info.json'),JSON.stringify({commit, landingLastmod})+'\n');
+  fs.writeFileSync(path.join(ROOT,'dist','build-info.json'),JSON.stringify({commit, landingLastmod, landingFingerprint})+'\n');
   return manifest;
 }
 if (require.main === module) {

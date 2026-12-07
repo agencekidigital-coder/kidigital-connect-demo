@@ -51,3 +51,40 @@ test('homepage describes the application without a fabricated price or aggregate
   assert.equal(nodes.filter(node => node['@type'] === 'VideoObject').length, 2);
   assert(nodes.every(node => !node.offers && !node.aggregateRating && !node.isAccessibleForFree));
 });
+
+test('editorial timestamps are explicit and a known calendar day carries no invented hour', () => {
+  const { isCalendarDate, isZonedTimestamp, parisCalendarDate } = require('../server/publication-dates.cjs');
+  const { articleNodes } = require('../server/structured-data.cjs');
+  assert.equal(parisCalendarDate('2026-12-05T23:10:30Z'), '2026-12-06');
+  assert.equal(isCalendarDate('2026-02-29'), false);
+  assert.equal(isCalendarDate('2028-02-29'), true);
+  assert.equal(isZonedTimestamp('2026-12-06T15:05:18+01:00'), true);
+  assert.equal(isZonedTimestamp('2026-12-06T14:05:18Z'), true);
+  for (const invalid of ['2026-12-06', '2026-12-06T15:05:18', '2026-02-31T15:05:18Z', '2026-12-06T24:00:00Z']) {
+    assert.equal(isZonedTimestamp(invalid), false, invalid);
+  }
+  const url = 'https://naitea.fr/blog/article-test';
+  const base = { date: '2026-12-06', title: 'Article test', description: 'Exemple' };
+  const [dayOnly] = articleNodes(url, base);
+  assert.equal(dayOnly.datePublished, '2026-12-06');
+  assert.equal(dayOnly.dateModified, undefined);
+  const [precise] = articleNodes(url, { ...base, publishedAt: '2026-12-06T15:05:18+01:00', modifiedAt: '2026-12-07T10:00:00Z' });
+  assert.equal(precise.datePublished, '2026-12-06T15:05:18+01:00');
+  assert.equal(precise.dateModified, '2026-12-07T10:00:00Z');
+});
+
+test('article and author profile share a Person identifier and only declare supplied images', () => {
+  const { articleNodes, authorPageNodes } = require('../server/structured-data.cjs');
+  const author = { slug: 'camille-exemple', name: 'Camille Exemple', bio: 'Présentation publique.',
+    pagePath: '/blog/auteurs/camille-exemple', photo: { path: '/assets/blog/portrait.webp', alt: 'Portrait de Camille' } };
+  const [article] = articleNodes('https://naitea.fr/blog/article', {
+    title: 'Article', author, cover: { path: '/assets/blog/couverture.webp', alt: 'Une illustration éditoriale' },
+  });
+  const [profile, person] = authorPageNodes('https://naitea.fr' + author.pagePath, author);
+  assert.equal(article.author['@type'], 'Person');
+  assert.deepEqual(article.author, person);
+  assert.equal(profile.mainEntity['@id'], person['@id']);
+  assert.equal(article.image, 'https://naitea.fr/assets/blog/couverture.webp');
+  const [withoutCover] = articleNodes('https://naitea.fr/blog/article', { author });
+  assert.equal(withoutCover.image, undefined);
+});

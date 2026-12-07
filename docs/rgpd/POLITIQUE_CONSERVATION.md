@@ -1,6 +1,6 @@
 # Conservation, effacement et réversibilité
 
-Politique proposée, non activée en production. Aucun effacement de données réelles autorisé par le simple déploiement. L’exploitante et les professionnelles doivent justifier les durées ; les valeurs techniques ne remplacent pas cette décision.
+Les règles familles (douze mois sans activité) et sauvegardes (sept jours maximum) sont confirmées par Laureen le 7 décembre 2026. Les purges automatiques ne sont pas activées en production. Aucun effacement de données réelles autorisé par le simple déploiement. L’exploitante et les professionnelles doivent justifier les durées ; les valeurs techniques ne remplacent pas cette décision.
 
 | Données | Règle préparée / proposition | Limite et validation |
 |---|---|---|
@@ -14,7 +14,7 @@ Politique proposée, non activée en production. Aucun effacement de données r�
 | Journal RGPD | Défaut 365 jours, plage 90–1095 ; purge par lots de 100 | Accès restreint, sans coordonnées ni contenu du dossier |
 | Preuves de contrats et consentements | Document, empreinte, identifiant, date, retrait | Durée finale et règles probatoires à valider ; aucune destruction automatique des versions publiées |
 | Factures comptables réelles | Archivage légal isolé selon obligations applicables | Généralement 10 ans pour documents comptables à vérifier avec le conseil ; les factures TEST actuelles ne deviennent pas légalement obligatoires du seul fait de leur nom |
-| Sauvegardes | Artifacts GitHub configurés 7 jours ; copies téléchargées inconnues | Déterminer le maximum toutes copies comprises avant d’activer l’effacement ; intégrations Auth/Storage et snapshots fournisseur à inclure |
+| Sauvegardes | Artifacts GitHub configurés 7 jours ; durée maximale de 7 jours confirmée aussi pour les copies téléchargées | Déterminer le maximum toutes copies comprises avant d’activer l’effacement ; intégrations Auth/Storage et snapshots fournisseur à inclure |
 | Marqueur de non-restauration | backup_max_days + 30 jours après effacement | Appliquer les marqueurs avant réouverture d’une restauration ; identifiant pseudonyme, pas une anonymisation irréversible |
 
 ## Mécanisme préparé
@@ -35,4 +35,4 @@ La migration de préparation `20261206203419_privacy_conference_links` ajoute le
 
 Après retrait d’un lien WhatsApp, le lien brut et son association au rendez-vous sont supprimés ; une empreinte technique anti-réutilisation demeure dans le stock privé pour empêcher qu’un ancien lien soit réattribué. Elle ne contient pas l’identité de la famille et n’est pas incluse dans l’export famille. Sa finalité est la sécurité des rendez-vous ; sa conservation suit celle du compte professionnel, avec revue lors de sa clôture. Ce résidu n’est pas présenté comme une anonymisation générale du dossier. Les copies déjà transmises par email et calendrier relèvent d’un examen distinct.
 
-Les copies lisibles sur ordinateur et Drive personnel ont été confirmées par Laureen. Leur remplacement, les versions/corbeilles et leur durée maximale restent à traiter selon SECURISER_SAUVEGARDES.md. La rotation de 7 jours pour les téléchargements est une proposition à confirmer, pas un réglage constaté. Le délai des marqueurs anti-restauration ne peut pas être fixé à partir des seuls 7 jours d’artifacts GitHub.
+Les copies lisibles sur ordinateur et Drive personnel ont été confirmées par Laureen. Leur remplacement, les versions/corbeilles et leur durée maximale restent à traiter selon SECURISER_SAUVEGARDES.md. La rotation de 7 jours pour les téléchargements est confirmée par Laureen le 7 décembre ; son exécution sur le poste/Drive n’a pas été contrôlée directement par ce chantier. Le délai des marqueurs anti-restauration ne peut pas être fixé à partir des seuls 7 jours d’artifacts GitHub.

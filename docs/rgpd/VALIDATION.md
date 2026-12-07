@@ -8,8 +8,8 @@ Notes logistiques fermées, champs participant/âge et motifs d’annulation con
 
 ## Vérifié localement
 
-- 516 tests Node réussis ; contrôles d’origine, données d’entrée, modèle d’accès, authentification, portail et refus d’abus compris.
-- 21 groupes de contrôles SQL isolés sur le schéma historique complet et les six migrations RGPD préparées, données uniquement synthétiques : isolation, MFA, liens et sessions, consentements/retrait, versions immuables, concurrence des réglages, support temporaire, export/effacement/conservation des liens de visio, prolongation après notification, gels, restrictions et effacement contrôlé, preuves de réservation atomiques, refus de formulaire obsolète, échéances de fin de mois/heure de Paris, retour arrière sans perte de preuve.
+- 529 tests Node réussis ; contrôles d’origine, données d’entrée, modèle d’accès, authentification, portail et refus d’abus compris.
+- 23 groupes de contrôles SQL isolés sur le schéma historique complet et les sept migrations RGPD préparées, données uniquement synthétiques : isolation, MFA, liens et sessions, consentements/retrait, versions immuables, concurrence des réglages, support temporaire, export/effacement/conservation des liens de visio, prolongation après notification, gels, restrictions et effacement contrôlé, preuves de réservation atomiques, refus de formulaire obsolète, échéances de fin de mois/heure de Paris, retour arrière sans perte de preuve.
 - Parcours de confidentialité à 1440, 390 et 320 pixels : lecture échappée des documents, règles accessibles, fragment secret retiré, accord marketing décoché, enregistrement et retrait, absence de token dans les stockages locaux et absence de débordement horizontal.
 - Non-régression navigateur : édition/publication/IA des offres (1440/390), réservation et réglages familles (1440/390/320), connexion/déconnexion Google et contrôles de disponibilité (1440/390/320). Build Cloudflare dry-run réussi. Matrice historique d’admission et révocation réussie. Tous les prestataires sont simulés dans les tests.
 
@@ -32,3 +32,11 @@ Ce chantier fournit une base concrète à relire et déployer par étapes. Il ne
 ## Complément du 6 décembre
 
 L’intégration sur la version applicative `9dd6f85` conserve WhatsApp, la liste d’attente de lancement et les nouvelles routes. Les limiteurs du formulaire de lancement et des droits RGPD ont des espaces distincts. Les 9 groupes SQL WhatsApp et le navigateur confidentialité à 1440/390/320 pixels sont vérifiés en données fictives. Les services et contrats de compte restant à vérifier sont détaillés dans PREUVES_PRESTATAIRES.md ; les étapes ordinateur/Drive dans SECURISER_SAUVEGARDES.md. La preuve synthétique ne valide pas la clé privée de récupération de Laureen ni une reprise complète des services Auth/Storage hébergés.
+
+## État de préparation du 7 décembre
+
+Le correctif privé des sauvegardes est fusionné (e36b02c) et les nouveaux cycles base/fichiers/configuration ont réussi. Laureen confirme les règles 12 mois / 7 jours / 15 jours. La version d’application 42c8bfd est intégrée ; les six textes destinés à la bêta ne contiennent plus de champs à compléter, mais restent des brouillons non publiés dans la base. Les CGV des abonnements et la prospection générale restent en projet.
+
+Une ouverture réservée à la fondatrice est préparée pour les documents, avec contrôle du rôle et de la double authentification en base. Les tests de ce mode vérifient que le portail public/pro, les incidents et les tâches planifiées restent fermés et que les réservations WhatsApp existantes fonctionnent. Les 23 groupes passent aussi sur PostgreSQL 17 natif, avec Auth/Storage synthétiques ; cela ne valide pas les services hébergés complets. La migration, les brouillons et ce mode ne sont pas encore appliqués à la production. La première bascule à autoriser est détaillée dans DEPLOIEMENT.md et ACTIVER_PREPARATION.sql.
+
+L’advisor de sécurité de production consulté avant bascule conserve un avertissement : protection des mots de passe compromis désactivée. Aucun abonnement ni réglage de compte payant n’a été modifié. La revue des preuves de compte et des transferts reste distincte des tests techniques ; aucune attestation RGPD/HDS globale n’est produite.

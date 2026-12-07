@@ -12,7 +12,7 @@ async function legacy(db){
  create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz,deleted_at timestamptz,banned_until timestamptz,is_anonymous boolean default false,raw_user_meta_data jsonb default '{}',raw_app_meta_data jsonb default '{}');
  create table auth.sessions(id uuid primary key,user_id uuid references auth.users(id),aal text default 'aal1',not_after timestamptz);
  create table auth.mfa_factors(id uuid primary key,user_id uuid references auth.users(id),status text,factor_type text);
- create table storage.objects(id uuid primary key default gen_random_uuid(),bucket_id text,name text,owner uuid,owner_id text);
+ create table storage.objects(id uuid primary key default gen_random_uuid(),bucket_id text,name text,owner uuid,owner_id text,updated_at timestamptz not null default now());
  alter table storage.objects enable row level security;
  grant select,insert,update,delete on storage.objects to authenticated;
  grant select on storage.objects to anon;

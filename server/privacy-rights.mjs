@@ -5,6 +5,7 @@ const HEX=/^[a-f0-9]{64}$/,BEARER=/^Bearer [A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za
 export const DOCUMENTS=['cgu_pro','cgu_famille','cgv_pro','dpa','privacy','cookies','mentions_legales','marketing'];
 const KINDS=['access','rectification','portability','erasure','restriction','objection','marketing'];
 export const privacyEnabled=env=>env.NAITEA_PRIVACY_ENABLED==='true'&&env.NAITEA_AUTH_ENABLED==='true'&&env.NAITEA_COHORT_ACCESS_ENABLED==='true'&&!!publicConfig.readPublicConfig(env);
+export const privacyAdminPreparationEnabled=env=>env.NAITEA_PRIVACY_ADMIN_PREPARATION_ENABLED==='true'&&env.NAITEA_AUTH_ENABLED==='true'&&env.NAITEA_COHORT_ACCESS_ENABLED==='true'&&!!publicConfig.readPublicConfig(env);
 const obj=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
 const exact=(v,ks)=>obj(v)&&Object.keys(v).length===ks.length&&ks.every(k=>Object.hasOwn(v,k));
 const str=(v,max,min=0)=>typeof v==='string'&&v.length>=min&&v.length<=max&&!/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(v);
@@ -45,7 +46,8 @@ export function createPrivacyHandler({fetchImpl=globalThis.fetch}={}){return asy
  const url=new URL(request.url),path=url.pathname;
  const respond=(status,value,extra={})=>new Response(JSON.stringify(value),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'private, no-store',Pragma:'no-cache','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff',Vary:'Authorization',...extra}});
  const fail=(status,code)=>respond(status,{code,error:messages[code]||'Cette opération n’a pas abouti. Actualise ou contacte contact@naitea.fr.'});
- if(!privacyEnabled(env))return fail(423,'PRIVACY_DISABLED');
+ const enabled=privacyEnabled(env),adminPreparation=privacyAdminPreparationEnabled(env)&&['/api/privacy/admin','/api/privacy/admin/command'].includes(path);
+ if(!enabled&&!adminPreparation)return fail(423,'PRIVACY_DISABLED');
  if(!['GET','POST'].includes(request.method))return fail(405,'METHOD_NOT_ALLOWED');
  if(url.search||request.headers.get('sec-fetch-site')==='cross-site'||request.headers.get('origin')&&request.headers.get('origin')!==url.origin||request.method==='POST'&&request.headers.get('origin')!==url.origin)return fail(403,'ORIGIN_FORBIDDEN');
  let input;
@@ -89,7 +91,7 @@ export function createPrivacyHandler({fetchImpl=globalThis.fetch}={}){return asy
   else if(path==='/api/privacy/export'&&request.method==='GET'){name='naitea_privacy_export';download=true;}
   else if(/^\/api\/privacy\/document\/[a-z_]+$/.test(path)&&request.method==='GET'&&DOCUMENTS.includes(path.split('/').pop())){name='naitea_privacy_document';args={p_kind:path.split('/').pop()};}
   else if(path==='/api/privacy/command'&&request.method==='POST'&&privacyCommandInput(input)){name='naitea_privacy_command';args={p_action:input.action,p_data:input.data,p_key:input.requestId};}
-  else if(path==='/api/privacy/admin/command'&&request.method==='POST'&&exact(input,['action','data'])&&['save_document','publish_document','incident','incident_update'].includes(input.action)&&obj(input.data)){name='naitea_privacy_admin_command';args={p_action:input.action,p_data:input.data};}
+  else if(path==='/api/privacy/admin/command'&&request.method==='POST'&&exact(input,['action','data'])&&(enabled?['save_document','publish_document','incident','incident_update']:['save_document','publish_document']).includes(input.action)&&obj(input.data)){name='naitea_privacy_admin_command';args={p_action:input.action,p_data:input.data};}
   else if(path==='/api/privacy/family-action'&&request.method==='POST'&&exact(input,['id','version','action','changes','supportGrant'])&&id(input.id)&&id(input.version)&&['erasure_preview','erase','restrict','rectify'].includes(input.action)&&obj(input.changes)&&(input.supportGrant===null||id(input.supportGrant))){name='naitea_privacy_family_action';args={p_id:input.id,p_version:input.version,p_action:input.action,p_changes:input.changes,p_support:input.supportGrant};}
   else return fail(400,'PRIVACY_INVALID');
   const value=await rpc(name,args,download?8*1024*1024:1048576);if(value?.ownerId&&value.ownerId.toLowerCase()!==user.id.toLowerCase())return fail(503,'PRIVACY_UNAVAILABLE');

@@ -153,7 +153,7 @@ test('the blog is reachable from the landing and previews stay out of search', a
   assert.equal(article.headers.get('X-Robots-Tag'), 'noindex, nofollow');
   const articleHtml = await article.text();
   assert.match(articleHtml, /<h1>Logiciel de gestion périnatalité : la définition claire<\/h1>/);
-  assert.match(articleHtml, /<title>Logiciel de gestion périnatalité : définition<\/title>/);
+  assert.match(articleHtml, /<title>Logiciel de gestion périnatalité : définition \| Naïtéa<\/title>/);
   assert.match(articleHtml, /name="description" content="Logiciel de gestion périnatalité : définition, fonctionnement et usage pour sages-femmes, doulas et accompagnants parentaux\."/);
   assert.match(articleHtml, /<a href="https:\/\/vokko\.fr\/">Vokko<\/a>/);
   const live = path => worker.fetch(new Request('https://naitea.fr' + path), environment(), {});
@@ -301,6 +301,7 @@ test('the canonical production sitemap and HTML share eligibility with the serve
   const get = (p, method = 'GET', origin = 'https://naitea.fr') =>
     worker.fetch(new Request(origin + p, { method }), env, { waitUntil() {} });
   const workshop = '/atelier/massage-bebe';
+  const profile = '/professionnelle/cabinet-public';
   const { policy: fixturePolicy } = await import('./helpers/family-booking-fixture.mjs');
   const graphs = html => [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)]
     .map(match => JSON.parse(match[1])['@graph']);
@@ -323,8 +324,14 @@ test('the canonical production sitemap and HTML share eligibility with the serve
       });
       return Response.json({ rows: [], counts: {} });
     }
+    if (name === 'naitea_public_directory') return Response.json([
+      { path: profile, name: 'Cabinet <Public>', job: 'Doula', city: 'Lille' },
+    ]);
+    if (name === 'naitea_search_related') return Response.json(listed ? [
+      { path: profile, kind: 'professionnels', id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb' },
+    ] : []);
     if (name === 'naitea_public_workshop_slug') return Response.json({
-      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', slug: 'massage-bebe', title: 'Massage bébé',
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', slug: 'massage-bebe', title: 'Massage bébé', business_name: 'Cabinet Public',
       starts_at: '2099-12-10T10:00:00Z', duration_label: '1 h 30', capacity: 6, price_cents: 0,
       modality: 'venue', venue_name: 'Maison des familles', venue_street: '1 rue Fictive',
       venue_city: 'Lille', venue_postal_code: '59000', payment_mode: 'free',
@@ -335,6 +342,18 @@ test('the canonical production sitemap and HTML share eligibility with the serve
     if (name === 'naitea_available_workshop_seats') return Response.json(seats);
     throw Error('Unexpected mocked call: ' + name);
   });
+  const directory = await get('/professionnelles');
+  assert.equal(directory.status, 200);
+  assert.equal(directory.headers.get('X-Robots-Tag'), null);
+  const directoryHTML = await directory.text();
+  assert(directoryHTML.includes('href="' + profile + '">Cabinet &lt;Public&gt;'));
+  assert.match(directoryHTML, /rel="canonical" href="https:\/\/naitea.fr\/professionnelles"/);
+  assert.equal((await get('/professionnelles?embed=1')).status, 423);
+  assert.equal((await get('/professionnelles', 'GET', 'https://preview.workers.dev')).status, 404);
+  const key = env.NAITEA_INDEXNOW_KEY;
+  const verification = await get('/' + key + '.txt');
+  assert.equal(verification.status, 200);
+  assert.equal(await verification.text(), key);
   const robots = await get('/robots.txt');
   assert.match(await robots.text(), /Sitemap: https:\/\/naitea.fr\/sitemap.xml/);
   const sitemap = await get('/sitemap.xml');
@@ -357,8 +376,12 @@ test('the canonical production sitemap and HTML share eligibility with the serve
     assert.deepEqual(duplicateGraphs, []);
     assert.equal(new Set(nodes.map(node => node['@id'])).size, nodes.length);
     if (p === '/') {
-      assert.deepEqual(nodes.map(node => node['@type']), ['Organization', 'WebSite', 'WebPage', 'WebApplication', 'VideoObject', 'VideoObject']);
+      assert(html.includes('href="/professionnelles"'));
+      assert(html.includes('href="/blog/logiciel-gestion-perinatalite-definition"'));
+      assert.equal(nodes.find(node => node['@type'] === 'Person').name, 'Laureen Deman');
+      assert.deepEqual(nodes.map(node => node['@type']), ['Organization', 'Person', 'WebSite', 'WebPage', 'WebApplication', 'VideoObject', 'VideoObject']);
     } else {
+      assert(html.includes('href="' + profile + '"'));
       assert.equal(nodes[0]['@type'], 'Event');
       assert.equal(nodes[0].endDate, '2099-12-10T11:30:00.000Z');
       assert.equal(nodes[0].offers.availability, 'https://schema.org/InStock');
@@ -395,4 +418,66 @@ test('the canonical production sitemap and HTML share eligibility with the serve
   offline = true;
   assert.equal((await get('/sitemap.xml')).status, 503);
   assert.equal((await get('/')).headers.get('X-Robots-Tag'), null);
+});
+
+test('landing asset variants are public, immutable and do not alter HTML or private caching', async () => {
+  const page = await request('/');
+  const html = await page.text();
+  assert.equal(page.headers.get('Cache-Control'), 'no-store');
+  assert.equal((html.match(/fetchpriority="high"/g) || []).length, 1);
+  assert.match(html, /data-full-src="\/assets\/landing\/outil-ateliers\.png"/);
+  assert.equal((html.match(/<video loading="lazy"[^>]+preload="none"/g) || []).length, 2);
+  assert.doesNotMatch(html, /\/_vercel\/image\?/);
+  const variants = new Set(html.match(/\/assets\/landing\/optimized\/[a-zA-Z0-9-]+\.[a-f0-9]{12}\.(?:webp|png|woff2)/g));
+  assert(variants.size >= 45);
+  for (const asset of variants) assert(manifest.files.includes(asset.slice(1)), asset);
+  const asset = [...variants][0];
+  const response = await request(asset);
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('Cache-Control'), 'public, max-age=31536000, immutable');
+  assert.equal((await request('/api/account')).headers.get('Cache-Control'), 'private, no-store');
+});
+
+test('sensitive paths return a generic miss without reaching the public asset binding', async () => {
+  const paths = ['.env.local', '.env.production.local', '.git/config', '.git/HEAD',
+    '.netrc', '.docker/config.json', 'config.json', 'config.yml'];
+  for (const file of paths) {
+    const response = await request('/' + file, {
+      ASSETS: { fetch() { assert.fail('Unexpected asset lookup'); } },
+    });
+    assert.equal(response.status, 404, file);
+    assert.equal(await response.text(), 'Page introuvable.');
+    assert.equal(response.headers.get('Cache-Control'), 'no-store');
+    assert(!manifest.files.some(asset => asset === file || asset.endsWith('/' + file)));
+  }
+});
+
+test('public browser payloads lack known privileged credential formats', () => {
+  const patterns = [
+    /\bsb_secret_[a-z\d_-]{20,}/i,
+    /\b(?:sk|rk)_(?:live|test)_[a-z\d]{16,}/i,
+    /\bwhsec_[a-z\d]{16,}/i,
+    /\b(?:sk-proj-|xkeysib-)[a-z\d_-]{20,}/i,
+    /-----BEGIN (?:[A-Z]+ )?PRIVATE KEY-----/,
+  ];
+  for (const file of manifest.files.filter(file => /\.(?:html|js|json)$/.test(file))) {
+    const source = fs.readFileSync(path.join(OUTPUT, file), 'utf8');
+    assert(!patterns.some(pattern => pattern.test(source)), 'Format de clé privée trouvé dans ' + file);
+    for (const [jwt] of source.matchAll(/\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b/g)) {
+      let role;
+      try { role = JSON.parse(Buffer.from(jwt.split('.')[1], 'base64url')).role; } catch {}
+      assert.notEqual(role, 'service_role', 'JWT privilégié trouvé dans ' + file);
+    }
+  }
+});
+
+test('landing images have an alt and the enlarged capture inherits explanatory text at runtime', () => {
+  const html = fs.readFileSync(path.join(OUTPUT, 'index.html'), 'utf8');
+  const images = [...html.matchAll(/<img\b[^>]*>/gi)].map(match => match[0]);
+  assert(images.length > 0);
+  assert(images.every(image => /\s+alt\s*=/.test(image)));
+  for (const [, markup] of html.matchAll(/(<button[^>]+data-capture="[^"]+"[^>]*>\s*<img[^>]+>)/g)) {
+    assert.match(markup, /\salt="[^"]+"/);
+  }
+  assert.match(fs.readFileSync(path.join(OUTPUT, 'assets/landing/landing.js'), 'utf8'), /enlarged\.alt\s*=\s*preview\.alt/);
 });
