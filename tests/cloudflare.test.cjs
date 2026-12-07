@@ -17,6 +17,14 @@ function environment(extra = {}) {
 }
 const request = (p, env, method = 'GET') => worker.fetch(new Request('https://naitea-beta.example' + p, { method }), environment(env), { waitUntil() {} });
 
+test('only the production marketing landing receives the tracking switch; shared, account and preview pages never do', async () => {
+ const env=environment({NAITEA_ENVIRONMENT:'production',NAITEA_LANDING_TRACKING_ENABLED:'true'}),ctx={waitUntil(){}};
+ for(const p of ['/','/decouvrir']){const r=await worker.fetch(new Request('https://naitea.fr'+p),env,ctx);assert.equal(r.status,200);assert.match(await r.text(),/name="naitea-landing-tracking" content="enabled"/);assert.match(r.headers.get('Content-Security-Policy'),/connect-src[^;]*clarity/);assert.equal(r.headers.get('Referrer-Policy'),'no-referrer');}
+ for(const url of ['https://naitea-beta.example/','https://naitea.fr/pro','https://naitea.fr/familles','https://naitea.fr/?vue=parents','https://naitea.fr/connexion.html']){const r=await worker.fetch(new Request(url),env,ctx);assert.doesNotMatch(await r.text(),/name="naitea-landing-tracking" content="enabled"/);}
+ const disabled=await worker.fetch(new Request('https://naitea.fr/'),environment({NAITEA_ENVIRONMENT:'production'}),ctx);assert.doesNotMatch(await disabled.text(),/name="naitea-landing-tracking" content="enabled"/);
+ const legal=await worker.fetch(new Request('https://naitea.fr/confidentialite-landing'),env,ctx);assert.equal(legal.status,200);assert.match(legal.headers.get('Content-Security-Policy'),/default-src 'none'/);assert.doesNotMatch(await legal.text(),/<script/);
+});
+
 test('configuration beta closes family and financial routes before handlers even with pilot flags present',async()=>{
   const env={NAITEA_BETA_SETUP_ONLY:'true',NAITEA_AUTH_ENABLED:'true',NAITEA_PROFILE_ENABLED:'true',NAITEA_WORKSHOPS_ENABLED:'true',NAITEA_COHORT_ACCESS_ENABLED:'true',NAITEA_PUBLICATION_ENABLED:'true',NAITEA_BOOKINGS_ENABLED:'true',NAITEA_STRIPE_TEST_ENABLED:'true',NAITEA_WORKSHOP_CHECKOUT_TEST_ENABLED:'true',SUPABASE_URL:'https://exampleproject.supabase.co',SUPABASE_PUBLISHABLE_KEY:'sb_publishable_'+'p'.repeat(30)};
   const flags=await(await request('/api/deployment',env)).json();

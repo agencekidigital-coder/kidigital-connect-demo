@@ -7,6 +7,7 @@
       let bookingDraft = {}, draftKey = '', connection = { configured: false, connected: false }, googleReviews = [], selectedLocation = '', loadedReviewLocation = '', busy = false, workshopAI = false;
       const googleReplyDrafts = new Map();
       let chatContext = {}, chatHistory = [], chatOpen = false;
+      let giftCropper = null, giftImageDraft = {}, giftImageBusy = false, giftImageFailed = false, giftEditRevision = 0;
       const local = () => state().berceau;
       // Upgrade only unchanged stock offers from older local demos. User-defined modes stay intact.
       const seed = state().offers.find(o => o.id === 'o1' && o.title === 'Accompagnement post-partum' && o.description === 'Présence et soutien à domicile pour traverser les premières semaines sereinement.' && !o.modalities);
@@ -135,7 +136,34 @@
       }
       function readDesign() {
         const form = document.getElementById('naiteaGiftDesign');
-        return T.giftDesign({ ...local().giftDesign, ...Object.fromEntries(new FormData(form)) }, state().brand);
+        return T.giftDesign({ ...local().giftDesign, ...giftImageDraft, ...Object.fromEntries(new FormData(form)) }, state().brand);
+      }
+      function mountGiftCropper() {
+        const form = document.getElementById('naiteaGiftDesign'); if (!form || !root.NaiteaImageCropper) return;
+        giftCropper?.dispose(); giftImageDraft = {}; giftImageBusy = giftImageFailed = false; giftEditRevision++;
+        const host = document.createElement('div'), status = form.querySelector('#naiteaGiftDesignStatus'), identity = state();
+        form.querySelector('.inputgrid').after(host);
+        const current = () => form.isConnected && state() === identity && deps.mode() === 'pro' && deps.page() === 'cadeaux';
+        giftCropper = root.NaiteaImageCropper.create({ host, ratio: 560 / 1100, label: 'Recadrer la photo du bon cadeau', isCurrent: current,
+          onChange: async (blob, { pending }) => {
+            const n = ++giftEditRevision; giftImageBusy = pending; giftImageFailed = !pending && !blob;
+            status.textContent = pending ? 'Préparation du cadrage…' : '';
+            if (!blob) return;
+            giftImageBusy = true;
+            const reader = new FileReader();
+            reader.onload = () => { if (!current() || n !== giftEditRevision) return; giftImageDraft.photo = reader.result; giftImageBusy = giftImageFailed = false; status.textContent = 'Cadrage prêt. Enregistre ton modèle pour le conserver.'; updateGiftPreview(); };
+            reader.onerror = () => { if (current() && n === giftEditRevision) { giftImageBusy = false; giftImageFailed = true; status.textContent = 'Photo non préparée. Réessaie avec un autre fichier.'; } };
+            reader.readAsDataURL(blob);
+          }, onError: error => { if (current()) status.textContent = error.message; }
+        });
+        const recrop = document.createElement('button'); recrop.type = 'button'; recrop.className = 'btn secondary'; recrop.textContent = 'Recadrer la photo actuelle'; recrop.hidden = !readDesign().photo;
+        host.before(recrop);
+        recrop.addEventListener('click', async () => {
+          const n = ++giftEditRevision; recrop.disabled = true; giftImageBusy = true;
+          try { const response = await fetch(readDesign().photo); if (!response.ok) throw Error('Photo indisponible. Choisis un nouveau fichier.'); const blob = await response.blob(); if (!current() || n !== giftEditRevision) return; await giftCropper.setSource(blob); }
+          catch (error) { if (current() && n === giftEditRevision) { giftImageBusy = false; giftImageFailed = true; status.textContent = error.message; } }
+          finally { if (current()) recrop.disabled = false; }
+        });
       }
       function previewGift() { return { recipient: 'Camille', valueCents: 6000, code: 'DEMO-EXEMPLE', message: 'Un instant à partager ensemble.', offerTitle: state().offers[0]?.title || 'Accompagnement individuel', offerId: state().offers[0]?.id || 'exemple', expiresAt: B.expiresInMonths(new Date(), 12) }; }
       function updateGiftPreview() { const node = document.getElementById('naiteaGiftDesignPreview'); if (node) node.innerHTML = giftCard(previewGift(), readDesign()); }
@@ -237,13 +265,14 @@
       }
       function afterRender() {
         addPictograms(); chatPanel();
+        if (giftCropper && !giftCropper.host.isConnected) { giftCropper.dispose(); giftCropper = null; giftImageDraft = {}; giftEditRevision++; giftImageBusy = giftImageFailed = false; }
         // Put working hours before the rest of the public-profile content editor.
         const hours = document.querySelector('.v11-opening-hours'), details = document.querySelector('.v12-profile-editor'); if (hours && details) details.before(hours);
         if (details && !document.getElementById('naiteaPublicContactSettings')) details.insertAdjacentHTML('afterend', `<section id="naiteaPublicContactSettings" class="card"><div class="naitea-section-title">${icon('messagerie')}<h2>Les échanges sur ma fiche</h2></div><form id="naiteaChatSettings"><label class="checkline"><input type="checkbox" name="enabled" ${local().chatEnabled !== false ? 'checked' : ''}> Afficher l’assistant d’informations sur ma fiche</label><p class="fine">L’assistant répond sur tes offres et informations pratiques. Il ne donne pas de conseil médical. Les questions restent dans la page, sans enregistrement.</p><p>Les demandes de contact préparent un email à ton adresse professionnelle ; une copie du message de démonstration reste accessible dans ton profil.</p><button type="submit" class="btn secondary">Enregistrer</button></form></section>`);
         document.querySelector('.v11-google-help')?.remove();
         const google = document.querySelector('.v10-google-connect'); if (google && !google.querySelector('#naiteaGoogleConnection')) { google.innerHTML = googleConnectionHTML(); paintGoogleStatus(); }
         const manualReply = document.querySelector('#berceauReviewAssistant'); if (manualReply && !manualReply.dataset.secondary) { manualReply.dataset.secondary = '1'; const heading = manualReply.querySelector('h2'); if (heading) heading.textContent = 'Brouillons et avis de démonstration'; manualReply.querySelectorAll('p').forEach(p => p.remove()); manualReply.insertAdjacentHTML('afterbegin', '<p class="fine">Pour les avis réels de ton établissement, utilise la connexion Google ci-dessus. Tu peux aussi préparer un brouillon à partir d’un exemple fictif.</p>'); }
-        if (deps.mode() === 'pro' && deps.page() === 'cadeaux' && !document.getElementById('naiteaGiftDesign')) { document.querySelector('.berceau-gift-list')?.insertAdjacentHTML('beforebegin', giftDesignEditor() + embedPanel()); updateGiftPreview(); }
+        if (deps.mode() === 'pro' && deps.page() === 'cadeaux' && !document.getElementById('naiteaGiftDesign')) { document.querySelector('.berceau-gift-list')?.insertAdjacentHTML('beforebegin', giftDesignEditor() + embedPanel()); mountGiftCropper(); updateGiftPreview(); }
         const oldGiftLink = document.getElementById('berceauGiftLink'); if (oldGiftLink) { const label = oldGiftLink.closest('label'); label?.nextElementSibling?.remove(); const note = label?.nextElementSibling; if (note?.classList.contains('fine')) note.textContent = 'Retrouve les liens et les codes iframe dans « Ajouter les bons cadeaux à mon site » ci-dessous.'; label?.remove(); }
         const calendar = document.getElementById('berceauCalendar'); if (calendar && !calendar.querySelector('[data-platform="calendar-manage"]')) calendar.insertAdjacentHTML('beforeend', `<hr><h3>Inscrits dans mon agenda</h3><p>Prépare une liste privée pour chaque atelier. Les invitations aux familles se choisissent séparément.</p>${button('calendar-manage', 'Gérer les ateliers et les inscrits')}`);
         document.querySelectorAll('.v8-appointment').forEach(card => {
@@ -298,7 +327,7 @@
       function calendarPreview() { const { event, payload } = calendarDraft(); document.getElementById('naiteaCalendarPreview').innerHTML = `<h3>${esc(event.title)}</h3><pre>${esc(payload.description)}</pre><p class="fine">${payload.attendees?.length || 0} invitation(s) demandée(s). Aucun envoi avant confirmation.</p>`; }
       async function submit(form) {
         // Only handled forms return true; callers must await this method.
-        if (form.id === 'naiteaGiftDesign') { local().giftDesign = readDesign(); if (deps.save()) { document.getElementById('naiteaGiftDesignStatus').textContent = 'Modèle enregistré pour les prochains bons.'; updateGiftPreview(); } return true; }
+        if (form.id === 'naiteaGiftDesign') { if (giftImageBusy || giftImageFailed) { document.getElementById('naiteaGiftDesignStatus').textContent = 'Attends la fin du cadrage ou choisis une autre photo avant d’enregistrer.'; return true; } local().giftDesign = readDesign(); if (deps.save()) { document.getElementById('naiteaGiftDesignStatus').textContent = 'Modèle enregistré pour les prochains bons.'; updateGiftPreview(); } return true; }
         if (form.id === 'naiteaChatForm') { const q = form.elements.question.value.trim(); if (q) { answerChat(q); form.reset(); } return true; }
         if (form.id === 'naiteaChatSettings') { local().chatEnabled = form.elements.enabled.checked; if (deps.save()) { deps.render(); deps.toast('Affichage de l’assistant enregistré.'); } return true; }
         if (form.id === 'naiteaGooglePublish') {
@@ -353,7 +382,16 @@
           calendarPreview();
         }
         const type = event.target.dataset.giftImage;
-        if (type) { const file = event.target.files?.[0]; if (!file) return; try { if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) throw Error('Utilise un PNG, JPEG ou WebP.'); const image = await deps.loadImage(file, 1000); local().giftDesign = { ...readDesign(), [type]: image }; updateGiftPreview(); } catch (e) { deps.toast(e.message); } event.target.value = ''; }
+        if (type) {
+          const file = event.target.files?.[0], form = event.target.form; if (!file) return;
+          const cropper = giftCropper;
+          try {
+            if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || file.size > 12 * 1024 * 1024) throw Error('Utilise un PNG, JPEG ou WebP de 12 Mo maximum.');
+            if (type === 'photo') { if (!cropper) throw Error('Recadrage indisponible. Actualise la page.'); form.querySelector('[name=template][value=photo]').checked = true; await cropper.setSource(file); }
+            else { const image = await deps.loadImage(file, 1000); if (!form.isConnected) return; giftImageDraft.logo = image; updateGiftPreview(); }
+          } catch (e) { if (form.isConnected) { if (type === 'photo') { giftImageBusy = false; giftImageFailed = true; } deps.toast(e.message); } }
+          event.target.value = '';
+        }
       }, true);
       document.addEventListener('click', async event => {
         const deletedMessage = event.target.closest('[data-v12="remove-message"]');
@@ -363,7 +401,7 @@
         try {
           if (action === 'draft-description') return await draftDescription(b);
           if (action === 'use-description') { const form = b.closest('form'); form.elements.description.value = b.closest('.naitea-description-proposal').dataset.text; b.closest('.naitea-description-proposal').remove(); return; }
-          if (action === 'remove-gift-logo' || action === 'remove-gift-photo') { const key = action.endsWith('logo') ? 'logo' : 'photo'; local().giftDesign = { ...readDesign(), [key]: '' }; updateGiftPreview(); return; }
+          if (action === 'remove-gift-logo' || action === 'remove-gift-photo') { const key = action.endsWith('logo') ? 'logo' : 'photo'; giftImageDraft[key] = ''; if (key === 'photo') { giftEditRevision++; giftCropper?.clear(); giftImageBusy = giftImageFailed = false; } updateGiftPreview(); return; }
           if (action === 'copy-gift-url' || action === 'copy-gift-iframe') { const input = document.getElementById(action.endsWith('url') ? 'naiteaGiftURL' : 'naiteaGiftIframe'); try { await navigator.clipboard.writeText(input.value); deps.toast('Copié.'); } catch { input.focus(); input.select(); deps.toast('Texte sélectionné. Utilise Ctrl ou Cmd C.'); } return; }
           if (action === 'buy-specific-gift' || action === 'buy-generic-gift') { deps.openGift(); if (action === 'buy-specific-gift') { const select = document.getElementById('berceauGiftOffer'); select.value = b.dataset.offer; select.dispatchEvent(new Event('change', { bubbles: true })); } return; }
           if (action === 'toggle-chat') return toggleChat();

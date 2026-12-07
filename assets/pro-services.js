@@ -29,8 +29,8 @@ function create(d){
  const button=(label,fn,primary=false)=>{const b=text('button',label);b.type='button';b.className=primary?'btn':'btn secondary';b.addEventListener('click',fn);return b;};
  const current=()=>d.isPage()&&active&&d.page()===view;
  const safe=(v,uid)=>current()&&generation===v&&owner===uid;
- let subscription=null;const coverUrls=new Map();let localPreview='';
- function resetImages(){for(const u of coverUrls.values())URL.revokeObjectURL(u);coverUrls.clear();if(localPreview)URL.revokeObjectURL(localPreview);localPreview='';}
+ let subscription=null;const coverUrls=new Map();let localPreview='',cropEditor=null;
+ function resetImages(){cropEditor?.dispose();cropEditor=null;for(const u of coverUrls.values())URL.revokeObjectURL(u);coverUrls.clear();if(localPreview)URL.revokeObjectURL(localPreview);localPreview='';}
  function attachImage(s,img,accept=()=>true){if(!s||!owner)return;const v=generation,uid=owner;const cached=coverUrls.get(s.id);if(cached){if(accept()){img.src=cached;img.hidden=false;}return;}client.storage.from(COVER_BUCKET).download(root.NaiteaProWorkshops.coverPath(uid,s.id)).then(({data,error})=>{if(error||!data||data.type!=='image/jpeg'||data.size>2097152||!safe(v,uid)||!img.isConnected||!accept())return;const u=coverUrls.get(s.id)||URL.createObjectURL(data);coverUrls.set(s.id,u);img.src=u;img.hidden=false;}).catch(()=>{});}
  function clear(){agendaMount?.dispose?.();agendaMount=null;generation++;resetImages();owner=null;loaded=loading=busy=failed=false;services=[];rules=[];closed=[];edit=null;chosen='';ruleEdit=null;allPlanning=false;parentPreview=false;offerFilter='active';detailId=null;agendaDay=null;agendaTab='calendar';calendarView=null;notice='';}
  function leave(){agendaMount?.dispose?.();agendaMount=null;if(active){active=false;clear();}document.body.classList.remove('naitea-service-workspace');}
@@ -127,24 +127,36 @@ function create(d){
   const preview=node('img','v6-cover naitea-service-cover');preview.alt='Aperçu de la couverture';preview.hidden=true;
   const file=node('input');file.type='file';file.accept='image/jpeg,image/png,image/webp';
   const removeWrap=node('label','checkline'),remove=node('input');remove.type='checkbox';removeWrap.append(remove,document.createTextNode(' Retirer la photo actuelle'));removeWrap.hidden=!s;
-  const photoStatus=statusLine();photoField.append(preview,file,text('p','JPG, PNG ou WebP (12 Mo maximum). Cadrage et compression automatiques, comme les ateliers.'),removeWrap,photoStatus);
+  file.setAttribute('aria-label','Choisir une photo de couverture');
+  const photoStatus=statusLine(),cropHost=node('div');photoField.append(preview,file,text('p','JPG, PNG ou WebP (12 Mo maximum). Ajuste le cadrage avant d’enregistrer.'),cropHost,removeWrap,photoStatus);
   let selectedFile=null,photoBlob=null,preparing=false,selection=0;
   function clearPreview(){if(localPreview)URL.revokeObjectURL(localPreview);localPreview='';preview.hidden=true;preview.removeAttribute('src');}
+  cropEditor=root.NaiteaImageCropper.create({host:cropHost,isCurrent:()=>safe(draftVersion,draftOwner),onChange:(blob,{pending})=>{preparing=pending;photoBlob=blob;undoPhoto.hidden=false;photoStatus.textContent=pending?'Préparation du cadrage…':blob?'Photo prête à être enregistrée.':'Ajuste ou remplace la photo avant d’enregistrer.';},onError:e=>{photoStatus.textContent=e.message;}});
+  const currentCrop=cropEditor;
+  const recrop=button('Recadrer la photo actuelle',async()=>{
+   const n=++selection,v=generation,uid=owner;recrop.disabled=true;preparing=true;photoStatus.textContent='Chargement de la photo…';
+   try{const r=await client.storage.from(COVER_BUCKET).download(root.NaiteaProWorkshops.coverPath(uid,s.id));if(!safe(v,uid)||n!==selection||!form.isConnected)return;if(r.error||!r.data||r.data.type!=='image/jpeg'||r.data.size>2097152)throw Error('Photo indisponible. Choisis un nouveau fichier.');selectedFile=r.data;remove.checked=false;clearPreview();await currentCrop.setSource(r.data);}
+   catch(e){if(safe(v,uid)&&n===selection&&form.isConnected){preparing=false;photoStatus.textContent=e.message;}}
+   finally{if(safe(v,uid)&&form.isConnected)recrop.disabled=false;}
+  });recrop.hidden=true;preview.addEventListener('load',()=>{recrop.hidden=!s;});cropHost.before(recrop);
+  const undoPhoto=button('Annuler le changement de photo',()=>{selection++;currentCrop.clear();selectedFile=null;photoBlob=null;preparing=false;file.value='';remove.checked=false;clearPreview();attachImage(s,preview,()=>!selectedFile&&!remove.checked);photoStatus.textContent='Changement de photo annulé.';undoPhoto.hidden=true;});undoPhoto.hidden=true;cropHost.after(undoPhoto);
   file.addEventListener('change',async()=>{
-   const n=++selection,v=generation,uid=owner;photoBlob=null;selectedFile=file.files[0]||null;remove.checked=false;clearPreview();
-   if(!selectedFile){preparing=false;attachImage(s,preview,()=>!selectedFile&&!remove.checked);return;}
+   const n=++selection,v=generation,uid=owner;photoBlob=null;selectedFile=file.files[0]||null;remove.checked=false;undoPhoto.hidden=!selectedFile;clearPreview();
+   currentCrop.clear();if(!selectedFile){preparing=false;attachImage(s,preview,()=>!selectedFile&&!remove.checked);return;}
    preparing=true;photoStatus.textContent='Préparation de la photo…';
-   try{const blob=await root.NaiteaProWorkshops.compressCover(selectedFile,{zoom:1,x:50,y:50});if(!safe(v,uid)||n!==selection||!form.isConnected)return;photoBlob=blob;localPreview=URL.createObjectURL(blob);preview.src=localPreview;preview.hidden=false;photoStatus.textContent='Photo prête à être enregistrée.';}
+   try{await currentCrop.setSource(selectedFile);}
    catch(e){if(safe(v,uid)&&n===selection&&form.isConnected){selectedFile=null;file.value='';photoStatus.textContent=e.message;attachImage(s,preview,()=>!selectedFile&&!remove.checked);}}
    finally{if(n===selection)preparing=false;}
   });
-  remove.addEventListener('change',()=>{if(remove.checked){selection++;preparing=false;selectedFile=null;photoBlob=null;file.value='';clearPreview();photoStatus.textContent='La photo sera retirée à l’enregistrement.';}else{photoStatus.textContent='';attachImage(s,preview,()=>!selectedFile&&!remove.checked);}});
+  remove.addEventListener('change',()=>{if(remove.checked){selection++;currentCrop.clear();preparing=false;selectedFile=null;photoBlob=null;file.value='';clearPreview();photoStatus.textContent='La photo sera retirée à l’enregistrement.';}else{photoStatus.textContent='';attachImage(s,preview,()=>!selectedFile&&!remove.checked);}});
   attachImage(s,preview,()=>!selectedFile&&!remove.checked);
-  const status=statusLine();footer.prepend(button('Retour',()=>{if(!canLeave())return;edit=null;if(localPreview)URL.revokeObjectURL(localPreview);localPreview='';paint();}));footer.before(status);panel.append(text('h2',s?'Modifier cet accompagnement':'Nouvel accompagnement'),form);
+  const saveButton=footer.querySelector('[type=submit]');saveButton.textContent='Enregistrer';
+  if(!s||s.status==='draft'){const publish=button('Publier',()=>{},true);publish.type='submit';publish.name='service_action';publish.value='publish';saveButton.after(publish);saveButton.classList.add('secondary');footer.classList.add('naitea-publish-footer');}
+  const status=statusLine(),back=button('Retour',()=>{if(!canLeave())return;edit=null;if(localPreview)URL.revokeObjectURL(localPreview);localPreview='';paint();});back.classList.add('naitea-service-back');footer.prepend(back);footer.before(status);panel.append(text('h2',s?'Modifier cet accompagnement':'Nouvel accompagnement'),form);
   form.addEventListener('submit',e=>{
    e.preventDefault();e.stopImmediatePropagation();if(busy)return;
    if(preparing||selectedFile&&!photoBlob){status.textContent='Attends que la photo soit prête ou retire le fichier.';return;}
-   const f=new FormData(form);let payload;
+   const f=new FormData(form),targetStatus=e.submitter?.value==='publish'?'active':String(f.get('status')||'draft');let payload;
    try{
     const title=String(f.get('title')).trim(),duration=Number(f.get('duration')),buffer=Number(f.get('buffer'));
     if(!title||duration<15||duration>480||duration%5||buffer<0||buffer>120||buffer%5)throw Error('Vérifie le titre et la durée.');
@@ -159,8 +171,8 @@ function create(d){
     const price=priceCents(f.get('price')),paymentMode=price===0?'free':val('payment_mode'),deposit=paymentMode==='deposit'?priceCents(f.get('deposit_amount')):null;
     if(!Object.hasOwn(PAYMENT_MODES,paymentMode)||price>0&&paymentMode==='free'||['online','choice','deposit'].includes(paymentMode)&&price<50)throw Error('Vérifie la modalité de paiement et le tarif (0,50 € minimum en ligne).');
     if(paymentMode==='deposit'&&(deposit<50||deposit>=price))throw Error('L’acompte doit être d’au moins 0,50 € et inférieur au tarif.');
-    if(['online','choice','deposit'].includes(paymentMode)&&val('status')==='active'&&!pilotAllowed)throw Error('Enregistre cet accompagnement en brouillon : le paiement de test sera activé après validation.');
-    payload={payment_mode:paymentMode,deposit_cents:deposit,title,description:val('description'),duration_minutes:duration,buffer_minutes:buffer,price_cents:priceCents(f.get('price')),modality:chosenModes[0],modalities:chosenModes,modality_details:detail,location,audience:val('audience'),extra:val('extra'),booking_city:val('booking_city'),booking_instructions:val('booking_instructions'),status:val('status')};
+    if(['online','choice','deposit'].includes(paymentMode)&&targetStatus==='active'&&!pilotAllowed)throw Error('Enregistre cet accompagnement en brouillon : le paiement de test sera activé après validation.');
+    payload={payment_mode:paymentMode,deposit_cents:deposit,title,description:val('description'),duration_minutes:duration,buffer_minutes:buffer,price_cents:priceCents(f.get('price')),modality:chosenModes[0],modalities:chosenModes,modality_details:detail,location,audience:val('audience'),extra:val('extra'),booking_city:val('booking_city'),booking_instructions:val('booking_instructions'),status:targetStatus};
    }catch(err){status.textContent=err.message;return;}
    const photo=photoBlob,removePhoto=remove.checked,v=generation;
    mutate(async uid=>{
@@ -168,7 +180,7 @@ function create(d){
     if(result.error||!result.data?.id||!safe(v,uid))return result;
     if(photo||removePhoto){try{const bucket=client.storage.from(COVER_BUCKET),key=root.NaiteaProWorkshops.coverPath(uid,result.data.id);const r=photo?await bucket.upload(key,photo,{contentType:'image/jpeg',upsert:true,cacheControl:'0'}):await bucket.remove([key]);if(r.error)throw Error();}catch{return {...result,nextFilter:payload.status,coverWarning:'La prestation est enregistrée, mais pas la modification de la photo. Ouvre la fiche pour réessayer.'};}}
     return {...result,nextFilter:payload.status};
-   },'Accompagnement enregistré.',status);
+   },payload.status==='active'&&s?.status!=='active'?'Accompagnement publié.':'Accompagnement enregistré.',status);
   });
  }
  function setServiceStatus(s,state,status){
@@ -200,7 +212,7 @@ function create(d){
    }else if(s.booking_slug)share.append(button('Activer mon lien de réservation',()=>{if(confirm('Rendre la description, la couverture, les tarifs, les modalités et les lieux de cette prestation accessibles via un lien de test ?'))mutate(()=>changeLink(crypto.randomUUID()),'Lien activé. Ouvre la fiche pour le copier.',info);},true));
    share.append(info);panel.append(share);
   }
-  const status=statusLine();if(s.status==='draft')panel.append(button('Activer l’accompagnement',()=>setServiceStatus(s,'active',status),true));panel.append(button(s.status==='archived'?'Réactiver l’accompagnement':'Archiver l’accompagnement',()=>setServiceStatus(s,s.status==='archived'?'active':'archived',status)),status);
+  const status=statusLine();if(s.status==='draft')panel.append(button('Publier',()=>setServiceStatus(s,'active',status),true));panel.append(button(s.status==='archived'?'Réactiver l’accompagnement':'Archiver l’accompagnement',()=>setServiceStatus(s,s.status==='archived'?'active':'archived',status)),status);
  }
  function offers(panel){
   if(edit!==null){serviceForm(panel,edit==='new'?null:services.find(x=>x.id===edit));return;}
@@ -334,7 +346,7 @@ function create(d){
   panel.append(text('p','Une absence bloque les nouvelles réservations, sans annuler les rendez-vous déjà confirmés.'));
  }
  function paint(){
-  if(!current())return;agendaMount?.dispose?.();agendaMount=null;const app=document.getElementById('app');if(!app)return;const panel=node('section','card naitea-crm naitea-service-panel');panel.id='naiteaPrivateServices';app.replaceChildren(panel);
+  if(!current())return;cropEditor?.dispose();cropEditor=null;agendaMount?.dispose?.();agendaMount=null;const app=document.getElementById('app');if(!app)return;const panel=node('section','card naitea-crm naitea-service-panel');panel.id='naiteaPrivateServices';app.replaceChildren(panel);
   if(view==='offers')heading(panel,'Mes accompagnements','seance-individuelle','Crée tes prestations individuelles et prépare leur réservation.');else heading(panel,'Mon agenda','agenda','Ateliers et rendez-vous au même endroit.');
   if(!checked){panel.append(text('p','Vérification de la connexion…'));return;}if(!enabled){panel.append(text('p','Cette fonctionnalité est disponible uniquement dans la bêta privée.'));return;}
   if(notice){const p=text('p',notice);p.setAttribute('role','status');panel.append(p);}if(!loaded){if(!loading){panel.append(button('Actualiser',load));if(!owner){const a=text('a','Me connecter');a.href='/connexion.html';a.className='btn secondary';panel.append(a);}}return;}
