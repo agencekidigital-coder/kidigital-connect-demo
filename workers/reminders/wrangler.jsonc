@@ -19,5 +19,14 @@
     "SUPABASE_URL": "https://eedbpqawsrkopoonqpbx.supabase.co",
     "NAITEA_BOOKING_TEST_EMAIL": "contact@naitea.fr",
     "NAITEA_BOOKING_SENDER": "contact@naitea.fr"
+  },
+  "previews": {
+    "vars": {
+      "NAITEA_REMINDERS_ENABLED": "false",
+      "NAITEA_INVOICE_AUTOMATION_ENABLED": "false",
+      "SUPABASE_URL": "",
+      "NAITEA_BOOKING_TEST_EMAIL": "",
+      "NAITEA_BOOKING_SENDER": ""
+    }
   }
 }

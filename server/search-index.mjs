@@ -1,5 +1,5 @@
 import dates from './publication-dates.cjs';
-import { blogSearchPages } from './blog.mjs';
+import { editorialSearchPages } from './blog.mjs';
 import { bookingConfig } from './booking-config.mjs';
 import { preparationOnly } from './beta-preparation.mjs';
 import { publicFamilyProfileConfigured } from './professional-family-page.mjs';
@@ -19,7 +19,7 @@ const PATHS = {
 };
 
 // Register future static editorial pages only after their canonical routes exist.
-export const staticPages = build => [{ path: '/', lastmod: build.landingLastmod, fingerprint: build.landingFingerprint }, ...blogSearchPages];
+export const staticPages = build => [{ path: '/', lastmod: build.landingLastmod, fingerprint: build.landingFingerprint }, ...editorialSearchPages];
 export const searchEnabled = (url, env) => url.origin === ORIGIN && !preparationOnly(env);
 export const sitemapPath = path => path === '/sitemap.xml' || SHARD.test(path);
 

@@ -166,6 +166,38 @@ test('the blog is reachable from the landing and previews stay out of search', a
   assert.equal((await request('/marketing/blog-articles.json')).status, 404);
 });
 
+test('a populated blog category stays out of indexing until editorial approval', async () => {
+  const live = (path, method = 'GET') => worker.fetch(new Request('https://naitea.fr' + path, { method }), environment(), {});
+  const categoryPath = '/blog/categorie/s-organiser';
+  const articlePath = '/blog/logiciel-gestion-perinatalite-definition';
+  const category = await live(categoryPath);
+  assert.equal(category.status, 200);
+  assert.equal(category.headers.get('X-Robots-Tag'), 'noindex, follow');
+  assert.equal((await request(categoryPath)).headers.get('X-Robots-Tag'), 'noindex, nofollow');
+  assert.equal((await live(categoryPath, 'HEAD')).body, null);
+  const slash = await live(categoryPath + '/');
+  assert.equal(slash.status, 308);
+  assert.equal(slash.headers.get('Location'), categoryPath);
+  const categoryHtml = await category.text();
+  assert.ok(categoryHtml.includes('rel="canonical" href="https://naitea.fr' + categoryPath + '"'));
+  assert.ok(categoryHtml.includes('href="' + articlePath + '"'));
+  const article = await (await live(articlePath)).text();
+  assert.ok(article.includes('href="' + categoryPath + '"'));
+  assert.ok(article.includes('href="/#liste-attente"'));
+  const contents = article.match(/<nav class="blog-toc"[\s\S]*?<\/nav>/)?.[0];
+  const anchors = [...(contents ?? '').matchAll(/href="#([^"]+)"/g)].map(match => match[1]);
+  assert.ok(anchors.length >= 4);
+  assert.equal(new Set(anchors).size, anchors.length);
+  for (const id of anchors) assert.ok(article.includes('<h2 id="' + id + '" tabindex="-1">'));
+  assert.doesNotMatch(await (await live('/sitemap.xml')).text(), /blog\/categorie/);
+  for (const path of ['/blog/categorie/entreprendre', '/blog/categorie/se-faire-connaitre',
+      '/blog/categorie/cote-familles', '/logiciel-doula', '/metiers/doula',
+      '/fonctionnalites/agenda', '/ressources/checklist', '/professionnelles/doulas',
+      '/marketing/editorial-pages.json', '/marketing/blog-categories.json']) {
+    assert.equal((await live(path)).status, 404, path);
+  }
+});
+
 test('auth is frame protected and HEAD never returns a body', async () => {
   for (const route of ['/', '/pro', '/connexion.html', '/bienvenue', '/bienvenue.html', '/compte', '/compte.html']) {
     const response = await request(route, {}, 'HEAD');

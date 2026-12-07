@@ -3,7 +3,7 @@ import {createPrivacyHandler,privacyEnabled,privacyAdminPreparationEnabled,sched
 import { directoryPath, directoryResponse } from '../server/public-directory.mjs';
 import { indexNowKeyResponse, runIndexNow } from '../server/indexnow.mjs';
 import structuredData from '../server/structured-data.cjs';
-import { blogResponse } from '../server/blog.mjs';
+import { editorialResponse, isPublicUnindexedCategory } from '../server/blog.mjs';
 import {createGoogleCalendarHandler,calendarConfigured,scheduledCalendarSync,calendarAfterMutation} from '../server/google-calendar.mjs';
 import {createWhatsAppHandler} from '../server/whatsapp.mjs';
 import {createInvoiceAutomationHandler} from '../server/invoice-automation.mjs';
@@ -88,12 +88,12 @@ const waitlistHandler = createWaitlistHandler();
 const cancellationHandler = createCancellationHandler();
 const stripeTestHandler = createStripeTestHandler();
 
-function guard(response, request, { embed = false, auth = false, account = false, indexable = false } = {}) {
+function guard(response, request, { embed = false, auth = false, account = false, indexable = false, followOnly = false } = {}) {
   const headers = new Headers(response.headers);
   headers.set('X-Content-Type-Options', 'nosniff');
   if(!headers.has('Referrer-Policy'))headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
   if (indexable) headers.delete('X-Robots-Tag');
-  else headers.set('X-Robots-Tag', 'noindex, nofollow');
+  else headers.set('X-Robots-Tag', followOnly ? 'noindex, follow' : 'noindex, nofollow');
   headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=()');
   // Compatible with the existing inline editor. This is not a complete XSS policy.
   headers.set('Content-Security-Policy', "base-uri 'self'; object-src 'none'" + (embed ? '' : "; frame-ancestors " + (auth ? "'none'" : "'self'")));
@@ -314,10 +314,8 @@ async function route(request, env, ctx, pathname, setSchema) {
   if (pathname === '/robots.txt') return robotsResponse(searchEnabled(url, env));
   if (sitemapPath(pathname)) return sitemapResponse(url, pathname, env, buildInfo);
   if (directoryPath.test(pathname)) return directoryResponse(request, env);
-  if (pathname === '/blog' || pathname.startsWith('/blog/')) {
-    const response = blogResponse(request, pathname, setSchema);
-    if (response) return response;
-  }
+  const editorial = editorialResponse(request, pathname, setSchema);
+  if (editorial) return editorial;
   if (pathname === '/marketing/landing.html') return new Response(null, { status: 307, headers: { Location: '/' } });
   if (pathname === '/_vercel/image') {
     const source = url.searchParams.get('url') || '';
@@ -372,6 +370,7 @@ export default {
     }
     return guard(response, request, {
       indexable,
+      followOnly: response.status === 200 && !url.search && searchEnabled(url, env) && isPublicUnindexedCategory(pathname),
       auth: ['/parametres-agenda','/parametres-agenda.html','/connexion.html', '/bienvenue', '/bienvenue.html', '/compte', '/compte.html', '/parametres-facturation', '/parametres-facturation.html', '/parametres-reservations', '/parametres-reservations.html', '/mes-ateliers', '/mes-ateliers.html', '/administration', '/administration.html', '/invitation', '/invitation.html'].includes(pathname),
       account: ['/parametres-agenda','/parametres-agenda.html','/compte', '/compte.html', '/parametres-facturation', '/parametres-facturation.html', '/parametres-reservations', '/parametres-reservations.html', '/mes-ateliers', '/mes-ateliers.html', '/administration', '/administration.html', '/invitation', '/invitation.html'].includes(pathname),
       embed: ['/', '/pro', '/pro/', '/familles', '/familles/', '/index.html', '/pro.html'].includes(pathname) && (url.searchParams.has('embed') || url.searchParams.get('boutique-cadeaux') === '1'),
