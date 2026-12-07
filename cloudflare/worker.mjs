@@ -1,3 +1,5 @@
+import { searchRPC } from '../server/search-index.mjs';
+import { acquisitionEnabled, acquisitionLanding, acquisitionNotice, acquisitionSource, waitlistAttributionLink } from '../server/acquisition.mjs';
 import {createPrivacyDocumentHandler} from '../server/privacy-documents.mjs';
 import {createPrivacyHandler,privacyEnabled,privacyAdminPreparationEnabled,privacyProfessionalPreparationEnabled,scheduledPrivacy} from '../server/privacy-rights.mjs';
 import { directoryPath, directoryResponse } from '../server/public-directory.mjs';
@@ -199,6 +201,7 @@ async function landing(env, request) {
   if (!source.ok) return json({ error: 'Page indisponible.' }, 503);
   const origin = new URL(request.url).origin;
   let html = (await source.text()).replaceAll(PLACEHOLDER + '/decouvrir', origin + '/').replaceAll(PLACEHOLDER, origin);
+  html = acquisitionLanding(html, new URL(request.url), env);
   if (hasPublicResources) {
     html = html.replaceAll('<!-- resources-link -->', '<a href="/ressources">Ressources gratuites</a>');
   }
@@ -252,7 +255,7 @@ async function route(request, env, ctx, pathname, setSchema) {
   if(pathname.startsWith('/documents/'))return privacyDocumentHandler(request,env);
   if (pathname.startsWith('/api/privacy'))return privacyHandler(request,env);
   if (['/confidentialite-rgpd','/mes-donnees'].includes(pathname))return asset(env,request,pathname==='/mes-donnees'?'/mes-donnees.html':'/confidentialite-rgpd.html');
-  if (pathname === '/api/launch-waitlist') return launchWaitlist(request, env);
+  if (pathname === '/api/launch-waitlist') return launchWaitlist(request, env, ctx);
   if (pathname === '/connexion.html' && url.searchParams.get('mode') === 'signup'
       && (url.searchParams.get('from') === 'landing' || url.searchParams.get('essai') === '30')) {
     return new Response(null, { status: 302, headers: { Location: '/#liste-attente', 'Cache-Control': 'no-store' } });
@@ -316,6 +319,7 @@ async function route(request, env, ctx, pathname, setSchema) {
     return config ? json(config) : json({ error: 'La connexion sera ouverte après validation de sa configuration.' }, 503);
   }
   if (pathname === '/api/font') return font(request, env, ctx);
+  if (pathname === '/confidentialite-mesure' && acquisitionEnabled(env)) return acquisitionNotice(request);
   if (pathname === '/confidentialite-landing') return landingPrivacyResponse(request);
   // Deny at the server even if a provider key is added accidentally.
   if (pathname === '/api' || pathname.startsWith('/api/')) return unavailable();
@@ -372,6 +376,9 @@ export default {
       if (indexable) {
         html = html.replaceAll('href="/decouvrir"', 'href="/"');
         html = html.replace(/(<meta name="robots" content=")noindex,\s*nofollow(">)/i, '$1index, follow$2');
+        if (acquisitionEnabled(env) && acquisitionSource(pathname) !== 'inconnue') {
+          html = html.replaceAll('href="/#liste-attente"', 'href="' + waitlistAttributionLink(pathname) + '"');
+        }
         if (getSchema) html = html.replace('</head>', () => structuredData.script(getSchema()) + '</head>');
       } else {
         html = html.replace(/<!-- directory-link:start -->[\s\S]*?<!-- directory-link:end -->/, '');
@@ -387,7 +394,14 @@ export default {
       embed: ['/', '/pro', '/pro/', '/familles', '/familles/', '/index.html', '/pro.html'].includes(pathname) && (url.searchParams.has('embed') || url.searchParams.get('boutique-cadeaux') === '1'),
     });
   },
-  async scheduled(_event,env,ctx){ctx.waitUntil(scheduledFamilyMail(env));ctx.waitUntil(scheduledCalendarSync(env));ctx.waitUntil(scheduledPrivacy(env));
+  async scheduled(event,env,ctx){
+    if (Number.isFinite(event?.scheduledTime) && new Date(event.scheduledTime).getUTCMinutes() === 0 &&
+      new Date(event.scheduledTime).getUTCHours() === 3) {
+      if (env.NAITEA_ACQUISITION_RETENTION_ENABLED === 'true') {
+        ctx.waitUntil(searchRPC(env,'naitea_acquisition_retention',{}).catch(()=>console.warn('Naïtéa : rétention agrégée indisponible')));
+      }
+    }
+ctx.waitUntil(scheduledFamilyMail(env));ctx.waitUntil(scheduledCalendarSync(env));ctx.waitUntil(scheduledPrivacy(env));
     ctx.waitUntil(runIndexNow(env, buildInfo).then(result => {
       if (result?.verified || result?.deferred) console.info('IndexNow', result);
     }).catch(() => console.error('IndexNow : exécution indisponible')));

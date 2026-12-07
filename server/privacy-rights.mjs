@@ -1,3 +1,4 @@
+import { acquisitionEnabled, acquisitionQuery } from './acquisition.mjs';
 import publicConfig from './public-config.cjs';
 import {bytes,esc} from './public-workshop.mjs';
 export const UUID=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
@@ -49,9 +50,9 @@ export function createPrivacyHandler({fetchImpl=globalThis.fetch}={}){return asy
  const fail=(status,code)=>respond(status,{code,error:messages[code]||'Cette opération n’a pas abouti. Actualise ou contacte contact@naitea.fr.'});
  const enabled=privacyEnabled(env),adminPreparation=privacyAdminPreparationEnabled(env)&&['/api/privacy/admin','/api/privacy/admin/command'].includes(path);
  const professionalPreparation=privacyProfessionalPreparationEnabled(env)&&(['/api/privacy','/api/privacy/command'].includes(path)||/^\/api\/privacy\/document\/(cgu_pro|cgu_famille|dpa|privacy|cookies|mentions_legales)$/.test(path));
- if(!enabled&&!adminPreparation&&!professionalPreparation)return fail(423,'PRIVACY_DISABLED');
+ if(!enabled&&!adminPreparation&&!professionalPreparation&&!(acquisitionEnabled(env)&&path==='/api/privacy/admin/acquisition'))return fail(423,'PRIVACY_DISABLED');
  if(!['GET','POST'].includes(request.method))return fail(405,'METHOD_NOT_ALLOWED');
- if(url.search||request.headers.get('sec-fetch-site')==='cross-site'||request.headers.get('origin')&&request.headers.get('origin')!==url.origin||request.method==='POST'&&request.headers.get('origin')!==url.origin)return fail(403,'ORIGIN_FORBIDDEN');
+ if(url.search&&path!=='/api/privacy/admin/acquisition'||request.headers.get('sec-fetch-site')==='cross-site'||request.headers.get('origin')&&request.headers.get('origin')!==url.origin||request.method==='POST'&&request.headers.get('origin')!==url.origin)return fail(403,'ORIGIN_FORBIDDEN');
  let input;
  if(request.method==='POST'){if(request.headers.get('content-type')?.split(';')[0]!=='application/json')return fail(415,'PRIVACY_INVALID');try{input=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await bytes(request,72000)));}catch{return fail(400,'PRIVACY_INVALID');}}
  try{
@@ -89,6 +90,9 @@ export function createPrivacyHandler({fetchImpl=globalThis.fetch}={}){return asy
   if(!auth.ok){auth.body?.cancel().catch(()=>{});return fail(401,'AUTH_REQUIRED');}const user=JSON.parse(new TextDecoder().decode(await bytes(auth,65536)));if(!id(user?.id)||user.is_anonymous===true)return fail(401,'AUTH_REQUIRED');
   const rpc=rpcClient(env,fetchImpl,bearer);let name,args={},download=false;
   if(path==='/api/privacy'&&request.method==='GET')name=enabled?'naitea_privacy_overview':'naitea_privacy_preparation_overview';
+  else if(path==='/api/privacy/admin/acquisition'&&request.method==='GET'&&acquisitionEnabled(env)){
+   name='naitea_acquisition_overview';args=acquisitionQuery(new URL(request.url));if(!args)return fail(400,'PRIVACY_INVALID');
+  }
   else if(path==='/api/privacy/admin'&&request.method==='GET')name='naitea_privacy_admin_overview';
   else if(path==='/api/privacy/export'&&request.method==='GET'){name='naitea_privacy_export';download=true;}
   else if(/^\/api\/privacy\/document\/[a-z_]+$/.test(path)&&request.method==='GET'&&DOCUMENTS.includes(path.split('/').pop())){name=enabled?'naitea_privacy_document':'naitea_privacy_preparation_document';args={p_kind:path.split('/').pop()};}
@@ -97,7 +101,7 @@ export function createPrivacyHandler({fetchImpl=globalThis.fetch}={}){return asy
   else if(path==='/api/privacy/family-action'&&request.method==='POST'&&exact(input,['id','version','action','changes','supportGrant'])&&id(input.id)&&id(input.version)&&['erasure_preview','erase','restrict','rectify'].includes(input.action)&&obj(input.changes)&&(input.supportGrant===null||id(input.supportGrant))){name='naitea_privacy_family_action';args={p_id:input.id,p_version:input.version,p_action:input.action,p_changes:input.changes,p_support:input.supportGrant};}
   else return fail(400,'PRIVACY_INVALID');
   const value=await rpc(name,args,download?8*1024*1024:1048576);if(value?.ownerId&&value.ownerId.toLowerCase()!==user.id.toLowerCase())return fail(503,'PRIVACY_UNAVAILABLE');
-  return value===null?fail(404,'PRIVACY_NOT_FOUND'):respond(200,value,download?{'Content-Disposition':'attachment; filename="naitea-reversibilite.json"'}:{});
+  return value===null?fail(404,'PRIVACY_NOT_FOUND'):respond(200,name==='naitea_privacy_admin_overview'?{...value,acquisitionEnabled:acquisitionEnabled(env)}:value,download?{'Content-Disposition':'attachment; filename="naitea-reversibilite.json"'}:{});
  }catch(e){return fail(e instanceof PrivacyError?e.status:503,e instanceof PrivacyError?e.code:'PRIVACY_UNAVAILABLE');}
 };}
 export async function scheduledPrivacy(env,{fetchImpl=globalThis.fetch}={}){
