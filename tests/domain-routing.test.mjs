@@ -27,7 +27,7 @@ test('the stable domain deployment enables voluntary family bookings with invita
  for(const flag of ['NAITEA_FAMILY_PROFILE_ENABLED','NAITEA_AUTH_ENABLED','NAITEA_PROFILE_ENABLED','NAITEA_COHORT_ACCESS_ENABLED','NAITEA_WORKSHOPS_ENABLED','NAITEA_PUBLICATION_ENABLED','NAITEA_BOOKINGS_ENABLED','NAITEA_FAMILY_BOOKINGS_ENABLED','NAITEA_FAMILY_BOOKING_SETTINGS_ENABLED'])assert.equal(env[flag],'true',flag);
  for(const flag of ['NAITEA_BETA_SETUP_ONLY','NAITEA_MANUAL_RECEIPTS_ENABLED','NAITEA_TEST_INVOICES_ENABLED','NAITEA_BOOKING_BILLING_ENABLED','NAITEA_INVOICE_AUTOMATION_ENABLED','NAITEA_INVOICE_ARCHIVE_ENABLED'])assert.equal(env[flag],'false',flag);
  assert.equal(env.NAITEA_FAMILY_TERMS_VERSION,'family-beta-2026-12-03');assert.equal(config.previews.vars.NAITEA_BETA_SETUP_ONLY,'true');
- assert.equal(env.SUPABASE_URL,config.previews.vars.SUPABASE_URL);assert.equal(env.NAITEA_BOOKING_ORIGIN,'https://naitea.fr');assert.equal(bookingConfig(env),null);assert.equal(invoiceDeliveryConfig(env),null);
+ assert.equal(config.previews.vars.SUPABASE_URL,'');assert.equal(config.previews.vars.NAITEA_AUTH_ENABLED,'false');assert.equal(config.previews.vars.NAITEA_ENVIRONMENT,'preview');assert.equal(env.NAITEA_BOOKING_ORIGIN,'https://naitea.fr');assert.equal(bookingConfig(env),null);assert.equal(invoiceDeliveryConfig(env),null);
  assert(!config.routes,'DNS attachment is a separate, reviewed step after zone import');
  for(const path of ['/api/stripe-test-connect','/api/workshop-payment-sync','/api/manual-bookings','/reservation/confirmer'])assert.equal(preparationBlocked(path,new URLSearchParams()),true);
  assert(!Object.keys(env).some(k=>k.includes('SECRET')||k.includes('PUBLISHABLE_KEY')));

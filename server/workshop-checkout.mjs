@@ -33,7 +33,7 @@ export function checkoutParams(held,origin,returnToken,email){
   expires_at:String(held.expires_at),customer_email:email,client_reference_id:held.booking_id,
   'metadata[naitea_booking_id]':held.booking_id,'metadata[naitea_kind]':'workshop_test',
   'line_items[0][quantity]':String(held.seats),'line_items[0][price_data][currency]':'eur',
-  'line_items[0][price_data][unit_amount]':String(held.unit_cents),'line_items[0][price_data][product_data][name]':held.payment_mode==='deposit'?'Acompte — '+held.title:held.title,
+  'line_items[0][price_data][unit_amount]':String(held.unit_cents),'line_items[0][price_data][product_data][name]':held.payment_mode==='deposit'?'Acompte réservation Naïtea':'Réservation Naïtea',
   'adaptive_pricing[enabled]':'false','integration_identifier':'naitea-workshop-qmvrkstp'
  });
 }

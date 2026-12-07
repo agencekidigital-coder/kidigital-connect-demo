@@ -4,7 +4,7 @@
 const FIELDS='id,professional_id,email,first_name,last_name,phone,coparent,children,notes,newsletter_requested_at,newsletter_opt_out,created_at,updated_at';
 const normal=v=>String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('fr').trim();
 const name=f=>[f.first_name,f.last_name].filter(Boolean).join(' ')||'Famille';
-const preference=f=>f.newsletter_opt_out?'Désinscription enregistrée':f.newsletter_requested_at?'Accord déclaré (à vérifier)':'Aucun accord enregistré';
+const preference=f=>f.marketing_verified?'Accord vérifié':f.newsletter_opt_out?'Désinscription enregistrée':f.newsletter_requested_at?'Accord déclaré (à vérifier)':'Aucun accord enregistré';
 function phoneValue(raw){
  const value=String(raw||'').replace(/[\s().-]/g,'');
  if(!value)return null;
@@ -27,6 +27,7 @@ function periodBounds(kind,from='',to='',now=new Date()){
  return [from,localDay(next(b))];
 }
 function create(d){
+ let privacyMode=false;
  let billingEnabled=false,billingWritable=false;
  let enabled=false,familyBeta=false,checked=false,client=null,owner=null,serial=0,loading=false,loaded=false,active=false,rows=[],count=0,month=0,bookings=0,query='',filter='all',selected=null,notice='',observer=false,workshops=[],history=[],historyLoading=false,historyError=false,historyCount=0,editing=false,saving=false;
  let appointmentHistory=[],importedActivity=null,importedCents=0,undatedCents=0;
@@ -41,7 +42,7 @@ function create(d){
  function clear(){serial++;metricSeq++;billingAddress?.reset();importPanel?.dispose();importPanel=null;waiting=cancelled=0;importedActivity=null;importedCents=undatedCents=0;amount=null;period='month';dateFrom=dateTo=metricError='';metricLoading=false;owner=null;rows=[];workshops=[];count=month=bookings=historyCount=0;history=[];appointmentHistory=[];selected=null;loaded=loading=editing=saving=historyLoading=historyError=false;query='';filter='all';notice='';}
  function leave(){if(active){active=false;clear();}document.body.classList.remove('naitea-family-workspace');}
  function date(v){return v?new Date(v).toLocaleDateString('fr-FR'):'—';}
- function filtered(){return rows.filter(f=>(filter==='all'||filter==='declared'&&!f.newsletter_opt_out&&f.newsletter_requested_at||filter==='optout'&&f.newsletter_opt_out||filter==='none'&&!f.newsletter_opt_out&&!f.newsletter_requested_at)&&normal([name(f),f.email,f.phone].join(' ')).includes(normal(query)));}
+ function filtered(){return rows.filter(f=>(filter==='all'||filter==='declared'&&!f.newsletter_opt_out&&(privacyMode?f.marketing_verified:f.newsletter_requested_at)||filter==='optout'&&f.newsletter_opt_out||filter==='none'&&!f.newsletter_opt_out&&!f.newsletter_requested_at)&&normal([name(f),f.email,f.phone].join(' ')).includes(normal(query)));}
  async function connect(){
    let next=d.getClient();if(!next){notice='Connexion en cours…';paint();return false;}
    if(client!==next){client=next;observer=false;}
@@ -64,7 +65,7 @@ function create(d){
      const start=new Date();start.setDate(1);start.setHours(0,0,0,0);
      try{metricArgs();}catch{period='month';dateFrom=dateTo='';}
      const [list,recent,indicators,events]=await Promise.all([
-       client.from('naitea_families').select(FIELDS,{count:'exact'}).eq('professional_id',uid).order('last_name',{ascending:true,nullsFirst:false}).order('first_name').order('id').limit(500),
+       privacyMode?client.rpc('naitea_privacy_contacts').then(r=>r.error?r:{data:r.data?.families,count:r.data?.count}):client.from('naitea_families').select(FIELDS,{count:'exact'}).eq('professional_id',uid).order('last_name',{ascending:true,nullsFirst:false}).order('first_name').order('id').limit(500),
        client.from('naitea_families').select('id',{count:'exact',head:true}).eq('professional_id',uid).gte('created_at',start.toISOString()),
        client.rpc('naitea_crm_indicators_v2',metricArgs()),
        client.from('naitea_workshops').select('id,title,starts_at,status').eq('professional_id',uid).eq('status','published').gt('starts_at',new Date().toISOString()).order('starts_at').limit(100)
@@ -115,8 +116,10 @@ function create(d){
  function editPanel(panel,f){
    panel.append(text('h2',f?'Modifier la fiche famille':'Ajouter une famille'));
    const form=node('form','naitea-family-form');const grid=node('div','naitea-family-fields');
-   grid.append(input('Prénom','first_name',f?.first_name,'text',120,!f),input('Nom','last_name',f?.last_name,'text',120,!f),input('Email','email',f?.email,'email',254,true),input('Téléphone','phone',f?.phone,'tel',30),input('Co-parent','coparent',f?.coparent,'text',200),input('Enfant(s) — prénoms, informations utiles','children',f?.children,'textarea',1000));
-   form.append(grid,input('Notes privées (organisation uniquement)','notes',f?.notes,'textarea',2000),text('p','Ne renseigne aucune donnée de santé ou autre information sensible. En bêta, utilise uniquement des coordonnées fictives ou contact@naitea.fr.'));
+   grid.append(input('Prénom','first_name',f?.first_name,'text',120,!f),input('Nom','last_name',f?.last_name,'text',120,!f),input('Email','email',f?.email,'email',254,true),input('Téléphone','phone',f?.phone,'tel',30),input('Co-parent','coparent',f?.coparent,'text',200),input(privacyMode?'Enfant(s) — prénoms uniquement (facultatif)':'Enfant(s) — prénoms, informations utiles','children',f?.children,'text',privacyMode?300:1000));
+   form.append(grid);
+   if(privacyMode){const wrap=node('label','field');wrap.append(text('span','Organisation (facultatif)'));const list=node('select');list.name='notes';for(const label of ['', 'Contact par email','Contact par téléphone','Prévenir avant l’arrivée','Rappel logistique à prévoir']){const o=text('option',label||'Aucune indication');o.value=label;list.append(o);}list.value=f?.notes||'';wrap.append(list);form.append(wrap,text('p','Aucun dossier médical, diagnostic ou détail de santé ne peut être enregistré. Les anciennes notes libres sont écartées de cet affichage et doivent être examinées séparément.'));}else form.append(input('Notes privées (organisation uniquement)','notes',f?.notes,'textarea',2000),text('p','Ne renseigne aucune donnée de santé ou autre information sensible. En bêta, utilise uniquement des coordonnées fictives ou contact@naitea.fr.'));
+   let basis=null;let informed=null;if(privacyMode){const wrap=node('label','field');wrap.append(text('span','Base de la gestion de ce contact'));basis=node('select');basis.required=true;for(const [v,label]of [['','Choisir selon la relation'],['contract','Réservation ou relation contractuelle'],['legitimate_interest','Suivi d’une demande légitime (à justifier)']]){const o=text('option',label);o.value=v;basis.append(o);}wrap.append(basis);form.append(wrap);const l=node('label','checkline');informed=node('input');informed.type='checkbox';informed.name='informed';l.append(informed,document.createTextNode(' La famille a reçu mon information de confidentialité. Sinon, je dois la lui fournir au plus tard dans le délai applicable, et dès mon premier contact.'));form.append(l);}
    const opt=node('label','checkline'),check=node('input');check.type='checkbox';check.name='optout';check.checked=!!f?.newsletter_opt_out;check.disabled=!!f?.newsletter_opt_out;opt.append(check,document.createTextNode(' Ne pas envoyer de newsletter / retrait de l’accord'));form.append(opt,text('p','Un accord de newsletter ne peut pas être ajouté manuellement. Les déclarations issues des inscriptions restent à vérifier.'));
    const status=text('p','');status.setAttribute('role','status');const save=text('button','Enregistrer la fiche');save.type='submit';save.className='btn';
    const back=button('Retour',()=>{if(!saving){editing=false;paint();}});
@@ -129,14 +132,14 @@ function create(d){
      try{
        const email=String(fd.get('email')||'').trim().toLowerCase();
        if(!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(email)||email.length>254)throw Error('Vérifie l’adresse email.');
-       if(email!==f?.email&&email!=='contact@naitea.fr'&&!email.endsWith('@example.invalid'))throw Error('En bêta, utilise contact@naitea.fr ou une adresse @example.invalid.');
+       if(!privacyMode&&email!==f?.email&&email!=='contact@naitea.fr'&&!email.endsWith('@example.invalid'))throw Error('En bêta, utilise contact@naitea.fr ou une adresse @example.invalid.');
        const first_name=clean('first_name'),last_name=clean('last_name');if(!first_name&&!last_name)throw Error('Renseigne au moins un prénom ou un nom.');
        payload={email,first_name,last_name,phone:phoneValue(fd.get('phone')),coparent:clean('coparent'),children:clean('children'),notes:clean('notes'),newsletter_opt_out:!!f?.newsletter_opt_out||check.checked};
      }catch(err){status.textContent=err.message;return;}
      saving=true;for(const el of form.elements)el.disabled=true;status.textContent='Enregistrement…';
      try{
        const auth=await client.auth.getUser();if(!safe(v,uid))return;if(auth.error||auth.data?.user?.id!==uid)throw Error('Reconnecte-toi.');
-       const result=f?await client.from('naitea_families').update(payload).eq('id',f.id).eq('professional_id',uid).select(FIELDS).single():await client.from('naitea_families').insert({...payload,professional_id:uid}).select(FIELDS).single();
+       let result;if(privacyMode){delete payload.newsletter_opt_out;if(f?.legacy_review){if(!payload.children)delete payload.children;if(!payload.notes)delete payload.notes;}const saved=await client.rpc('naitea_privacy_save_contact',{p_id:f?.id||null,p_data:payload,p_basis:basis.value,p_informed:!!informed?.checked,p_source:'manual'});if(saved.error)throw Error('Enregistrement non confirmé. Vérifie les noms et les champs d’organisation.');if(check.checked){const out=await client.rpc('naitea_privacy_withdraw_marketing',{p_family:saved.data?.id});if(out.error)throw Error('Le retrait n’a pas pu être confirmé.');}const list=await client.rpc('naitea_privacy_contacts');result={error:list.error,data:list.data?.families?.find(x=>x.id===saved.data?.id)};}else result=f?await client.from('naitea_families').update(payload).eq('id',f.id).eq('professional_id',uid).select(FIELDS).single():await client.from('naitea_families').insert({...payload,professional_id:uid}).select(FIELDS).single();
        if(!safe(v,uid))return;
        if(result.error?.code==='23505'){status.textContent='Une fiche utilise déjà cette adresse email. Recherche la famille existante.';return;}
        if(result.error||result.data?.professional_id!==uid)throw Error('Enregistrement non confirmé. Actualise avant de réessayer.');
@@ -233,6 +236,7 @@ function create(d){
    const v=serial,uid=owner;
    importPanel=root.NaiteaFamilyImport.create({
      isCurrent:()=>safe(v,uid),
+     privacyMode,
      phoneValue,
      existing:async emails=>{const r=await client.rpc('naitea_crm_import_lookup',{p_emails:emails});if(!safe(v,uid)||r.error||!Array.isArray(r.data))throw Error('Vérification des doublons indisponible.');return r.data;},
      commit:async contacts=>{const auth=await client.auth.getUser();if(!safe(v,uid)||auth.error||auth.data?.user?.id!==uid)throw Error('Reconnecte-toi avant l’import.');const r=await client.rpc('naitea_crm_import_contacts_v2',{p_contacts:contacts});if(!safe(v,uid)||r.error||!r.data)throw Error('Import non confirmé. Actualise tes contacts avant de recommencer.');return r.data;},
@@ -257,13 +261,13 @@ function create(d){
    for(const [label,value] of [['Familles',count],['Nouvelles familles ce mois-ci',month],['Inscriptions confirmées',bookings],['Inscriptions en attente',waiting],['Inscriptions annulées',cancelled]]){const c=node('div','naitea-family-detail');c.append(text('span',label),text('strong',String(value)));metrics.append(c);}panel.append(metrics,revenueCard());
    const toolbar=node('div','naitea-family-actions');toolbar.append(button('+ Ajouter une famille',()=>{selected=null;editing=true;paint();},true),...(!familyBeta?[button('Importer un fichier clients',beginImport)]:[]),button('Exporter les contacts (CSV)',exportRows),button('Actualiser',load));panel.append(toolbar);
    const controls=node('div','naitea-family-fields'),search=node('input');search.type='search';search.placeholder='Nom, email, téléphone…';search.setAttribute('aria-label','Rechercher une famille');search.value=query;
-   const select=node('select');select.setAttribute('aria-label','Filtrer les préférences newsletter');for(const [v,l] of [['all','Toutes les familles'],['declared','Accord déclaré'],['optout','Désinscrites'],['none','Aucun accord']]){const opt=text('option',l);opt.value=v;select.append(opt);}select.value=filter;controls.append(search,select);panel.append(controls);
+   const select=node('select');select.setAttribute('aria-label','Filtrer les préférences newsletter');for(const [v,l] of [['all','Toutes les familles'],['declared',privacyMode?'Accord vérifié':'Accord déclaré'],['optout','Désinscrites'],['none','Aucun accord']]){const opt=text('option',l);opt.value=v;select.append(opt);}select.value=filter;controls.append(search,select);panel.append(controls);
    const list=node('div','naitea-family-list');panel.append(list);listBody(list);search.addEventListener('input',()=>{query=search.value;listBody(list);});select.addEventListener('change',()=>{filter=select.value;listBody(list);});
    panel.append(text('p','Export limité aux coordonnées et préférences affichées, sans notes ni données sur les enfants. Aucun email marketing envoyé.'));
  }
  function decorate(){if(!isPage()){leave();return;}document.body.classList.add('naitea-family-workspace');if(!active){active=true;paint();if(enabled)load();}else paint();}
  async function start(){
-   try{const r=await fetch('/api/deployment',{cache:'no-store',credentials:'omit'});const flags=r.ok?await r.json():{};enabled=flags.realBookings===true;familyBeta=flags.familyBeta===true;billingEnabled=flags.testInvoicesAvailable===true;billingWritable=flags.testInvoicesConfigured===true;}catch{}finally{checked=true;if(isPage()){active=true;paint();if(enabled){let attempts=0;const timer=setInterval(()=>{if(!isPage()||!active){clearInterval(timer);return;}if(d.getClient()){clearInterval(timer);if(!loading&&!loaded)load();}else if(++attempts>100){clearInterval(timer);notice='Connexion indisponible. Actualise la page.';paint();}},100);}}}
+   try{const r=await fetch('/api/deployment',{cache:'no-store',credentials:'omit'});const flags=r.ok?await r.json():{};enabled=flags.realBookings===true;familyBeta=flags.familyBeta===true;privacyMode=flags.privacyWorkspace===true;billingEnabled=flags.testInvoicesAvailable===true;billingWritable=flags.testInvoicesConfigured===true;}catch{}finally{checked=true;if(isPage()){active=true;paint();if(enabled){let attempts=0;const timer=setInterval(()=>{if(!isPage()||!active){clearInterval(timer);return;}if(d.getClient()){clearInterval(timer);if(!loading&&!loaded)load();}else if(++attempts>100){clearInterval(timer);notice='Connexion indisponible. Actualise la page.';paint();}},100);}}}
  }
  window.addEventListener('pagehide',()=>{leave();if(isPage()){active=true;paint();}});window.addEventListener('pageshow',e=>{if(e.persisted&&isPage()&&enabled){active=true;load();}});
  return {start,decorate};

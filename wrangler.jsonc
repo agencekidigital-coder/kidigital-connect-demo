@@ -8,7 +8,7 @@
   ],
   "workers_dev": true,
   "ai": { "binding": "AI", "remote": false },
-  "ratelimits": [{ "name": "WORKSHOP_AI_RATE_LIMITER", "namespace_id": "194101", "simple": { "limit": 6, "period": 60 } }, { "name": "LAUNCH_WAITLIST_RATE_LIMITER", "namespace_id": "194102", "simple": { "limit": 5, "period": 60 } }],
+  "ratelimits": [{ "name": "WORKSHOP_AI_RATE_LIMITER", "namespace_id": "194101", "simple": { "limit": 6, "period": 60 } }, { "name": "LAUNCH_WAITLIST_RATE_LIMITER", "namespace_id": "194102", "simple": { "limit": 5, "period": 60 } }, { "name": "PRIVACY_RATE_LIMITER", "namespace_id": "194103", "simple": { "limit": 6, "period": 60 } }],
   "triggers": { "crons": ["* * * * *"] },
   "assets": {
     "directory": "./dist/public",
@@ -18,9 +18,13 @@
     "not_found_handling": "none"
   },
   "build": {
-    "command": "npm test && npm run build:cloudflare"
+    "command": "npm run test:privacy && npm run build:cloudflare"
   },
   "vars": {
+    "NAITEA_ENVIRONMENT": "production",
+    "NAITEA_PRIVACY_ENABLED": "false",
+    "NAITEA_PRIVACY_ADMIN_PREPARATION_ENABLED": "true",
+    "NAITEA_PRIVACY_PURGES_ENABLED": "false",
     "NAITEA_WAITLIST_BREVO_LIST_ID": "3",
     "NAITEA_WORKSHOP_AI_ENABLED": "true",
     "NAITEA_SERVICE_AI_ENABLED": "true",
@@ -54,29 +58,33 @@
   },
   "previews": {
     "vars": {
+      "NAITEA_ENVIRONMENT": "preview",
+      "NAITEA_PRIVACY_ENABLED": "false",
+    "NAITEA_PRIVACY_ADMIN_PREPARATION_ENABLED": "false",
+      "NAITEA_PRIVACY_PURGES_ENABLED": "false",
       "NAITEA_WORKSHOP_AI_ENABLED": "false",
       "NAITEA_SERVICE_AI_ENABLED": "false",
       "NAITEA_BETA_SETUP_ONLY": "true",
       "NAITEA_GOOGLE_CALENDAR_ENABLED": "false",
-      "NAITEA_FAMILY_PROFILE_ENABLED": "true",
-      "NAITEA_AUTH_ENABLED": "true",
-      "NAITEA_PROFILE_ENABLED": "true",
-      "NAITEA_COHORT_ACCESS_ENABLED": "true",
-      "NAITEA_WORKSHOPS_ENABLED": "true",
-      "SUPABASE_URL": "https://eedbpqawsrkopoonqpbx.supabase.co",
-      "NAITEA_PUBLICATION_ENABLED": "true",
-      "NAITEA_BOOKINGS_ENABLED": "true",
+      "NAITEA_FAMILY_PROFILE_ENABLED": "false",
+      "NAITEA_AUTH_ENABLED": "false",
+      "NAITEA_PROFILE_ENABLED": "false",
+      "NAITEA_COHORT_ACCESS_ENABLED": "false",
+      "NAITEA_WORKSHOPS_ENABLED": "false",
+      "SUPABASE_URL": "",
+      "NAITEA_PUBLICATION_ENABLED": "false",
+      "NAITEA_BOOKINGS_ENABLED": "false",
       "NAITEA_TURNSTILE_SITE_KEY": "0x4AAAAAAGTHf55e8Mb1ah3c",
       "NAITEA_BOOKING_SENDER": "contact@naitea.fr",
       "NAITEA_BOOKING_ORIGIN": "https://feature-naitea-workshops-persistence-naitea-beta.agence-kidigital.workers.dev",
       "NAITEA_BOOKING_TEST_EMAIL": "contact@naitea.fr",
-      "NAITEA_STRIPE_TEST_ENABLED": "true",
-      "NAITEA_WORKSHOP_CHECKOUT_TEST_ENABLED": "true",
-      "NAITEA_MANUAL_RECEIPTS_ENABLED": "true",
-      "NAITEA_TEST_INVOICES_ENABLED": "true",
-      "NAITEA_BOOKING_BILLING_ENABLED": "true",
-      "NAITEA_INVOICE_AUTOMATION_ENABLED": "true",
-      "NAITEA_INVOICE_ARCHIVE_ENABLED": "true"
+      "NAITEA_STRIPE_TEST_ENABLED": "false",
+      "NAITEA_WORKSHOP_CHECKOUT_TEST_ENABLED": "false",
+      "NAITEA_MANUAL_RECEIPTS_ENABLED": "false",
+      "NAITEA_TEST_INVOICES_ENABLED": "false",
+      "NAITEA_BOOKING_BILLING_ENABLED": "false",
+      "NAITEA_INVOICE_AUTOMATION_ENABLED": "false",
+      "NAITEA_INVOICE_ARCHIVE_ENABLED": "false"
     }
   }
 }

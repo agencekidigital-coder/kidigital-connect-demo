@@ -8,6 +8,7 @@ const A='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',B='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbb
  const wa=(action,data={})=>r('select public.naitea_whatsapp($1,$2) r',[action,data]),claim=id=>r("select public.naitea_claim_family_mail($1,'appointment',$2) r",[A,id]),accept=j=>r("select public.naitea_record_family_mail($1,$2,'accepted') r",[j.id,j.claim]);
  try{
   for(const name of fs.readdirSync('supabase/migrations').filter(n=>n.endsWith('.sql')).sort())await db.exec(fs.readFileSync('supabase/migrations/'+name,'utf8'));
+  await q('update naitea_privacy_private.settings set admin_preparation_enabled=true');
   const services={},links={},policies={};
   for(const [id,slug]of [[A,'pro-a'],[B,'pro-b'],[C,'pro-c']]){
    await q('insert into auth.users(id,email,email_confirmed_at) values($1,$2,now())',[id,slug+'@example.test']);await q('insert into auth.sessions(id,user_id) values($1,$2)',[session(id),id]);
