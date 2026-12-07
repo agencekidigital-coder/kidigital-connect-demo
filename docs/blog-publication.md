@@ -39,3 +39,11 @@ Les sections acceptent `level: 2` (par défaut) et `level: 3` après un H2. Le s
 - Un bloc `{ "type": "cta", "destination": "professionals" }` renvoie vers la liste d’attente. Utiliser `families` pour l’annuaire, ou `path` et éventuellement `label` à la place de `destination` pour un lien vers une page publique du catalogue. Plusieurs blocs peuvent être placés dans un article.
 - La publication d’une page commerciale, fonctionnalité ou ressource exige un lien contextuel depuis le corps d’une autre page ou d’un article publié, via un paragraphe, un CTA ou des liens associés. Les listes et menus générés ne comptent pas dans ce contrôle.
 - Les index `/ressources` et `/fonctionnalites` apparaissent dans la navigation éditoriale à la publication de leur première page. Exécuter `node scripts/check-public-links.mjs` en production pour auditer les URL du sitemap, les liens entrants et l’accessibilité des pages depuis l’accueil.
+
+## Photographier et illustrer un article
+
+La couverture utilise le champ `cover`. Une photo dans une section utilise un bloc `{ "type": "image", "image": { … } }`. Les photos informatives ont un `alt` descriptif et propre à la photo. Une photo décorative en corps d’article utilise `decorative: true` et `alt: ""`.
+
+Chaque objet image renseigne `path`, `width`, `height`, `alt`, un `caption` facultatif et `credit: { name, source, license }`. La source et la licence sont des URL HTTPS. Stocker les fichiers sous `assets/blog/`, avec un nom WebP descriptif, en minuscules et séparé par des tirets. Les `variants` contiennent les chemins et largeurs des versions plus petites. Générer les variantes avec le même cadrage. Pour la couverture, utiliser un original de 1200 × 675 px et proposer une version de 400 px et une de 768 px. Conserver les dimensions réelles dans le modèle.
+
+La couverture se charge en priorité. Les photos dans le corps se chargent au défilement. Les variantes sont sélectionnées selon la largeur de lecture. La couverture alimente BlogPosting et les aperçus Open Graph et Twitter. Le build vérifie la présence des fichiers et des variantes pour les articles publiés.
