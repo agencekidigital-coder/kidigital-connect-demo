@@ -761,7 +761,12 @@
           ],
           [
             "N'oublie pas non plus que chaque heure d'accompagnement peut impliquer du temps supplémentaire : préparation, trajets, échanges avec les familles, communication et administratif."
-          ]
+          ],
+          {
+            "type": "cta",
+            "path": "/ressources/simulateur-revenus-doula",
+            "label": "Estimer mes revenus de doula"
+          }
         ]
       },
       {
@@ -1078,5 +1083,669 @@
       ]
     },
     "modifiedAt": "2026-12-07T19:43:37Z"
+  },
+  {
+    "slug": "combien-gagne-une-doula",
+    "published": true,
+    "date": "2026-12-07",
+    "category": "entreprendre",
+    "title": "Combien gagne une doula en 2027 ? Salaire, tarifs et rentabilité",
+    "description": "Quel est le revenu d'une doula ? Découvrez des exemples de chiffre d'affaires, les charges à prévoir et notre simulateur gratuit de revenus.",
+    "seoTitle": "Combien gagne une doula en 2027 ? Salaire et revenus",
+    "authorId": "laureen-deman",
+    "authorBio": "Laureen Deman, fondatrice de Naïtéa et de Kidigital, accompagne les professionnelles de la périnatalité, de la parentalité et de la petite enfance dans leur développement digital et entrepreneurial.",
+    "relatedArticles": [
+      "comment-devenir-doula",
+      "logiciel-gestion-perinatalite-definition"
+    ],
+    "relatedPages": [
+      "/ressources/simulateur-revenus-doula",
+      "/logiciel-doula",
+      "/ressources"
+    ],
+    "sources": [
+      {
+        "title": "Doulas de France — Questions fréquentes et tarifs",
+        "url": "https://doulas.info/une-doula-cest-quoi/questions-frequentes/"
+      },
+      {
+        "title": "Service Public — Cotisations sociales du micro-entrepreneur",
+        "url": "https://entreprendre.service-public.gouv.fr/vosdroits/F36232"
+      },
+      {
+        "title": "Service Public — Contribution à la formation professionnelle",
+        "url": "https://entreprendre.service-public.gouv.fr/vosdroits/F23459"
+      },
+      {
+        "title": "Service Public — Seuils de la micro-entreprise",
+        "url": "https://entreprendre.service-public.gouv.fr/vosdroits/F23267"
+      },
+      {
+        "title": "Service Public — Franchise en base de TVA",
+        "url": "https://entreprendre.service-public.gouv.fr/vosdroits/F21746"
+      },
+      {
+        "title": "Urssaf — Simulateur officiel de revenus",
+        "url": "https://mon-entreprise.urssaf.fr/simulateurs/auto-entrepreneur"
+      }
+    ],
+    "sections": [
+      {
+        "heading": null,
+        "blocks": [
+          [
+            "Tu rêves de devenir doula, mais une question revient régulièrement dans ton esprit : est-ce que je vais pouvoir vivre de ce métier ?"
+          ],
+          [
+            "Et c'est une question parfaitement légitime."
+          ],
+          [
+            "Choisir un métier passion ne signifie pas renoncer à une rémunération juste ni à une stabilité financière."
+          ],
+          [
+            "Une doula indépendante ne perçoit pas de salaire fixe. Ses revenus dépendent du nombre de familles accompagnées, des tarifs pratiqués, de ses ateliers, de ses dépenses professionnelles et de sa capacité à développer son activité."
+          ],
+          [
+            "Dans cet article, nous allons mettre des chiffres sur ton projet entrepreneurial et t'aider à construire une activité financièrement viable."
+          ]
+        ]
+      },
+      {
+        "heading": "1. Quel est le salaire moyen d'une doula en France ?",
+        "blocks": [
+          [
+            "Il n'existe pas de grille salariale nationale spécifique aux doulas indépendantes."
+          ],
+          [
+            "Nous n'avons pas identifié de statistiques nationales suffisamment représentatives pour établir un revenu mensuel moyen fiable pour l'ensemble de la profession."
+          ],
+          [
+            "Certaines doulas exercent à temps partiel, en complément d'une autre activité. D'autres développent une entreprise à temps plein, avec plusieurs types d'accompagnements et d'ateliers."
+          ],
+          [
+            "Leurs revenus peuvent donc être très différents."
+          ],
+          [
+            "Plutôt que de te donner un salaire moyen qui ne refléterait pas nécessairement ta réalité, nous allons construire plusieurs exemples concrets."
+          ],
+          [
+            "Tu envisages une reconversion professionnelle ? Découvre également notre guide : ",
+            {
+              "anchor": "Comment devenir doula en France ?",
+              "url": "/blog/comment-devenir-doula"
+            }
+          ]
+        ]
+      },
+      {
+        "heading": "2. Quels tarifs pratique une doula ?",
+        "blocks": [
+          [
+            "Chaque doula indépendante définit ses propres tarifs en fonction de ses prestations, de ses compétences, de son expérience et de ses conditions d'exercice."
+          ],
+          {
+            "type": "image",
+            "image": {
+              "path": "/assets/blog/combien-gagne-une-doula/echange-avec-future-maman-1200.webp",
+              "width": 1200,
+              "height": 675,
+              "alt": "Une femme enceinte est assise, une main sur le ventre, face à une personne qui tient une tablette.",
+              "credit": {
+                "name": "MART PRODUCTION",
+                "source": "https://www.pexels.com/photo/7088487/",
+                "license": "https://www.pexels.com/license/"
+              },
+              "variants": [
+                {
+                  "path": "/assets/blog/combien-gagne-une-doula/echange-avec-future-maman-400.webp",
+                  "width": 400
+                },
+                {
+                  "path": "/assets/blog/combien-gagne-une-doula/echange-avec-future-maman-768.webp",
+                  "width": 768
+                }
+              ],
+              "caption": "Photographie d’illustration."
+            }
+          },
+          [
+            "L'association ",
+            {
+              "anchor": "Doulas de France",
+              "url": "https://doulas.info/une-doula-cest-quoi/questions-frequentes/"
+            },
+            " indique une fourchette générale comprise entre 40 et 100 € par rencontre. Il s'agit d'un repère indicatif, et non d'une moyenne statistique actualisée pour 2027."
+          ],
+          [
+            "Voici quelques hypothèses de tarifs pour construire ton prévisionnel."
+          ],
+          {
+            "label": "Prestation · Exemples de tarifs",
+            "columns": [
+              "Prestation",
+              "Exemples de tarifs"
+            ],
+            "rows": [
+              [
+                "Rencontre individuelle",
+                "40 à 100 €"
+              ],
+              [
+                "Accompagnement post-partum",
+                "60 à 100 €"
+              ],
+              [
+                "Atelier collectif",
+                "15 à 35 € par participante"
+              ],
+              [
+                "Parcours de quatre rencontres",
+                "240 à 400 €"
+              ],
+              [
+                "Cercle de parents",
+                "15 à 30 € par participante"
+              ]
+            ]
+          },
+          [
+            "À l'exception de la fourchette générale communiquée par Doulas de France, ces montants sont des hypothèses de simulation. Ils ne constituent pas une étude des prix du marché."
+          ],
+          [
+            "Ton tarif doit tenir compte de la durée réelle de ton intervention, du temps de préparation, des déplacements et des éventuels frais de matériel."
+          ]
+        ]
+      },
+      {
+        "heading": "3. Quel chiffre d'affaires peut générer une doula ?",
+        "blocks": [
+          [
+            "Prenons trois scénarios fictifs pour mieux comprendre les revenus possibles selon le niveau d'activité."
+          ]
+        ]
+      },
+      {
+        "heading": "Scénario 1 : une activité qui démarre",
+        "level": 3,
+        "blocks": [
+          [
+            "Tu réalises dix accompagnements individuels par mois, facturés 65 € chacun."
+          ],
+          [
+            "Ton chiffre d'affaires mensuel est de 650 €."
+          ],
+          [
+            "Avec une hypothèse de prélèvements sociaux de 25,8 % et 100 € de frais professionnels, il te reste environ 382 € avant impôt sur le revenu."
+          ],
+          [
+            "Cette situation pourrait correspondre à une activité complémentaire ou à un début d'installation."
+          ]
+        ]
+      },
+      {
+        "heading": "Scénario 2 : une activité en développement",
+        "level": 3,
+        "blocks": [
+          [
+            "Tu proposes :"
+          ],
+          {
+            "items": [
+              "20 accompagnements individuels à 75 €.",
+              "4 ateliers collectifs par mois.",
+              "6 participantes par atelier.",
+              "Un tarif de 25 € par participante."
+            ]
+          },
+          [
+            "Ton chiffre d'affaires mensuel atteint 2 100 €."
+          ],
+          [
+            "Avec 200 € de dépenses professionnelles et la même hypothèse de prélèvements, ton revenu disponible est estimé à 1 358 € avant impôt sur le revenu pour ce mois travaillé."
+          ]
+        ]
+      },
+      {
+        "heading": "Scénario 3 : une activité plus développée",
+        "level": 3,
+        "blocks": [
+          [
+            "Tu réalises 24 accompagnements à 80 € et quatre ateliers collectifs réunissant six participantes à 25 €."
+          ],
+          [
+            "Ton chiffre d'affaires mensuel atteint 2 520 €."
+          ],
+          [
+            "Après 300 € de frais professionnels et les prélèvements simulés, ton revenu disponible est estimé à 1 570 € avant impôt sur le revenu pour ce mois travaillé."
+          ]
+        ]
+      },
+      {
+        "heading": "Comparatif des trois situations",
+        "level": 3,
+        "blocks": [
+          {
+            "label": "Indicateur · Démarrage · Développement · Activité développée",
+            "columns": [
+              "Indicateur",
+              "Démarrage",
+              "Développement",
+              "Activité développée"
+            ],
+            "rows": [
+              [
+                "Chiffre d'affaires",
+                "650 €",
+                "2 100 €",
+                "2 520 €"
+              ],
+              [
+                "Prélèvements à 25,8 %",
+                "168 €",
+                "542 €",
+                "650 €"
+              ],
+              [
+                "Frais professionnels",
+                "100 €",
+                "200 €",
+                "300 €"
+              ],
+              [
+                "Revenu estimé avant impôt",
+                "382 €",
+                "1 358 €",
+                "1 570 €"
+              ]
+            ]
+          },
+          [
+            "Ces exemples reposent sur des recettes hors TVA le cas échéant et un mois travaillé. Ils n'intègrent pas les congés, l'impôt sur le revenu, les aides éventuelles ni les dépenses qui n'auraient pas été renseignées."
+          ],
+          [
+            "Ils illustrent des modèles économiques possibles, mais ne garantissent aucun niveau de revenus."
+          ]
+        ]
+      },
+      {
+        "heading": "4. Calcule tes propres revenus de doula",
+        "blocks": [
+          [
+            "Chaque activité est différente."
+          ],
+          [
+            "C'est pourquoi nous avons créé un simulateur gratuit qui te permet de construire ton propre scénario."
+          ],
+          [
+            "Tu peux modifier tes tarifs, le nombre de familles accompagnées, tes ateliers, tes dépenses, tes cotisations et ton nombre de mois travaillés par an."
+          ],
+          [
+            "Tu peux également renseigner un objectif de rémunération et estimer le chiffre d'affaires nécessaire pour l'atteindre."
+          ],
+          {
+            "type": "cta",
+            "label": "Je calcule gratuitement mes futurs revenus",
+            "path": "/ressources/simulateur-revenus-doula"
+          },
+          [
+            "100 % gratuit, sans création de compte, avec la possibilité de télécharger tes résultats en PDF."
+          ]
+        ],
+        "id": "simuler-ses-revenus"
+      },
+      {
+        "heading": "5. Quelles charges faut-il prévoir en tant que doula ?",
+        "blocks": [
+          [
+            "Lorsque tu construis ton prévisionnel, il est important de ne pas confondre chiffre d'affaires et revenu personnel."
+          ]
+        ]
+      },
+      {
+        "heading": "Les cotisations sociales",
+        "level": 3,
+        "blocks": [
+          [
+            "Pour une micro-entreprise relevant des activités libérales non réglementées, le taux de cotisations sociales de droit commun est de 25,6 % en 2026."
+          ],
+          [
+            "Il faut également prévoir une contribution à la formation professionnelle de 0,2 %."
+          ],
+          [
+            "Dans cette hypothèse, les prélèvements représentent donc 25,8 % du chiffre d'affaires, hors impôt sur le revenu."
+          ],
+          [
+            "Ces taux dépendent de la classification de ton activité et peuvent évoluer en 2027. Certaines situations, comme l'ACRE, peuvent également modifier le montant des cotisations dues."
+          ]
+        ]
+      },
+      {
+        "heading": "Les dépenses professionnelles",
+        "level": 3,
+        "blocks": [
+          [
+            "Voici les principales dépenses auxquelles penser :"
+          ],
+          {
+            "type": "image",
+            "image": {
+              "path": "/assets/blog/combien-gagne-une-doula/organisation-budget-professionnel-1200.webp",
+              "width": 1200,
+              "height": 675,
+              "alt": "Une femme à lunettes compte des billets, les yeux baissés vers ses mains.",
+              "credit": {
+                "name": "kaboompics",
+                "source": "https://www.pexels.com/photo/5900188/",
+                "license": "https://www.pexels.com/license/"
+              },
+              "variants": [
+                {
+                  "path": "/assets/blog/combien-gagne-une-doula/organisation-budget-professionnel-400.webp",
+                  "width": 400
+                },
+                {
+                  "path": "/assets/blog/combien-gagne-une-doula/organisation-budget-professionnel-768.webp",
+                  "width": 768
+                }
+              ],
+              "caption": "Photographie d’illustration."
+            }
+          },
+          {
+            "items": [
+              "Les déplacements à domicile.",
+              "La location d'un cabinet ou d'une salle.",
+              "Le matériel destiné aux accompagnements et aux ateliers.",
+              "Les formations complémentaires.",
+              "L'assurance responsabilité civile professionnelle.",
+              "Ton site internet et ta communication.",
+              "Tes logiciels professionnels.",
+              "Tes frais bancaires.",
+              "La cotisation foncière des entreprises, lorsqu'elle est due."
+            ]
+          },
+          [
+            "N'oublie pas les dépenses ponctuelles. Une formation de 600 € représente, par exemple, une dépense moyenne de 50 € par mois lorsqu'elle est répartie sur une année."
+          ]
+        ]
+      },
+      {
+        "heading": "La TVA et les seuils de la micro-entreprise",
+        "level": 3,
+        "blocks": [
+          [
+            "En France, le seuil annuel de référence du régime micro pour les prestations de services est fixé à 83 600 € pour les années 2026 à 2028."
+          ],
+          [
+            "Les seuils de franchise de TVA sont distincts : 37 500 € pour le seuil de base et 41 250 € pour le seuil majoré, selon les règles de référence de 2026."
+          ],
+          [
+            "Tu peux donc devenir redevable de la TVA tout en restant en micro-entreprise."
+          ],
+          [
+            "Les conséquences d'un dépassement dépendent notamment de ton chiffre d'affaires réel, de son historique et des règles applicables à ton entreprise."
+          ],
+          [
+            "Vérifie régulièrement ta situation auprès de l'Urssaf et de l'administration fiscale."
+          ]
+        ]
+      },
+      {
+        "heading": "6. Combien de familles faut-il accompagner pour vivre de son activité ?",
+        "blocks": [
+          [
+            "Imaginons que tu souhaites disposer de 1 500 € par mois avant impôt sur le revenu."
+          ],
+          [
+            "Avec 200 € de dépenses mensuelles et une hypothèse de prélèvements sociaux de 25,8 %, il te faudrait générer environ 2 291 € de chiffre d'affaires chaque mois, si tu travailles douze mois par an."
+          ],
+          [
+            "Avec un tarif moyen de 75 € par accompagnement, cela représente environ 31 rendez-vous mensuels."
+          ],
+          [
+            "Mais as-tu pensé à tes vacances ?"
+          ],
+          [
+            "Lorsque l'on est indépendante, il faut également anticiper les périodes pendant lesquelles on ne génère pas de recettes."
+          ],
+          [
+            "Voici le chiffre d'affaires mensuel nécessaire pour atteindre le même objectif de revenu selon le nombre de mois travaillés."
+          ],
+          {
+            "label": "Mois travaillés par an · CA nécessaire par mois travaillé",
+            "columns": [
+              "Mois travaillés par an",
+              "CA nécessaire par mois travaillé"
+            ],
+            "rows": [
+              [
+                "12 mois",
+                "2 291 €"
+              ],
+              [
+                "11 mois",
+                "2 499 €"
+              ],
+              [
+                "10 mois",
+                "2 749 €"
+              ]
+            ]
+          },
+          [
+            "Ces simulations supposent des frais professionnels de 200 € par mois pendant douze mois, avec un taux de prélèvements de 25,8 %."
+          ],
+          [
+            "Tu peux aussi combiner accompagnements individuels et ateliers collectifs pour diversifier ton activité."
+          ],
+          [
+            "L'essentiel est de trouver un équilibre entre tes objectifs financiers et ta capacité réelle d'accompagnement."
+          ],
+          [
+            "Personnalise ces calculs avec notre ",
+            {
+              "anchor": "simulateur gratuit de revenus",
+              "url": "/ressources/simulateur-revenus-doula"
+            },
+            "."
+          ]
+        ]
+      },
+      {
+        "heading": "7. Comment augmenter ses revenus sans multiplier les rendez-vous ?",
+        "blocks": [
+          [
+            "Développer une activité rentable ne signifie pas nécessairement travailler davantage."
+          ],
+          [
+            "Tu peux également agir sur la manière dont tu organises et présentes tes prestations."
+          ]
+        ]
+      },
+      {
+        "heading": "Proposer des parcours d'accompagnement",
+        "level": 3,
+        "blocks": [
+          [
+            "Un parcours de plusieurs rencontres peut permettre aux familles de bénéficier d'un accompagnement dans la durée et t'aider à mieux anticiper ton planning."
+          ]
+        ]
+      },
+      {
+        "heading": "Développer des ateliers collectifs",
+        "level": 3,
+        "blocks": [
+          [
+            "Lorsqu'ils correspondent à tes compétences et aux besoins des familles, les ateliers collectifs permettent de diversifier tes recettes."
+          ],
+          {
+            "type": "image",
+            "image": {
+              "path": "/assets/blog/combien-gagne-une-doula/temps-collectif-parents-bebe-1200.webp",
+              "width": 1200,
+              "height": 675,
+              "alt": "Des adultes discutent assis autour d’un jeune enfant.",
+              "credit": {
+                "name": "Sergey Makashin",
+                "source": "https://www.pexels.com/photo/5444886/",
+                "license": "https://www.pexels.com/license/"
+              },
+              "variants": [
+                {
+                  "path": "/assets/blog/combien-gagne-une-doula/temps-collectif-parents-bebe-400.webp",
+                  "width": 400
+                },
+                {
+                  "path": "/assets/blog/combien-gagne-une-doula/temps-collectif-parents-bebe-768.webp",
+                  "width": 768
+                }
+              ],
+              "caption": "Photographie d’illustration."
+            }
+          },
+          [
+            "Pense à prendre en compte le temps de préparation, la location éventuelle d'une salle et le nombre réel de participantes."
+          ]
+        ]
+      },
+      {
+        "heading": "Améliorer ta visibilité",
+        "level": 3,
+        "blocks": [
+          [
+            "Une activité peu visible rencontre davantage de difficultés à attirer de nouvelles familles."
+          ],
+          [
+            "Ton site internet, ton référencement local, ta fiche professionnelle et ta communication sur les réseaux sociaux sont autant de leviers à travailler."
+          ]
+        ]
+      },
+      {
+        "heading": "Réduire le temps consacré à ton administratif",
+        "level": 3,
+        "blocks": [
+          [
+            "Chaque heure passée à rechercher des coordonnées, répondre à des messages de réservation ou mettre à jour plusieurs fichiers est une heure que tu ne consacres pas directement à tes accompagnements ou au développement de ton entreprise."
+          ],
+          [
+            "C'est l'une des raisons pour lesquelles nous avons créé Naïtéa."
+          ]
+        ]
+      },
+      {
+        "heading": "8. Naïtéa, ton compagnon digital pour développer ton activité",
+        "blocks": [
+          [
+            "Naïtéa est un logiciel de gestion pensé pour les professionnelles de la périnatalité et de la parentalité."
+          ],
+          [
+            "Notre ambition est de réunir dans un seul environnement les outils nécessaires pour organiser tes rendez-vous, gérer tes ateliers, suivre administrativement tes familles, préparer ta communication et développer ta visibilité."
+          ],
+          [
+            "Le logiciel est actuellement en phase de prélancement, avec un accès sur invitation et des fonctionnalités accessibles en bêta ou en démonstration."
+          ],
+          [
+            "Découvre le périmètre actuel du logiciel et les offres annoncées sur notre page dédiée."
+          ],
+          {
+            "type": "cta",
+            "label": "Découvrir Naïtéa, le logiciel pour les doulas",
+            "path": "/logiciel-doula"
+          }
+        ]
+      },
+      {
+        "heading": "Questions fréquentes sur les revenus des doulas",
+        "blocks": [
+          {
+            "type": "faq",
+            "entries": [
+              {
+                "question": "Peut-on gagner 2 000 € par mois en tant que doula ?",
+                "answer": [
+                  "C'est envisageable, mais ce niveau de revenu dépend des recettes générées, des dépenses, des cotisations et du temps consacré à l'activité. Il ne peut pas être garanti."
+                ]
+              },
+              {
+                "question": "Une doula est-elle obligatoirement auto-entrepreneuse ?",
+                "answer": [
+                  "Non. La micro-entreprise est un régime possible, mais d'autres formes d'exercice existent."
+                ]
+              },
+              {
+                "question": "Combien coûte un accompagnement avec une doula ?",
+                "answer": [
+                  "Les tarifs sont librement fixés par les professionnelles dans le respect des règles applicables. Doulas de France indique une fourchette générale de 40 à 100 € par rencontre."
+                ]
+              },
+              {
+                "question": "Peut-on être doula à temps partiel ?",
+                "answer": [
+                  "Oui. Une activité à temps partiel peut notamment permettre de se lancer progressivement ou de compléter une autre activité professionnelle."
+                ]
+              },
+              {
+                "question": "Les ateliers collectifs sont-ils plus rentables ?",
+                "answer": [
+                  "Ils peuvent l'être, mais leur rentabilité dépend du tarif, du remplissage, de la durée, du matériel et des dépenses nécessaires à leur organisation."
+                ]
+              },
+              {
+                "question": "Comment savoir si mon tarif est suffisant ?",
+                "answer": [
+                  "Calcule tes charges, ton temps de travail réel et ton objectif de rémunération. Compare ensuite plusieurs scénarios pour déterminer si tes tarifs permettent de couvrir tes besoins."
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "heading": "Ta passion mérite aussi de te faire vivre.",
+        "blocks": [
+          [
+            "Accompagner les familles est un métier profondément humain."
+          ],
+          [
+            "Mais prendre soin de ton activité, de ton équilibre et de ta rémunération est tout aussi important."
+          ],
+          [
+            "Tu mérites de construire une entreprise qui te ressemble, dans laquelle tu peux t'épanouir professionnellement et personnellement."
+          ],
+          {
+            "type": "cta",
+            "label": "Simule tes revenus gratuitement avec Naïtéa.",
+            "path": "/ressources/simulateur-revenus-doula"
+          },
+          [
+            "Grandir, bien entourés."
+          ],
+          [
+            "Données réglementaires vérifiées le 7 décembre 2026, à actualiser en cas d'évolution législative."
+          ]
+        ]
+      }
+    ],
+    "cover": {
+      "path": "/assets/blog/combien-gagne-une-doula/previsionnel-doula-carnet-1200.webp",
+      "width": 1200,
+      "height": 675,
+      "alt": "Une femme à lunettes prend des notes à une table, une main contre la tempe.",
+      "credit": {
+        "name": "kaboompics",
+        "source": "https://www.pexels.com/photo/5311453/",
+        "license": "https://www.pexels.com/license/"
+      },
+      "variants": [
+        {
+          "path": "/assets/blog/combien-gagne-une-doula/previsionnel-doula-carnet-400.webp",
+          "width": 400
+        },
+        {
+          "path": "/assets/blog/combien-gagne-une-doula/previsionnel-doula-carnet-768.webp",
+          "width": 768
+        }
+      ]
+    }
   }
 ]

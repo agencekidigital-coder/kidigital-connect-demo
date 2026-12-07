@@ -40,3 +40,24 @@ La [création de contact](https://developers.brevo.com/reference/create-contact)
 Tester d’abord la migration dans un PostgreSQL isolé puis en recette, y compris les migrations déjà appliquées. Sauvegarder la file et noter les droits. Les fonctions IndexNow modifiées conservent leurs signatures. Le nettoyage IndexNow est planifié avec IndexNow même si les indicateurs marketing restent désactivés. Garder `NAITEA_ACQUISITION_ENABLED` et `NAITEA_ACQUISITION_RETENTION_ENABLED` désactivés jusqu’à validation de la notice et de la recette Brevo. Les tables ajoutées vivent dans le schéma privé et l’accès lecture exige fondatrice et MFA côté SQL.
 
 Pour revenir en arrière, couper l’attribution et la rétention marketing, restaurer le Worker précédent, puis restaurer les définitions de réconciliation, de réservation et de conclusion IndexNow avec le script de retour arrière préparé. Garder les tables privées en lecture restreinte et conserver les échéances et l’historique existants. Pour suspendre tout envoi pendant le retour arrière, désactiver le mode live via la configuration prévue. Ne pas modifier la clé. Aucun SQL n’a été exécuté sur la production ni la recette pour cette PR.
+
+## Recette Brevo isolée
+
+Créer un espace ou un compte de recette Brevo avec une clé dédiée, une liste vide et aucune automatisation reliée à la production. Utiliser uniquement des alias contrôlés pour la recette. Préparer un alias absent, un contact présent hors liste, et un contact préinscrit. Confirmer l’état initial et final des adhésions via l’API de la liste, séparément des réponses HTTP.
+
+| Cas | Procédure et résultat attendu |
+| --- | --- |
+| Nouveau contact | Soumettre avec consentement. Vérifier la création, l’adhésion et un incrément HTTP 201. |
+| Contact existant hors liste | Soumettre avec consentement. Vérifier l’adhésion effective. Relever le code HTTP et confirmer que le compteur provisoire n’augmente pas sur 204. |
+| Déjà inscrit | Ressoumettre. Confirmer que l’état d’adhésion reste identique et que le compteur reste stable. |
+| Soumissions simultanées | Envoyer deux demandes parallèles sur un alias absent, puis sur un alias existant hors liste. Comparer les deux réponses, l’état final et les agrégats. Chaque nouvelle adhésion effective doit correspondre à un seul changement. |
+| Consentement refusé | Soumettre sans cocher la mesure. Confirmer l’inscription et l’absence d’incrément. |
+| Erreurs et délais | Simuler 4xx, 429, 5xx, délai dépassé avant traitement et délai dépassé après écriture avec un proxy de recette. Vérifier l’absence de faux succès côté mesure, le comportement de la nouvelle tentative et l’état final du contact. |
+
+Le relevé de recette utilise les codes HTTP, horodatages et variations d’agrégats, sans adresses dans les rapports ou journaux statistiques. Détruire les alias de test et la liste à la clôture selon les règles de recette. Valider séparément la version de notice, le libellé et la preuve du choix de consentement avant toute activation de l’attribution et de sa rétention. Conserver le libellé « Nouveaux contacts Brevo confirmés » jusqu’à validation d’un indicateur exhaustif.
+
+## Déploiement IndexNow et référentiel commercial
+
+Avant la production, aligner la recette sur les prérequis IndexNow et fondatrice de la production. Tester la migration sur une base de recette isolée, avec des lignes synthétiques représentant une tentative expirée, une révision en cours et une soumission sous délai. Vérifier le rollback et les contrôles d’accès. Conserver une sauvegarde restaurable et un relevé de la file et de son temporisateur dans un espace d’administration à accès restreint. Répéter une restauration en recette. Préparer aussi l’identifiant du Worker précédent.
+
+Appliquer ensuite la migration validée avant de promouvoir la version Worker qui l’utilise. Conserver la clé IndexNow, les délais de reprise et les lots en attente. Laisser les indicateurs d’attribution et de rétention marketing désactivés et surveiller les exécutions planifiées normales. En cas d’erreur, restaurer d’abord le Worker précédent, puis rétablir les fonctions SQL documentées si nécessaire en conservant les lignes de file et les historiques. Toute restauration de sauvegarde s’effectue après comparaison des changements depuis le dernier point de sauvegarde.

@@ -202,3 +202,11 @@
 .blog-image-cover { margin-bottom: 16px; }
 
 .blog-article :is(h1, h2, h3) { text-wrap: wrap; }
+
+.blog-article section:has(> #simuler-ses-revenus) {
+  padding: clamp(20px,5vw,36px);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--paper);
+}
+.blog-intro p + p { margin-top: 12px; }

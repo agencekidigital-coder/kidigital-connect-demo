@@ -5,7 +5,7 @@ import {createPrivacyHandler,privacyEnabled,privacyAdminPreparationEnabled,priva
 import { directoryPath, directoryResponse } from '../server/public-directory.mjs';
 import { indexNowKeyResponse, runIndexNow } from '../server/indexnow.mjs';
 import structuredData from '../server/structured-data.cjs';
-import { editorialResponse, isPublicUnindexedCategory } from '../server/blog.mjs';
+import { hasPublicResources, editorialResponse, isPublicUnindexedCategory } from '../server/blog.mjs';
 import {createGoogleCalendarHandler,calendarConfigured,scheduledCalendarSync,calendarAfterMutation} from '../server/google-calendar.mjs';
 import {createWhatsAppHandler} from '../server/whatsapp.mjs';
 import {createInvoiceAutomationHandler} from '../server/invoice-automation.mjs';
@@ -202,6 +202,9 @@ async function landing(env, request) {
   const origin = new URL(request.url).origin;
   let html = (await source.text()).replaceAll(PLACEHOLDER + '/decouvrir', origin + '/').replaceAll(PLACEHOLDER, origin);
   html = acquisitionLanding(html, new URL(request.url), env);
+  if (hasPublicResources) {
+    html = html.replaceAll('<!-- resources-link -->', '<a href="/ressources">Ressources gratuites</a>');
+  }
   if (landingTrackingEnabled(new URL(request.url), env)) html = html.replace('</head>', '<meta name="naitea-landing-tracking" content="enabled"></head>');
   return new Response(html, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Naitea-Landing': '1' } });
 }

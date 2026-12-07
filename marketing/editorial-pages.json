@@ -16,6 +16,8 @@
     "ctaNote": "Inscription gratuite, sans engagement.",
     "relatedPages": [
       "/blog/comment-devenir-doula",
+      "/blog/combien-gagne-une-doula",
+      "/ressources/simulateur-revenus-doula",
       "/blog/logiciel-gestion-perinatalite-definition"
     ],
     "sections": [
@@ -434,5 +436,335 @@
       "Suivi administratif des familles et historique des inscriptions.",
       "Studio de communication en démonstration et fiche professionnelle dans l’annuaire Naïtéa."
     ]
+  },
+  {
+    "kind": "ressource",
+    "path": "/ressources/simulateur-revenus-doula",
+    "published": true,
+    "title": "Simulateur de revenus pour doula",
+    "seoTitle": "Simulateur de revenus pour doula gratuit | Naïtéa",
+    "description": "Combien peux-tu gagner en tant que doula ? Calcule gratuitement ton chiffre d'affaires, tes charges et ton revenu mensuel estimé.",
+    "toolScript": "/assets/resources/doula-revenue.js",
+    "audience": "professionals",
+    "relatedPages": [
+      "/ressources",
+      "/blog/comment-devenir-doula",
+      "/blog/combien-gagne-une-doula",
+      "/logiciel-doula"
+    ],
+    "sections": [
+      {
+        "heading": "Comment calculer tes revenus en tant que doula ?",
+        "blocks": [
+          [
+            "Renseigne tes tarifs, le nombre d'accompagnements individuels et d'ateliers collectifs que tu souhaites proposer, tes dépenses professionnelles et ton nombre de mois travaillés par an."
+          ],
+          [
+            "Notre simulateur calcule automatiquement :"
+          ],
+          {
+            "items": [
+              "Ton chiffre d'affaires mensuel et annuel.",
+              "Tes cotisations sociales estimées.",
+              "Tes dépenses professionnelles.",
+              "Ton revenu disponible avant impôt sur le revenu.",
+              "Le chiffre d'affaires nécessaire pour atteindre ton objectif de rémunération."
+            ]
+          },
+          [
+            "Tu peux comparer plusieurs scénarios, que tu sois en pleine reconversion, que tu exerces à temps partiel ou que tu souhaites vivre entièrement de ton activité."
+          ],
+          [
+            "Tu peux également exporter ta simulation en PDF pour conserver tes résultats."
+          ],
+          [
+            "Pour estimer le chiffre d’affaires nécessaire, le calcul divise l’objectif annuel augmenté des frais annuels par le nombre de mois travaillés, puis par la part de chiffre d’affaires restante après les cotisations et la CFP."
+          ]
+        ]
+      },
+      {
+        "heading": "Quelle différence entre chiffre d'affaires et revenu disponible ?",
+        "blocks": [
+          [
+            "Ton chiffre d'affaires correspond aux recettes générées par ton activité, hors TVA le cas échéant."
+          ],
+          [
+            "Mais ce montant ne correspond pas à ce que tu peux réellement mettre dans ta poche !"
+          ],
+          [
+            "Pour estimer ton revenu disponible, il faut notamment déduire tes cotisations sociales, ta contribution à la formation professionnelle et tes dépenses."
+          ],
+          [
+            "En micro-entreprise, les cotisations sociales sont calculées sur ton chiffre d'affaires et non sur tes bénéfices."
+          ],
+          [
+            "Revenu disponible estimé = chiffre d'affaires − prélèvements sociaux − frais professionnels."
+          ],
+          [
+            "Notre simulateur prend également en compte les mois pendant lesquels tu ne génères pas de recettes, afin de calculer un revenu mensuel moyen sur l'ensemble de l'année."
+          ],
+          [
+            "Les frais professionnels mensuels renseignés sont supposés se répartir sur douze mois."
+          ]
+        ]
+      },
+      {
+        "heading": "Un exemple concret",
+        "blocks": [
+          [
+            "Imaginons que tu proposes chaque mois travaillé :"
+          ],
+          {
+            "items": [
+              "20 accompagnements individuels à 75 €.",
+              "4 ateliers collectifs réunissant 6 participantes à 25 €.",
+              "200 € de dépenses professionnelles par mois calendaire.",
+              "11 mois d'activité par an."
+            ]
+          },
+          [
+            "Avec une hypothèse de prélèvements sociaux de 25,8 %, voici les résultats obtenus."
+          ],
+          {
+            "label": "Indicateur · Montant estimé",
+            "columns": [
+              "Indicateur",
+              "Montant estimé"
+            ],
+            "rows": [
+              [
+                "Chiffre d'affaires par mois travaillé",
+                "2 100 €"
+              ],
+              [
+                "Chiffre d'affaires annuel",
+                "23 100 €"
+              ],
+              [
+                "Prélèvements sociaux annuels",
+                "5 959,80 €"
+              ],
+              [
+                "Frais professionnels annuels",
+                "2 400 €"
+              ],
+              [
+                "Revenu disponible annuel",
+                "14 740,20 €"
+              ],
+              [
+                "Revenu mensuel moyen avant impôt",
+                "1 228,35 €"
+              ]
+            ]
+          },
+          [
+            "Si ton objectif est de disposer de 1 500 € par mois en moyenne avant impôt, avec les mêmes charges et onze mois travaillés, il te faudrait générer environ 2 499,39 € de chiffre d'affaires par mois actif."
+          ],
+          [
+            "Ces résultats sont des simulations, pas des revenus garantis."
+          ]
+        ]
+      },
+      {
+        "heading": "Quelles charges prévoir dans ta simulation ?",
+        "blocks": [
+          [
+            "Pense notamment à intégrer :"
+          ],
+          {
+            "items": [
+              "Tes déplacements.",
+              "Ton matériel professionnel.",
+              "La location éventuelle d'un cabinet.",
+              "Tes assurances.",
+              "Tes formations.",
+              "Ton site internet et ta communication.",
+              "Tes abonnements aux logiciels professionnels.",
+              "Tes frais bancaires.",
+              "La cotisation foncière des entreprises, lorsqu'elle est due."
+            ]
+          },
+          [
+            "N'oublie pas de répartir tes dépenses annuelles sur douze mois pour obtenir une estimation plus réaliste."
+          ]
+        ]
+      },
+      {
+        "heading": "Sur quelles données repose le simulateur ?",
+        "blocks": [
+          [
+            "Les paramètres initiaux correspondent à une micro-entreprise exerçant une activité libérale non réglementée, selon les références disponibles en décembre 2026 :"
+          ],
+          {
+            "items": [
+              "Cotisations sociales : 25,6 %.",
+              "Contribution à la formation professionnelle : 0,2 %."
+            ]
+          },
+          [
+            "Ces taux sont modifiables selon ta situation."
+          ],
+          [
+            "Le simulateur t'indique également lorsque ton chiffre d'affaires prévisionnel dépasse certains seuils de référence relatifs à la TVA ou au régime de la micro-entreprise."
+          ],
+          [
+            "Les calculs ne prennent pas automatiquement en compte l'ACRE, la TVA, l'impôt sur le revenu ni les aides éventuelles. Ils ne remplacent pas une simulation officielle de l'Urssaf ou un accompagnement comptable personnalisé."
+          ]
+        ]
+      },
+      {
+        "heading": "Tes questions sur le simulateur",
+        "blocks": [
+          {
+            "type": "faq",
+            "entries": [
+              {
+                "question": "Le simulateur est-il gratuit ?",
+                "answer": [
+                  "Oui ! Tu peux effectuer autant de simulations que tu le souhaites, gratuitement et sans créer de compte."
+                ]
+              },
+              {
+                "question": "Les résultats correspondent-ils à un salaire net ?",
+                "answer": [
+                  "Non. Le résultat correspond à une estimation de ton revenu disponible après les dépenses et prélèvements renseignés, avant impôt sur le revenu."
+                ]
+              },
+              {
+                "question": "Puis-je utiliser cet outil si je suis accompagnante périnatale ?",
+                "answer": [
+                  "Oui. Le simulateur peut également être utilisé par les accompagnantes périnatales, accompagnantes parentales et autres professionnelles indépendantes proposant des prestations de services, en adaptant les paramètres à leur activité."
+                ]
+              },
+              {
+                "question": "Puis-je enregistrer ma simulation ?",
+                "answer": [
+                  "Tu peux exporter tes résultats en PDF pour les conserver sur ton appareil."
+                ]
+              },
+              {
+                "question": "Mes informations financières sont-elles collectées ?",
+                "answer": [
+                  "Non. Les calculs sont réalisés directement dans ton navigateur, sans transmission ni conservation des montants renseignés par Naïtéa."
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "heading": "Faisons grandir ton activité ensemble !",
+        "blocks": [
+          [
+            "Calculer tes objectifs, c'est une première étape. Organiser ton quotidien pour les atteindre, c'en est une autre."
+          ],
+          [
+            "Naïtéa est le logiciel pensé pour accompagner les professionnelles de la périnatalité et de la parentalité dans la gestion de leurs rendez-vous, de leurs ateliers, de leur communication et de leur visibilité."
+          ],
+          [
+            "Moins de temps consacré à jongler entre les outils, plus de temps pour développer une activité qui te ressemble."
+          ],
+          {
+            "type": "cta",
+            "label": "Je fais grandir mon activité avec Naïtéa",
+            "destination": "professionals"
+          },
+          [
+            "Inscription gratuite à la liste d'attente, sans engagement."
+          ]
+        ]
+      },
+      {
+        "heading": "Pour aller plus loin",
+        "blocks": [
+          {
+            "items": [
+              [
+                {
+                  "anchor": "Comment devenir doula en France ?",
+                  "url": "/blog/comment-devenir-doula"
+                }
+              ],
+              [
+                {
+                  "anchor": "Combien gagne une doula ?",
+                  "url": "/blog/combien-gagne-une-doula"
+                }
+              ],
+              [
+                {
+                  "anchor": "Découvrir le logiciel Naïtéa pour les doulas",
+                  "url": "/logiciel-doula"
+                }
+              ],
+              [
+                {
+                  "anchor": "Découvrir les outils gratuits Naïtéa",
+                  "url": "/ressources"
+                }
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "heading": "Sources officielles",
+        "blocks": [
+          {
+            "items": [
+              [
+                {
+                  "anchor": "Service Public — Cotisations sociales du micro-entrepreneur",
+                  "url": "https://entreprendre.service-public.gouv.fr/vosdroits/F36232"
+                }
+              ],
+              [
+                {
+                  "anchor": "Service Public — Contribution à la formation professionnelle",
+                  "url": "https://entreprendre.service-public.gouv.fr/vosdroits/F23459"
+                }
+              ],
+              [
+                {
+                  "anchor": "Service Public — Seuils de la micro-entreprise",
+                  "url": "https://entreprendre.service-public.gouv.fr/vosdroits/F23267"
+                }
+              ],
+              [
+                {
+                  "anchor": "Service Public — Franchise en base de TVA",
+                  "url": "https://entreprendre.service-public.gouv.fr/vosdroits/F21746"
+                }
+              ],
+              [
+                {
+                  "anchor": "Urssaf — Simulateur officiel",
+                  "url": "https://mon-entreprise.urssaf.fr/simulateurs/auto-entrepreneur"
+                }
+              ]
+            ]
+          },
+          [
+            "Références réglementaires vérifiées le 7 décembre 2026."
+          ]
+        ]
+      }
+    ],
+    "introduction": [
+      [
+        "Et si tu pouvais vivre de ta passion ?"
+      ],
+      [
+        "Tu rêves de devenir doula ou tu souhaites développer ton activité périnatale ? Tu te demandes combien de familles accompagner chaque mois pour atteindre tes objectifs financiers ?"
+      ],
+      [
+        "Estime ton chiffre d'affaires, tes charges et ton revenu disponible grâce à notre simulateur gratuit pensé pour ton métier."
+      ],
+      [
+        "100 % gratuit · Sans inscription · Résultats immédiats"
+      ]
+    ],
+    "sectionLabel": "La boîte à outils Naïtéa"
   }
 ]
