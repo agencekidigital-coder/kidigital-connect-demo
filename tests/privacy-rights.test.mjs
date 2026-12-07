@@ -23,3 +23,21 @@ test('family booking requires exact contract and notice identifiers, never optio
 test('scheduled privacy does nothing by default; uncertain deliveries are recorded without resending',async()=>{let calls=0;assert.deepEqual(await scheduledPrivacy({},{fetchImpl:async()=>{calls++;}}),{disabled:true});assert.equal(calls,0);let jobSent=false,record;const result=await scheduledPrivacy(env,{fetchImpl:async(url,o)=>{if(url.includes('/rpc/')){const a=JSON.parse(o.body);if(a.p_action==='claim'){if(jobSent)return json(null);jobSent=true;return json({id:A,claim:B,requestId:A,email:'parent@example.test',kind:'extension',dueAt:'2026-12-10',proposedDueAt:'2027-02-10',reason:'complexity'});}record=a;return json({code:'RECORDED'});}throw Error('Simulated timeout after potential acceptance');}});assert.equal(result.uncertain,1);assert.equal(record.p_state,'uncertain');});
 
 test('founder document preparation opens only administrative document routes and never the family portal or cron',async()=>{let calls=[];const prep={...env,NAITEA_PRIVACY_ENABLED:'false',NAITEA_PRIVACY_ADMIN_PREPARATION_ENABLED:'true'},h=createPrivacyHandler({fetchImpl:async(url,o)=>{calls.push(url);if(url.includes('/auth/v1/user'))return json({id:A});return json({ownerId:A,preparationOnly:true,documents:[]});}});for(const path of ['', '/export','/public-document/privacy'])assert.equal((await h(req(path),prep)).status,423);assert.equal((await h(req('/family/start',{}),prep)).status,423);assert.equal(calls.length,0);assert.equal((await h(req('/admin'),prep)).status,200);assert(calls.some(x=>x.endsWith('/rpc/naitea_privacy_admin_overview')));calls=[];assert.equal((await h(req('/admin/command',{action:'incident',data:{}}),prep)).status,400);assert(!calls.some(x=>x.includes('/rpc/')));assert.deepEqual(await scheduledPrivacy(prep,{fetchImpl:async()=>{throw Error('Preparation must not send');}}),{disabled:true});});
+test('professional legal preparation allows only its legal documents and owner settings, without opening rights or mail',async()=>{
+ const prep={...env,NAITEA_PRIVACY_ENABLED:'false',NAITEA_PRIVACY_PROFESSIONAL_PREPARATION_ENABLED:'true'},calls=[];
+ const h=createPrivacyHandler({fetchImpl:async(url,o)=>{calls.push({url,body:o?.body?JSON.parse(o.body):null});return url.includes('/auth/v1/user')?json({id:A}):json({ownerId:A,preparationOnly:true,documents:[]});}});
+ for(const path of ['/export','/contacts','/admin','/family/start','/public-document/privacy','/document/cgv_pro','/document/marketing'])assert.equal((await h(req(path),prep)).status,423);
+ assert.equal(calls.length,0);
+ for(const [path,rpc]of [['','naitea_privacy_preparation_overview'],['/document/dpa','naitea_privacy_preparation_document']]){assert.equal((await h(req(path),prep)).status,200);assert(calls.at(-1).url.endsWith('/rpc/'+rpc));}
+ for(const [action,data]of [['accept_document',{id:B,hash:'a'.repeat(64)}],['save_settings',{retentionDays:365,version:null,nonmedical:true}]]){assert.equal((await h(req('/command',{action,data,requestId:B}),prep)).status,200);assert(calls.at(-1).url.endsWith('/rpc/naitea_privacy_preparation_command'));}
+ calls.length=0;assert.equal((await h(req('/command',{action:'create_request',data:{kind:'access'},requestId:B}),prep)).status,400);assert(!calls.some(c=>c.url.includes('/rpc/')));
+ assert.deepEqual(await scheduledPrivacy(prep,{fetchImpl:async()=>{throw Error('No preparation mail or maintenance');}}),{disabled:true});
+});
+test('professional legal preparation still requires valid configuration and a verified session and never selects a foreign owner',async()=>{
+ const prep={...env,NAITEA_PRIVACY_ENABLED:'false',NAITEA_PRIVACY_PROFESSIONAL_PREPARATION_ENABLED:'true'};
+ let calls=0;const closed=createPrivacyHandler({fetchImpl:async()=>{calls++;throw Error('Must remain closed');}});
+ for(const bad of [{...prep,NAITEA_AUTH_ENABLED:'false'},{...prep,NAITEA_COHORT_ACCESS_ENABLED:'false'},{...prep,NAITEA_ENVIRONMENT:'preview',SUPABASE_URL:'https://eedbpqawsrkopoonqpbx.supabase.co'}])assert.equal((await closed(req(''),bad)).status,423);
+ assert.equal((await closed(req('',undefined,{Authorization:''}),prep)).status,401);assert.equal(calls,0);
+ const mismatch=createPrivacyHandler({fetchImpl:async url=>url.includes('/auth/v1/user')?json({id:A}):json({ownerId:B,documents:[]})});
+ assert.equal((await mismatch(req(''),prep)).status,503);
+});
