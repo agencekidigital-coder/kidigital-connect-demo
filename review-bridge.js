@@ -1,4 +1,4 @@
-/* Isolated PR 11 review fixture. This branch is never intended for production. */
+/* Isolated feature review fixture. This branch is never intended for production. */
 (() => {
   'use strict';
   const allowed = /\.vercel\.app$/.test(location.hostname) || ['127.0.0.1', 'localhost'].includes(location.hostname);
@@ -31,13 +31,17 @@
       document.addEventListener('submit',e=>{e.preventDefault();e.stopImmediatePropagation();const s=document.getElementById('waitlist-status');if(s){s.hidden=false;s.textContent='Prévisualisation : aucune adresse n’a été envoyée.';}},true);
       return;
     }
-    const section=new URLSearchParams(location.search).get('review-section')==='cadeaux'?'cadeaux':'offers';
+    const requestedSection=new URLSearchParams(location.search).get('review-section');
+    const section=['cadeaux','imported'].includes(requestedSection)?'cadeaux':'offers';
     const timer=setInterval(()=>{
       const nav=document.querySelector('.sidebar [data-nav="'+section+'"]');
       if(!window.__switchUser||!nav)return;
       clearInterval(timer);nav.click();
       let savedPhoto=false;try{savedPhoto=!!JSON.parse(localStorage.getItem('kidigital-connect-v1'))?.berceau?.giftDesign?.photo;}catch{}
-      if(section==='cadeaux'&&!savedPhoto){
+      if(requestedSection==='imported'){
+        const importTimer=setInterval(()=>{const radio=document.querySelector('#naiteaGiftDesign [name=template][value=imported]');if(!radio)return;clearInterval(importTimer);radio.checked=true;radio.dispatchEvent(new Event('change',{bubbles:true}));radio.scrollIntoView({block:'center',behavior:'instant'});},100);
+      }
+      if(requestedSection==='cadeaux'&&!savedPhoto){
         const photoTimer=setInterval(async()=>{
           const input=document.querySelector('#naiteaGiftDesign [data-gift-image=photo]');if(!input)return;clearInterval(photoTimer);
           try{const blob=await(await originalFetch('/assets/photos/family-1.jpg')).blob();const dt=new DataTransfer();dt.items.add(new File([blob],'photo-exemple.jpg',{type:'image/jpeg'}));input.files=dt.files;input.dispatchEvent(new Event('change',{bubbles:true}));}catch{}
