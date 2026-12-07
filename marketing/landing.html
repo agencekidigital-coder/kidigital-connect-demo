@@ -80,7 +80,7 @@
             <figure class="feature-preview"><button type="button" class="feature-capture" data-capture="cadeaux" data-capture-label="La personnalisation des bons cadeaux et leur aperçu" aria-label="Agrandir : La personnalisation des bons cadeaux et leur aperçu"><img src="/assets/landing/optimized/outil-cadeaux-640.4e57b0e556d2.webp" data-full-src="/assets/landing/outil-cadeaux.png" srcset="/assets/landing/optimized/outil-cadeaux-400.245d0cf9ac22.webp 400w, /assets/landing/optimized/outil-cadeaux-640.4e57b0e556d2.webp 640w, /assets/landing/optimized/outil-cadeaux-960.f1166ac55773.webp 960w, /assets/landing/optimized/outil-cadeaux-1108.6f435c20aa5b.webp 1108w" sizes="(max-width: 760px) calc(100vw - 40px), (max-width: 1000px) calc(100vw - 56px), 52vw" alt="La personnalisation des bons cadeaux et leur aperçu. Données fictives." width="1108" height="840" loading="lazy" decoding="async"><span class="capture-zoom" aria-hidden="true">Agrandir <svg class="arrow" viewBox="0 0 24 24" fill="none"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/></svg></span></button><figcaption>Capture de la démonstration. Données fictives.</figcaption></figure>
           </article>
           <article class="feature-row feature-row-facturation" id="outil-facturation">
-            <div class="feature-copy"><img class="feature-picto" src="/assets/landing/optimized/rappels-192.fbf400ab3ae9.webp" srcset="/assets/landing/optimized/rappels-96.9cc2f71dec99.webp 96w, /assets/landing/optimized/rappels-192.fbf400ab3ae9.webp 192w" sizes="(max-width: 560px) 65px, 104px" alt="" width="96" height="96" loading="lazy"><h3>Vos paiements et vos factures, réunis.</h3><p>Retrouvez les achats et préparez les documents associés. Gardez les factures et leurs emails liés à chaque achat.</p><ul><li><strong>Paiement au choix.</strong> Règlement intégral en ligne, paiement sur place ou acompte en ligne.</li><li><strong>Envoi automatique.</strong> Les factures sont envoyées par e-mail aux familles.</li><li>Des factures et justificatifs en PDF.</li><li>Un historique dans votre espace.</li><li><strong>À venir.</strong> Conformité à la facturation électronique.</li></ul></div>
+            <div class="feature-copy"><img class="feature-picto" src="/assets/landing/optimized/rappels-192.fbf400ab3ae9.webp" srcset="/assets/landing/optimized/rappels-96.9cc2f71dec99.webp 96w, /assets/landing/optimized/rappels-192.fbf400ab3ae9.webp 192w" sizes="(max-width: 560px) 65px, 104px" alt="" width="96" height="96" loading="lazy"><h3>Paiement et facturation</h3><p>{{FINANCE_STATUS}}</p></div>
             <figure class="feature-preview"><button type="button" class="feature-capture" data-capture="facturation" data-capture-label="Un document de facturation de démonstration" aria-label="Agrandir : Un document de facturation de démonstration"><img src="/assets/landing/optimized/outil-facturation-640.d89643642557.webp" data-full-src="/assets/landing/outil-facturation.png" srcset="/assets/landing/optimized/outil-facturation-400.7601325335b3.webp 400w, /assets/landing/optimized/outil-facturation-640.d89643642557.webp 640w, /assets/landing/optimized/outil-facturation-846.d9676535b49c.webp 846w" sizes="(max-width: 760px) calc(100vw - 40px), (max-width: 1000px) calc(100vw - 56px), 52vw" alt="Un document de facturation de démonstration. Données fictives." width="846" height="1130" loading="lazy" decoding="async"><span class="capture-zoom" aria-hidden="true">Agrandir <svg class="arrow" viewBox="0 0 24 24" fill="none"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/></svg></span></button><figcaption>Capture de la démonstration. Données fictives.</figcaption></figure>
           </article>
         </div>
@@ -124,11 +124,11 @@
     </section>
     <!-- preview-testimonials:end -->
     <section id="tarifs" class="pricing section" aria-labelledby="pricing-title"><div class="wrap">
-      <div class="section-intro"><h2 id="pricing-title">Choisissez l’offre qui vous convient.</h2><p>Aujourd’hui, découvrez Naïtéa et inscrivez-vous à la liste d’attente. En bêta sur invitation, les professionnelles peuvent publier leur fiche et leurs prestations, et les familles peuvent réserver auprès des participantes. Le paiement en ligne et la facturation intégrée sont prévus au lancement. Naïtéa sert à gérer une activité non médicale.</p></div>
+      <div class="section-intro"><h2 id="pricing-title">Choisissez l’offre qui vous convient.</h2><p>{{FEATURE_STATUS}} Naïtéa sert à gérer une activité non médicale.</p></div>
       <div class="pricing-grid">
         <article class="price-card">
           <h3>Fiche professionnelle</h3>
-          <p class="price">Gratuit</p>
+          <p class="price">{{PRICE_FICHE}}</p>
           <p class="price-description">Aidez les familles à vous trouver.</p>
           <p class="price-includes">Votre présence dans l’annuaire</p>
           <ul>
@@ -141,7 +141,7 @@
         <article class="price-card price-complete">
           <p class="price-badge">La formule préférée des pros</p>
           <h3>Naïtea PRO</h3>
-          <p class="price">9,90 € <span>/ mois</span></p>
+          <p class="price">{{PRICE_PRO}} <span>/ mois</span></p>
           <p class="price-description">Simplifiez vos réservations et le suivi des familles.</p>
           <p class="price-includes">Tout ce qui est inclus dans la fiche</p>
           <ul>
@@ -154,7 +154,7 @@
         </article>
         <article class="price-card">
           <h3>Naïtea PRO+</h3>
-          <p class="price">19,90 € <span>/ mois</span></p>
+          <p class="price">{{PRICE_PRO_PLUS}} <span>/ mois</span></p>
           <p class="price-description">Des outils de paiement et de facturation prévus au lancement.</p>
           <p class="price-includes">Tout ce qui est inclus dans PRO</p>
           <ul>
@@ -176,7 +176,7 @@
         <article><h3>Ma fiche peut-elle m’aider à être trouvée sur Google ?</h3><p>Votre métier, vos spécialités et votre zone d’intervention donnent aux familles des repères pour vous trouver. Une fiche structurée aide le référencement ; elle ne garantit pas une position ni un nombre de demandes.</p></article>
         <article><h3>Puis-je garder mon site et mon identité visuelle ?</h3><p>Oui. Votre fiche et vos liens de réservation complètent votre site. Le studio utilise vos couleurs, votre logo et vos photos.</p></article>
         <article><h3>Comment être informé de l’ouverture ?</h3><p>Indiquez votre adresse e-mail sur la liste d’attente. Nous vous préviendrons à l’ouverture des inscriptions. L’inscription à la liste est gratuite et sans engagement.</p></article>
-        <article><h3>Quelles sont les offres prévues ?</h3><p>La fiche dans l’annuaire est gratuite. Naïtea PRO est à 9,90 € par mois et Naïtea PRO+ à 19,90 € par mois.</p></article>
+        <article><h3>Quelles sont les offres prévues ?</h3><p>La fiche dans l’annuaire est gratuite. Naïtea PRO est à {{PRICE_PRO}} par mois et Naïtea PRO+ à {{PRICE_PRO_PLUS}} par mois.</p></article>
         <article><h3>Que puis-je tester aujourd’hui ?</h3><p>L’organisation, les réservations, les bons cadeaux, la facturation et le studio. Les données des familles, les paiements et les emails de réservation sont simulés dans cet aperçu.</p></article>
       </div>
     </div></section>

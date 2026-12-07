@@ -1,3 +1,5 @@
+import fingerprint from './editorial-fingerprint.cjs';
+import commercialReference from './commercial-reference.cjs';
 import { renderDoulaRevenue } from './doula-revenue.mjs';
 import { regulatory, frenchNumber } from '../assets/resources/doula-revenue-model.js';
 import { renderCommercialPage } from './commercial-page.mjs';
@@ -38,6 +40,7 @@ function renderParagraph(parts) {
 
 function renderBlock(block, currentPath) {
   if (Array.isArray(block)) return `<p>${renderParagraph(block)}</p>`;
+  if (block.type === 'commercial-status') return `<p>${escapeHtml(commercialReference.featureCopy(block.features))}</p>`;
   if (block.type === 'image') return renderEditorialImage(block.image);
   if (block.type === 'faq') {
     return `<dl class="blog-faq">${block.entries.map(({ question, answer }) =>
@@ -265,6 +268,7 @@ const validParagraph = parts => Array.isArray(parts) &&
 function validBlock(block) {
   if (Array.isArray(block)) return validParagraph(block);
   if (!block) return false;
+  if (block.type === 'commercial-status') return textList(block.features) && block.features.every(key => Object.hasOwn(commercialReference.publicCopy,key));
   if (block.type === 'image') return validEditorialImage(block.image);
   if (block.type === 'faq') return Array.isArray(block.entries) && block.entries.length > 0 &&
     block.entries.every(entry => entry && nonempty(entry.question) && validParagraph(entry.answer));
@@ -307,7 +311,7 @@ function validCommercialPage(page) {
         return Array.isArray(section.cards) && section.cards.length === (section.mode === 'pillars' ? 4 : 3) &&
           section.cards.every(card => nonempty(card.title) && hasBlocks(card.body)) &&
           (section.mode !== 'pricing' || hasBlocks(section.after) &&
-            section.cards.every(card => nonempty(card.price) && (card.period === undefined || nonempty(card.period))));
+            section.cards.every(card => (nonempty(card.price) || Object.hasOwn(commercialReference.offers, card.offer)) && (card.period === undefined || nonempty(card.period))));
       }
       if (section.mode === 'closing') return nonempty(section.cta) && nonempty(section.note);
       return section.cta === undefined || nonempty(section.cta);
@@ -459,8 +463,7 @@ export const editorialSearchPages = [...pages].flatMap(([path, page]) => {
   if ((page.articles && page.indexable !== true) || (path === '/blog' && !orderedArticles.length)) return [];
   const lastmod = page.modifiedAt ?? page.publishedAt ?? page.date;
   return [{ path, lastmod,
-    fingerprint: JSON.stringify([editorialTitle(page), editorialDescription(page), page.cover, page.toolScript, lastmod,
-      collectionNavigation(path), page.body]) }];
+    fingerprint: JSON.stringify([editorialTitle(page), editorialDescription(page), fingerprint.editorialFingerprint(page.body)]) }];
 });
 
 export const isPublicUnindexedCategory = path => {

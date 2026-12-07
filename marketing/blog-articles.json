@@ -94,9 +94,14 @@
               "L’encaissement en ligne et la facturation intégrée sont prévus pour le lancement. Les parcours montrés en démonstration sont simulés et les dates d’ouverture de ces fonctions restent à confirmer."
             ]
           },
-          [
-            "Disponible aujourd’hui : le site permet de consulter des fiches professionnelles publiques et de rejoindre la liste d’attente. En bêta sur invitation : la gestion des offres, l’agenda, les réservations non médicales et le suivi administratif des familles. Prévus au lancement : le paiement en ligne et la facturation intégrée."
-          ],
+          {
+            "type": "commercial-status",
+            "features": [
+              "directory",
+              "booking",
+              "payments"
+            ]
+          },
           [
             "Cette mécanique a un effet concret : le temps gagné ne vient pas d'une fonctionnalité isolée, mais du fait qu'une seule saisie suffit pour alimenter plusieurs usages. Une sage-femme qui tient son planning sur papier, ses contacts dans un tableur et ses factures dans un logiciel comptable séparé répète trois fois le même travail pour trois outils différents."
           ]
@@ -898,9 +903,14 @@
           [
             "Un logiciel tout-en-un conçu pour les professionnelles de la périnatalité et de la parentalité, qui associe organisation, gestion, communication et visibilité."
           ],
-          [
-            "Naïtéa est actuellement en phase de prélancement. Les fonctionnalités de gestion et de réservation sont testées en bêta sur invitation. Le paiement en ligne et la facturation intégrée sont prévus pour le lancement."
-          ],
+          {
+            "type": "commercial-status",
+            "features": [
+              "directory",
+              "booking",
+              "payments"
+            ]
+          },
           [
             "Notre ambition ? T'aider à consacrer davantage de temps à l'accompagnement des familles et moins de temps à jongler entre les applications."
           ],

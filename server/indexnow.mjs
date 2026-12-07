@@ -2,7 +2,6 @@ import { ORIGIN, safePath, searchEnabled, searchFlags, searchPageEligible, searc
 import { publicFamilyProfileConfigured } from './professional-family-page.mjs';
 
 const endpoint = 'https://api.indexnow.org/indexnow';
-const bingEndpoint = 'https://www.bing.com/indexnow';
 const keyPattern = /^[a-zA-Z0-9-]{8,128}$/;
 const editorialPath = /^\/(?:blog(?:\/[a-z0-9-]+){0,2}|logiciel-[a-z0-9-]+|metiers\/[a-z0-9-]+|(?:fonctionnalites|ressources)(?:\/[a-z0-9-]+)?|professionnelles(?:\/[a-z0-9-]+)?)?$/;
 const sensitivePath = /(?:^|[-/])(?:test|demo|preview|staging|brouillon)(?:[-/]|$)|(?:\d[- ]?){8,}/i;
@@ -92,6 +91,9 @@ export async function runIndexNow(env, build, { rpc = searchRPC, fetchPage = fet
     p_observed_at: observed_at, p_rows: Object.fromEntries(eligible),
   });
   if (!reconciled) return null;
+  if (mode === 'live' && env.NAITEA_INDEXNOW_SUBMISSIONS_PAUSED === 'true') {
+    return { mode, eligible: eligible.size, paused: true, checked: 0, verified: 0, deferred: 0, submitted: 0, requests: 0, status: null };
+  }
   const claimed = await rpc(env, 'naitea_indexnow_claim', {});
   const paused = entry => ({ path: entry.path, revision: entry.revision, delay_seconds: retryDelay(entry.attempts) });
 
@@ -113,11 +115,12 @@ export async function runIndexNow(env, build, { rpc = searchRPC, fetchPage = fet
   }));
   const notifications = ready.filter(entry => entry.notify);
   let status = null;
+  let submittedAt;
   let delay = 0;
   if (notifications.length && mode === 'live') {
     try {
-      const destination = notifications.every(entry => entry.attempts > 0) ? bingEndpoint : endpoint;
-      const response = await send(destination, {
+      submittedAt = new Date().toISOString();
+      const response = await send(endpoint, {
         method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(7000),
         headers: { 'Content-Type': 'application/json; charset=utf-8' },
         body: JSON.stringify({ host: new URL(ORIGIN).hostname, key, keyLocation: ORIGIN + '/' + key + '.txt',
@@ -135,9 +138,16 @@ export async function runIndexNow(env, build, { rpc = searchRPC, fetchPage = fet
   const permanent = status >= 400 && status < 500 && status !== 429;
   for (const entry of ready) {
     const result = mode === 'simulate' ? 'simulated' : !entry.notify ? 'baseline' : status ? 'http_' + status : 'network_error';
+    const sent = mode === 'live' && entry.notify && submittedAt;
+    const retry = status === 429
+      ? Math.max(delay, Math.min(172800, 3600 * 2 ** Math.min(entry.attempts, 6)) + Math.floor(Math.random() * 120))
+      : retryDelay(entry.attempts, delay);
     results.push({ ...paused(entry), result, verified: !entry.removed, delay_seconds: delivered || !entry.notify ? null
-      : permanent ? 2147483647 : retryDelay(entry.attempts, delay) });
+      : permanent ? 2147483647 : retry,
+      ...(sent ? { submitted_at: submittedAt, http_status: status || null,
+        content_revision: entry.removed ? 'removed' : eligible.get(entry.path) } : {}) });
   }
   if (results.length) await rpc(env, 'naitea_indexnow_finish', { p_results: results });
-  return { mode, eligible: eligible.size, verified: ready.length, deferred: claimed.length - ready.length, status };
+  return { mode, eligible: eligible.size, checked: claimed.length, verified: ready.length, deferred: claimed.length - ready.length,
+    submitted: submittedAt ? notifications.length : 0, requests: submittedAt ? 1 : 0, status };
 }
