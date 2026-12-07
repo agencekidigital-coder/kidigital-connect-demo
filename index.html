@@ -249,7 +249,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
 <script src="/assets/gift-studio-editor.js"></script>
 <link rel="stylesheet" href="/assets/gift-template.css">
 <link rel="stylesheet" href="/assets/gift-studio.css">
-<script src="/assets/platform-tools.js"></script>
+<script src="/assets/platform-tools.js"></script><script src="/assets/gift-publication.js"></script>
 <script src="/assets/image-cropper.js"></script>
 <link rel="stylesheet" href="/assets/image-cropper.css">
 <script src="/assets/platform-ui.js"></script>
@@ -4876,6 +4876,7 @@ const platform = NaiteaPlatform.create({
     v10GoogleError = ''; save();
   },
   currentBooking: () => ({ offerId: v8BookingOffer, date: v8BookingDate, time: v8BookingSlot }),
+  onAuthChange: callback => berceauAuthClient?.auth.onAuthStateChange(callback)?.data?.subscription,
   getAccessToken: async () => { if (!berceauAuthClient) return ''; const { data } = await berceauAuthClient.auth.getSession(); return data.session?.access_token || ''; },
 });
 const platformEventFormBase = v5EventForm;
