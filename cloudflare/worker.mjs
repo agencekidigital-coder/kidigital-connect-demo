@@ -43,7 +43,7 @@ import {scheduledFamilyMail,dispatchFamilyMail} from '../server/family-mail.mjs'
 import fontHandler from '../api/font.js';
 import {createWorkshopDescriptionHandler,workshopAIConfigured,serviceAIConfigured} from '../server/workshop-description.mjs';
 import videoSizes from '../dist/video-sizes.json' with { type: 'json' };
-import { robotsResponse, searchEnabled, searchPageEligible, sitemapPath, sitemapResponse } from '../server/search-index.mjs';
+import { searchRPC, robotsResponse, searchEnabled, searchPageEligible, sitemapPath, sitemapResponse } from '../server/search-index.mjs';
 import buildInfo from '../dist/build-info.json' with { type: 'json' };
 import { landingTrackingEnabled, landingPrivacyResponse } from '../server/landing-tracking.mjs';
 
@@ -387,7 +387,12 @@ export default {
       embed: ['/', '/pro', '/pro/', '/familles', '/familles/', '/index.html', '/pro.html'].includes(pathname) && (url.searchParams.has('embed') || url.searchParams.get('boutique-cadeaux') === '1'),
     });
   },
-  async scheduled(_event,env,ctx){ctx.waitUntil(scheduledFamilyMail(env));ctx.waitUntil(scheduledCalendarSync(env));ctx.waitUntil(scheduledPrivacy(env));
+  async scheduled(event,env,ctx){
+    if (env.NAITEA_INDEXNOW_MODE === 'live' && Number.isFinite(event?.scheduledTime) &&
+      new Date(event.scheduledTime).getUTCMinutes() === 0 && new Date(event.scheduledTime).getUTCHours() === 3) {
+      ctx.waitUntil(searchRPC(env,'naitea_indexnow_retention',{}).catch(()=>console.warn('Naïtéa : rétention IndexNow indisponible')));
+    }
+    ctx.waitUntil(scheduledFamilyMail(env));ctx.waitUntil(scheduledCalendarSync(env));ctx.waitUntil(scheduledPrivacy(env));
     ctx.waitUntil(runIndexNow(env, buildInfo).then(result => {
       if (result?.verified || result?.deferred) console.info('IndexNow', result);
     }).catch(() => console.error('IndexNow : exécution indisponible')));

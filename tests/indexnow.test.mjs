@@ -50,25 +50,51 @@ test('simulation never submits, and live transport retries 429 without sending e
   const simulated = await runIndexNow(env, {}, { rpc, fetchPage, send() { assert.fail('simulation submitted'); } });
   assert.equal(simulated.mode, 'simulate');
   assert.equal(simulated.verified, 2);
+  assert.equal(simulated.requests, 0);
+  assert.equal(simulated.submitted, 0);
+  assert(calls.at(-1).args.p_results.every(row => !row.submitted_at));
   assert(!calls.find(call => call.name.endsWith('reconcile')).args.p_rows['/atelier/test-demo']);
   const submissions = [];
   const live = await runIndexNow({ ...env, NAITEA_INDEXNOW_MODE: 'live' }, {}, { rpc, fetchPage,
     send(url, options) {
       submissions.push([url, JSON.parse(options.body)]);
       assert.equal(options.redirect, 'manual');
-      return new Response(null, { status: 429, headers: { 'Retry-After': '250' } });
+      return new Response(null, { status: 429, headers: { 'Retry-After': '7200' } });
     },
   });
   assert.equal(live.status, 429);
   assert.deepEqual(submissions[0][1].urlList, [home, origin + '/atelier/portage']);
-  assert(calls.at(-1).args.p_results.find(row => row.path === '/').delay_seconds >= 250);
+  assert.equal(live.requests, 1);
+  assert.equal(live.submitted, 2);
+  const recorded = calls.at(-1).args.p_results.find(row => row.path === '/');
+  assert(recorded.delay_seconds >= 7200);
+  assert.equal(recorded.http_status, 429);
+  assert(Number.isFinite(Date.parse(recorded.submitted_at)));
   attempts = 1;
   const retried = await runIndexNow({ ...env, NAITEA_INDEXNOW_MODE: 'live' }, {}, { rpc, fetchPage,
     send(url) {
-      assert.equal(url, 'https://www.bing.com/indexnow');
+      assert.equal(url, 'https://api.indexnow.org/indexnow');
       return new Response(null, { status: 202 });
     },
   });
   assert.equal(retried.status, 202);
   assert(calls.at(-1).args.p_results.some(row => row.result === 'http_202' && row.delay_seconds === null));
+});
+
+test('live pause keeps projecting URLs without claiming leases or contacting the provider', async () => {
+  const calls = [];
+  const result = await runIndexNow({ ...env, NAITEA_INDEXNOW_MODE: 'live', NAITEA_INDEXNOW_SUBMISSIONS_PAUSED: 'true' }, {}, {
+    async rpc(_env, name, args) {
+      calls.push(name);
+      if (name.endsWith('snapshot')) return { observed_at: '2026-12-07T21:00:00Z', total: 0, rows: [] };
+      assert.equal(name, 'naitea_indexnow_reconcile');
+      assert('/' in args.p_rows);
+      return true;
+    },
+    fetchPage() { assert.fail('Paused run verified a page'); },
+    send() { assert.fail('Paused run called the provider'); },
+  });
+  assert.deepEqual(calls, ['naitea_indexnow_snapshot', 'naitea_indexnow_reconcile']);
+  assert.equal(result.paused, true);
+  assert.equal(result.requests, 0);
 });
