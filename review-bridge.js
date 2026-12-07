@@ -36,7 +36,8 @@
       const nav=document.querySelector('.sidebar [data-nav="'+section+'"]');
       if(!window.__switchUser||!nav)return;
       clearInterval(timer);nav.click();
-      if(section==='cadeaux'){
+      let savedPhoto=false;try{savedPhoto=!!JSON.parse(localStorage.getItem('kidigital-connect-v1'))?.berceau?.giftDesign?.photo;}catch{}
+      if(section==='cadeaux'&&!savedPhoto){
         const photoTimer=setInterval(async()=>{
           const input=document.querySelector('#naiteaGiftDesign [data-gift-image=photo]');if(!input)return;clearInterval(photoTimer);
           try{const blob=await(await originalFetch('/assets/photos/family-1.jpg')).blob();const dt=new DataTransfer();dt.items.add(new File([blob],'photo-exemple.jpg',{type:'image/jpeg'}));input.files=dt.files;input.dispatchEvent(new Event('change',{bubbles:true}));}catch{}
