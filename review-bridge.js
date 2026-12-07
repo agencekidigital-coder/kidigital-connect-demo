@@ -16,6 +16,7 @@
     if(u.origin!==location.origin)return json({error:'Aperçu : connexion externe désactivée.'},423);
     if(u.pathname==='/api/deployment')return json({mode:'preview',businessData:'fictional-browser-only',accountProfile:true,servicePersistence:true,workshopPersistence:true,workshopPublication:true,realBookings:false,familyBeta:false,preparationOnly:false,payments:false,invoices:false,remoteAI:false,cohortAccess:false,googleCalendarConfigured:false});
     if(u.pathname==='/api/public-config')return json({url:'https://fixtureproject.supabase.co',publishableKey:'sb_publishable_'+'x'.repeat(30)});
+    if(u.pathname==='/api/gift-models'&&(!init?.method||init.method==='GET'))return json({available:false});
     if(u.pathname==='/api/workshops')return json({workshops:[],truncated:false});
     if(u.pathname.startsWith('/api/'))return json({error:'Cette connexion est désactivée dans la prévisualisation.'},423);
     return originalFetch(input,init);
@@ -32,6 +33,7 @@
       return;
     }
     const requestedSection=new URLSearchParams(location.search).get('review-section');
+    if(['cadeaux','imported','gift-studio'].includes(requestedSection))note.querySelector('span').textContent='L’éditeur et le recadrage se testent ici. Les imports restent dans ce navigateur ; leur partage en ligne est préparé pour les comptes professionnels de naitea.fr, après activation.';
     const section=['cadeaux','imported','gift-studio'].includes(requestedSection)?'cadeaux':'offers';
     const timer=setInterval(()=>{
       const nav=document.querySelector('.sidebar [data-nav="'+section+'"]');

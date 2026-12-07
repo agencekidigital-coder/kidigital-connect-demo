@@ -1,7 +1,6 @@
 <!DOCTYPE html>
 <html lang="fr">
-<head><meta http-equiv="Content-Security-Policy" content="default-src &apos;self&apos; data: blob:; script-src &apos;self&apos; &apos;unsafe-inline&apos;; style-src &apos;self&apos; &apos;unsafe-inline&apos;; connect-src &apos;self&apos;; img-src &apos;self&apos; data: blob:; font-src &apos;self&apos;; frame-src &apos;none&apos;; object-src &apos;none&apos;; form-action &apos;none&apos;; base-uri &apos;self&apos;">
-<link rel="stylesheet" href="/review.css"><script src="/review-bridge.js"></script>
+<head><meta http-equiv="Content-Security-Policy" content="default-src &apos;self&apos; data: blob:; script-src &apos;self&apos; &apos;unsafe-inline&apos;; style-src &apos;self&apos; &apos;unsafe-inline&apos;; connect-src &apos;self&apos;; img-src &apos;self&apos; data: blob:; font-src &apos;self&apos;; frame-src &apos;none&apos;; object-src &apos;none&apos;; form-action &apos;none&apos;; base-uri &apos;self&apos;"><link rel="stylesheet" href="/review.css"><script src="/review-bridge.js"></script>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="theme-color" content="#FEF8ED" />
@@ -250,7 +249,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
 <script src="/assets/gift-studio-editor.js"></script>
 <link rel="stylesheet" href="/assets/gift-template.css">
 <link rel="stylesheet" href="/assets/gift-studio.css">
-<script src="/assets/platform-tools.js"></script>
+<script src="/assets/platform-tools.js"></script><script src="/assets/gift-publication.js"></script>
 <script src="/assets/image-cropper.js"></script>
 <link rel="stylesheet" href="/assets/image-cropper.css">
 <script src="/assets/platform-ui.js"></script>
@@ -4877,6 +4876,7 @@ const platform = NaiteaPlatform.create({
     v10GoogleError = ''; save();
   },
   currentBooking: () => ({ offerId: v8BookingOffer, date: v8BookingDate, time: v8BookingSlot }),
+  onAuthChange: callback => berceauAuthClient?.auth.onAuthStateChange(callback)?.data?.subscription,
   getAccessToken: async () => { if (!berceauAuthClient) return ''; const { data } = await berceauAuthClient.auth.getSession(); return data.session?.access_token || ''; },
 });
 const platformEventFormBase = v5EventForm;
