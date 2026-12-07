@@ -1,3 +1,4 @@
+import commercialReference from './commercial-reference.cjs';
 import captures from '../marketing/commercial-captures.json' with { type: 'json' };
 
 const iconAssets = [
@@ -46,7 +47,7 @@ export function renderCommercialPage(page, { escapeHtml, renderBlock, renderLink
     } else if (section.mode === 'pricing') {
       body = `<div class="commercial-pricing-intro">${blocks(section.blocks)}</div>
         <div class="commercial-pricing-grid">${section.cards.map((plan, i) => `<article class="price-card${i === 1 ? ' price-complete' : ''}">
-          <h3>${escapeHtml(plan.title)}</h3><p class="price">${escapeHtml(plan.price)}${plan.period ? ` <span>${escapeHtml(plan.period)}</span>` : ''}</p>
+          <h3>${escapeHtml(plan.title)}</h3><p class="price">${escapeHtml(plan.offer ? commercialReference.offerPrice(plan.offer) : plan.price)}${plan.period ? ` <span>${escapeHtml(plan.period)}</span>` : ''}</p>
           ${blocks(plan.body)}
           <a class="button${i === 1 ? '' : ' button-outline'}" href="/#liste-attente" aria-label="Rejoindre la liste d’attente pour ${escapeHtml(plan.title)}">Je rejoins l’aventure</a>
         </article>`).join('')}</div>

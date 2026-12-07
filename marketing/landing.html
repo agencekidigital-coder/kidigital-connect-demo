@@ -128,7 +128,7 @@
       <div class="pricing-grid">
         <article class="price-card">
           <h3>Fiche professionnelle</h3>
-          <p class="price">Gratuit</p>
+          <p class="price">{{PRICE_FICHE}}</p>
           <p class="price-description">Aidez les familles à vous trouver.</p>
           <p class="price-includes">Votre présence dans l’annuaire</p>
           <ul>
@@ -141,7 +141,7 @@
         <article class="price-card price-complete">
           <p class="price-badge">La formule préférée des pros</p>
           <h3>Naïtea PRO</h3>
-          <p class="price">9,90 € <span>/ mois</span></p>
+          <p class="price">{{PRICE_PRO}} <span>/ mois</span></p>
           <p class="price-description">Simplifiez vos réservations et le suivi des familles.</p>
           <p class="price-includes">Tout ce qui est inclus dans la fiche</p>
           <ul>
@@ -154,7 +154,7 @@
         </article>
         <article class="price-card">
           <h3>Naïtea PRO+</h3>
-          <p class="price">19,90 € <span>/ mois</span></p>
+          <p class="price">1{{PRICE_PRO}} <span>/ mois</span></p>
           <p class="price-description">Des outils de paiement et de facturation prévus au lancement.</p>
           <p class="price-includes">Tout ce qui est inclus dans PRO</p>
           <ul>
@@ -176,7 +176,7 @@
         <article><h3>Ma fiche peut-elle m’aider à être trouvée sur Google ?</h3><p>Votre métier, vos spécialités et votre zone d’intervention donnent aux familles des repères pour vous trouver. Une fiche structurée aide le référencement ; elle ne garantit pas une position ni un nombre de demandes.</p></article>
         <article><h3>Puis-je garder mon site et mon identité visuelle ?</h3><p>Oui. Votre fiche et vos liens de réservation complètent votre site. Le studio utilise vos couleurs, votre logo et vos photos.</p></article>
         <article><h3>Comment être informé de l’ouverture ?</h3><p>Indiquez votre adresse e-mail sur la liste d’attente. Nous vous préviendrons à l’ouverture des inscriptions. L’inscription à la liste est gratuite et sans engagement.</p></article>
-        <article><h3>Quelles sont les offres prévues ?</h3><p>La fiche dans l’annuaire est gratuite. Naïtea PRO est à 9,90 € par mois et Naïtea PRO+ à 19,90 € par mois.</p></article>
+        <article><h3>Quelles sont les offres prévues ?</h3><p>La fiche dans l’annuaire est gratuite. Naïtea PRO est à {{PRICE_PRO}} par mois et Naïtea PRO+ à 1{{PRICE_PRO}} par mois.</p></article>
         <article><h3>Que puis-je tester aujourd’hui ?</h3><p>L’organisation, les réservations, les bons cadeaux, la facturation et le studio. Les données des familles, les paiements et les emails de réservation sont simulés dans cet aperçu.</p></article>
       </div>
     </div></section>
@@ -186,7 +186,7 @@
           <h2 id="closing-title">Soyez informé de l’ouverture de Naïtea.</h2>
           <p>Les inscriptions ouvrent prochainement. Laissez votre e-mail pour recevoir l’annonce du lancement.</p>
         </div>
-        <form class="waitlist-form" action="/api/launch-waitlist" method="post">
+        <form class="waitlist-form" action="/api/launch-waitlist" method="post"><!-- waitlist-acquisition -->
           <label for="waitlist-email">Votre adresse e-mail professionnelle</label>
           <input required id="waitlist-email" name="email" type="email" autocomplete="email" maxlength="254" placeholder="vous@exemple.fr">
           <label for="waitlist-offer">L’offre qui vous intéresse <span>(facultatif)</span></label>

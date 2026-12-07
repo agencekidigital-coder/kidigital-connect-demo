@@ -1,0 +1,26 @@
+{
+  "checkedOn": "2026-12-07",
+  "offers": {
+    "fiche": { "monthlyCents": 0 },
+    "pro": { "monthlyCents": 990 },
+    "pro-plus": { "monthlyCents": 1990 }
+  },
+  "statuses": {
+    "public": "Disponible publiquement",
+    "invitation": "Disponible sur invitation",
+    "demonstration": "Disponible en démonstration",
+    "launch": "Prévu au lancement",
+    "unavailable": "Indisponible actuellement"
+  },
+  "features": {
+    "directory": { "state": "public", "label": "Annuaire et fiches publiées" },
+    "waitlist": { "state": "public", "label": "Liste d’attente" },
+    "booking": { "state": "invitation", "label": "Réservations et ateliers" },
+    "google-calendar": { "state": "invitation", "label": "Google Agenda", "condition": "La synchronisation dépend de la configuration du compte." },
+    "studio": { "state": "demonstration", "label": "Studio de communication" },
+    "turnover": { "state": "demonstration", "label": "Suivi du chiffre d’affaires" },
+    "online-payment": { "state": "launch", "label": "Paiement en ligne", "current": "unavailable" },
+    "invoicing": { "state": "launch", "label": "Facturation intégrée", "current": "demonstration" },
+    "e-invoicing": { "state": "unavailable", "label": "Facturation électronique" }
+  }
+}

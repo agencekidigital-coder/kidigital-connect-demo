@@ -70,7 +70,51 @@ function renderPro(){if(state.preparationOnly){renderLegalPreparation();return;}
  const requests=panel('Demandes et échéances');requests.append(p('Une vérification complémentaire proportionnée peut être nécessaire pour les enfants ou les données concernant plusieurs personnes. Le téléchargement automatique ne clôture pas une demande.'));host.append(requests);for(const r of state.requests||[])host.append(caseCard(r));if(!state.requests?.length)requests.append(p('Aucune demande en cours.'));
  host.append(actions(btn('Actualiser',refresh,true),...(state.isFounder?[btn('Administration de la confidentialité',loadAdmin,true)]:[])));
 }
-async function loadAdmin(){const data=await api('/admin');const box=showEditor(data.preparationOnly?'Préparer les documents de confidentialité':'Administration de la confidentialité');if(data.preparationOnly)box.append(p('Les textes sont préparés pour la prochaine activation. Cette préparation ne change pas les réservations actuelles.'));box.append(p('Vue limitée aux références et échéances. L’accès aux dossiers des familles reste exceptionnel et temporaire.'));box.append(p('Notifications : '+Object.entries(data.mailStatus||{}).map(([k,v])=>k+' : '+v).join(' · ')));for(const r of data.requests)box.append(caseCard(r,{admin:true}));
+function acquisitionPanel() {
+ const box=showEditor('Acquisition & Marketing');
+ const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Paris'}).format(new Date());
+ const startDay=new Date(Date.parse(today)-29*86400000).toISOString().slice(0,10);
+ const form=n('form'),start=field(form,'Du','debut','date'),end=field(form,'Au','fin','date');
+ start.value=startDay;end.value=today;start.required=end.required=true;
+ const period=select(form,'Période','periode',[['jour','Jour'],['semaine','Semaine'],['mois','Mois']]);
+ const source=select(form,'Source','source',[['','Toutes les sources']]);
+ const result=n('div');
+ const apply=n('button','Appliquer les filtres','tester-button');apply.type='submit';form.append(actions(apply));
+ box.append(form,result,actions(btn('Retour à l’administration',loadAdmin,true)));
+ const summarize=(rows,key)=>Object.entries(rows.reduce((acc,row)=>{
+  const label=row[key];acc[label]=(acc[label]??0)+row.count;return acc;
+ },Object.create(null))).sort(([a],[b])=>a.localeCompare(b,'fr'));
+ function displayList(title,entries,graph=false){
+  const block=panel(title),list=n('ul'),max=Math.max(1,...entries.map(([,value])=>value));
+  for(const [name,value] of entries){
+   const item=n('li',name+' : '+value);
+   if(graph){const bar=n('progress');bar.max=max;bar.value=value;bar.setAttribute('aria-label',name+' : '+value);item.append(' ',bar);}
+   list.append(item);
+  }
+  block.append(list);return block;
+ }
+ async function refreshAcquisition(){
+  const query=new URLSearchParams({debut:start.value,fin:end.value,periode:period.value,source:source.value});
+  const data=await api('/admin/acquisition?'+query);
+  if(!box.contains(result))return;
+  const rows=data.rows,selected=source.value;
+  source.replaceChildren(...[['','Toutes les sources'],...data.sources.map(value=>[value,value])].map(([value,label])=>{
+   const option=n('option',label);option.value=value;return option;
+  }));
+  source.value=selected;
+  const total=rows.reduce((sum,row)=>sum+row.count,0);
+  const unknown=rows.filter(row=>row.source==='inconnue').reduce((sum,row)=>sum+row.count,0);
+  result.replaceChildren(p('Total : '+total+' · Origine connue : '+(total-unknown)+' · Origine inconnue : '+unknown),
+   displayList('Évolution des inscriptions',summarize(rows,'period'),true),
+   displayList('Inscriptions par source, article, landing ou ressource',summarize(rows,'source')),
+   displayList('Répartition des offres',summarize(rows,'offer')));
+  const csv=['période;source;offre;inscriptions',...rows.map(row=>[row.period,row.source,row.offer,row.count].join(';'))].join('\r\n');
+  result.append(actions(btn('Exporter le CSV agrégé',()=>download(csv,'naitea-acquisition.csv','text/csv;charset=utf-8'),true)));
+ }
+ form.addEventListener('submit',event=>{event.preventDefault();run(refreshAcquisition);});
+ return refreshAcquisition();
+}
+async function loadAdmin(){const data=await api('/admin');const box=showEditor(data.preparationOnly?'Préparer les documents de confidentialité':'Administration de la confidentialité');if(data.acquisitionEnabled)box.append(actions(btn('Acquisition & Marketing',acquisitionPanel,true)));if(data.preparationOnly)box.append(p('Les textes sont préparés pour la prochaine activation. Cette préparation ne change pas les réservations actuelles.'));box.append(p('Vue limitée aux références et échéances. L’accès aux dossiers des familles reste exceptionnel et temporaire.'));box.append(p('Notifications : '+Object.entries(data.mailStatus||{}).map(([k,v])=>k+' : '+v).join(' · ')));for(const r of data.requests)box.append(caseCard(r,{admin:true}));
  if(!data.preparationOnly){const incident=panel('Registre des violations');incident.append(p('L’échéance de 72 heures court à partir de la prise de connaissance. Ce registre ne transmet aucune notification à la CNIL.'));for(const i of data.incidents)incident.append(p(i.id+' · '+i.category+' · '+i.state+' · échéance '+date(i.cnil_due_at)));
  const f=n('form'),when=field(f,'Prise de connaissance','when','datetime-local'),category=select(f,'Nature','category',[['confidentiality','Confidentialité'],['integrity','Intégrité'],['availability','Disponibilité']]),severity=select(f,'Niveau de risque','severity',[['under_assessment','En cours d’évaluation'],['low','Faible'],['high','Élevé']]);f.append(actions(btn('Ouvrir un incident',async()=>{if(!f.reportValidity())return;await api('/admin/command',{action:'incident',data:{discoveredAt:new Date(when.value).toISOString(),category:category.value,severity:severity.value}});await loadAdmin();message('Incident enregistré. Suis la procédure de violation avant toute notification.');},true)));incident.append(f);box.append(incident);}
 

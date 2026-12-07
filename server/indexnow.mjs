@@ -113,9 +113,11 @@ export async function runIndexNow(env, build, { rpc = searchRPC, fetchPage = fet
   }));
   const notifications = ready.filter(entry => entry.notify);
   let status = null;
+  let submittedAt;
   let delay = 0;
   if (notifications.length && mode === 'live') {
     try {
+      submittedAt = new Date().toISOString();
       const destination = notifications.every(entry => entry.attempts > 0) ? bingEndpoint : endpoint;
       const response = await send(destination, {
         method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(7000),
@@ -135,8 +137,14 @@ export async function runIndexNow(env, build, { rpc = searchRPC, fetchPage = fet
   const permanent = status >= 400 && status < 500 && status !== 429;
   for (const entry of ready) {
     const result = mode === 'simulate' ? 'simulated' : !entry.notify ? 'baseline' : status ? 'http_' + status : 'network_error';
+    const sent = mode === 'live' && entry.notify && submittedAt;
+    const retry = status === 429
+      ? Math.max(delay, Math.min(86400, 1800 * 2 ** Math.min(entry.attempts, 6)) + Math.floor(Math.random() * 120))
+      : retryDelay(entry.attempts, delay);
     results.push({ ...paused(entry), result, verified: !entry.removed, delay_seconds: delivered || !entry.notify ? null
-      : permanent ? 2147483647 : retryDelay(entry.attempts, delay) });
+      : permanent ? 2147483647 : retry,
+      ...(sent ? { submitted_at: submittedAt, http_status: status || null,
+        content_revision: entry.removed ? 'removed' : eligible.get(entry.path) } : {}) });
   }
   if (results.length) await rpc(env, 'naitea_indexnow_finish', { p_results: results });
   return { mode, eligible: eligible.size, verified: ready.length, deferred: claimed.length - ready.length, status };

@@ -1,3 +1,5 @@
+import fingerprint from './editorial-fingerprint.cjs';
+import commercialReference from './commercial-reference.cjs';
 import { renderCommercialPage } from './commercial-page.mjs';
 import metadata from './public-metadata.cjs';
 import structuredData from './structured-data.cjs';
@@ -291,7 +293,7 @@ function validCommercialPage(page) {
         return Array.isArray(section.cards) && section.cards.length === (section.mode === 'pillars' ? 4 : 3) &&
           section.cards.every(card => nonempty(card.title) && hasBlocks(card.body)) &&
           (section.mode !== 'pricing' || hasBlocks(section.after) &&
-            section.cards.every(card => nonempty(card.price) && (card.period === undefined || nonempty(card.period))));
+            section.cards.every(card => (nonempty(card.price) || Object.hasOwn(commercialReference.offers, card.offer)) && (card.period === undefined || nonempty(card.period))));
       }
       if (section.mode === 'closing') return nonempty(section.cta) && nonempty(section.note);
       return section.cta === undefined || nonempty(section.cta);
@@ -438,8 +440,7 @@ export const editorialSearchPages = [...pages].flatMap(([path, page]) => {
   if ((page.articles && page.indexable !== true) || (path === '/blog' && !orderedArticles.length)) return [];
   const lastmod = page.modifiedAt ?? page.publishedAt ?? page.date;
   return [{ path, lastmod,
-    fingerprint: JSON.stringify([editorialTitle(page), editorialDescription(page), page.cover, page.toolScript, lastmod,
-      collectionNavigation(path), page.body]) }];
+    fingerprint: JSON.stringify([editorialTitle(page), editorialDescription(page), fingerprint.editorialFingerprint(page.body)]) }];
 });
 
 export const isPublicUnindexedCategory = path => {
