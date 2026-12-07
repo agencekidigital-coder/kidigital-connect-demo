@@ -113,9 +113,18 @@ naiteaLoadAuth();`);
   for (const article of require('../marketing/blog-articles.json')) {
     if (article.published === false) continue;
     const author = article.author ?? (Object.hasOwn(authors, article.authorId) ? authors[article.authorId] : undefined);
-    for (const image of [article.cover, author?.photo]) {
+    for (const image of [article.cover, author?.photo, ...(article.credits ?? []).map(credit =>
+      Object.hasOwn(authors, credit.authorId) ? authors[credit.authorId].photo : undefined)]) {
       if (image && !files.includes(image.path?.slice(1))) {
         throw Error('Image de l’article absente des ressources publiques : ' + article.slug);
+      }
+    }
+  }
+  for (const page of require('../marketing/editorial-pages.json')) {
+    if (page.published !== true) continue;
+    for (const asset of [page.cover?.path, page.toolScript]) {
+      if (asset && !files.includes(asset.slice(1))) {
+        throw Error('Ressource éditoriale absente des fichiers publics : ' + page.path);
       }
     }
   }

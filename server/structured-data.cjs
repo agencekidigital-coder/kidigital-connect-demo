@@ -185,14 +185,24 @@ function articleNodes(url, article) {
     { '@type': 'BlogPosting', '@id': url + '#article', url, headline: article.title,
       description: article.description, inLanguage: 'fr-FR', datePublished: article.publishedAt ?? article.date,
       dateModified: article.modifiedAt, image: localURL(article.cover?.path),
-      author: authorEntity(article.author),
+      author: authorEntity(article.author), articleSection: article.category?.title,
+      contributor: article.contributors?.map(authorEntity),
+      citation: article.sources?.map(source => source.url),
       publisher: homeId('organisation'), mainEntityOfPage: url,
       isPartOf: { '@type': 'Blog', '@id': ORIGIN + '/blog#blog', name: 'Le blog Naïtéa', url: ORIGIN + '/blog' } },
     { '@type': 'BreadcrumbList', '@id': url + '#breadcrumb', itemListElement: [
       { '@type': 'ListItem', position: 1, name: 'Tous les articles', item: ORIGIN + '/blog' },
-      { '@type': 'ListItem', position: 2, name: article.title, item: url },
+      ...(article.category ? [{ '@type': 'ListItem', position: 2, name: article.category.title,
+        item: ORIGIN + article.category.path }] : []),
+      { '@type': 'ListItem', position: article.category ? 3 : 2, name: article.title, item: url },
     ] },
   ];
 }
 
-module.exports = { homeGraph, serialize, script, profileNodes, workshopNodes, appointmentNodes, articleNodes, authorPageNodes };
+function editorialPageNodes(url, page) {
+  return [{ '@type': page.articles || page.kind === 'annuaire' ? 'CollectionPage' : 'WebPage',
+    '@id': url + '#page', url, name: page.title, description: page.intro ?? page.description,
+    inLanguage: 'fr-FR', isPartOf: homeId('website'), primaryImageOfPage: localURL(page.cover?.path) }];
+}
+
+module.exports = { homeGraph, serialize, script, profileNodes, workshopNodes, appointmentNodes, articleNodes, authorPageNodes, editorialPageNodes };
