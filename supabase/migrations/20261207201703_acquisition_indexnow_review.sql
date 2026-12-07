@@ -105,14 +105,16 @@ returns void language plpgsql security definer set search_path='' as $$
 declare cooldown integer;
 begin
   perform pg_advisory_xact_lock(142670239,1);
-  insert into naitea_private.indexnow_attempts(path,lease_id,content_revision,submitted_at,http_status,outcome)
+  with recorded as (insert into naitea_private.indexnow_attempts(path,lease_id,content_revision,submitted_at,http_status,outcome)
   select r.path,r.revision,r.content_revision,r.submitted_at,r.http_status,r.result
   from jsonb_to_recordset(p_results) as r(path text,revision uuid,content_revision text,submitted_at timestamptz,http_status integer,result text)
   where r.submitted_at between now()-interval '10 minutes' and now()+interval '30 seconds'
     and (r.result='network_error' or r.result ~ '^http_[1-5][0-9][0-9]$')
-  on conflict do nothing;
-  select max(greatest(1800,coalesce(r.delay_seconds,0))) into cooldown
-  from jsonb_to_recordset(p_results) as r(result text,delay_seconds integer) where r.result='http_429';
+  on conflict do nothing returning path,lease_id,outcome)
+  select max(greatest(3600,coalesce(r.delay_seconds,0))) into cooldown
+  from recorded a join jsonb_to_recordset(p_results) as r(path text,revision uuid,delay_seconds integer)
+    on r.path=a.path and r.revision=a.lease_id
+  where a.outcome='http_429';
   if cooldown is not null then
     update naitea_private.indexnow_state set retry_not_before=greatest(retry_not_before,now()+make_interval(secs=>cooldown));
   end if;
@@ -125,11 +127,14 @@ begin
 end;
 $$;
 
-create function public.naitea_acquisition_search_retention()
+create function public.naitea_indexnow_retention()
 returns void language sql security definer set search_path='' as $$
   delete from naitea_private.indexnow_attempts where submitted_at<now()-interval '90 days';
+$$;
+create function public.naitea_acquisition_retention()
+returns void language sql security definer set search_path='' as $$
   delete from naitea_private.acquisition_daily where day<(now() at time zone 'Europe/Paris')::date-400;
 $$;
-revoke all on function public.naitea_acquisition_search_retention() from public,anon,authenticated,service_role;
-grant execute on function public.naitea_acquisition_search_retention() to service_role;
+revoke all on function public.naitea_indexnow_retention(),public.naitea_acquisition_retention() from public,anon,authenticated,service_role;
+grant execute on function public.naitea_indexnow_retention(),public.naitea_acquisition_retention() to service_role;
 notify pgrst,'reload schema';

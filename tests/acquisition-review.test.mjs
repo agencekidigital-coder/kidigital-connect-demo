@@ -35,11 +35,11 @@ test('only a new Brevo creation contributes to aggregates and the contact payloa
     SUPABASE_URL:'https://exampleproject.supabase.co', SUPABASE_PUBLISHABLE_KEY:'sb_publishable_'+'p'.repeat(30),
     LAUNCH_WAITLIST_RATE_LIMITER:{limit:async()=>({success:true})},
   };
-  const submit=()=>{
+  const submit=(measure=true)=>{
     const work=[];
     const request=new Request('https://naitea.fr/api/launch-waitlist',{method:'POST',
       headers:{Origin:'https://naitea.fr','CF-Connecting-IP':'192.0.2.1','Content-Type':'application/x-www-form-urlencoded'},
-      body:new URLSearchParams({email:'test@example.org',offre:'pro',origine:'/logiciel-doula'})});
+      body:new URLSearchParams({email:'test@example.org',offre:'pro',origine:'/logiciel-doula',...(measure?{mesure_acquisition:'oui'}:{})})});
     return launchWaitlist(request,env,{waitUntil:promise=>work.push(promise)}).then(async response=>{
       await Promise.all(work);return response.status;
     });
@@ -47,13 +47,15 @@ test('only a new Brevo creation contributes to aggregates and the contact payloa
   assert.equal(await submit(),200);
   assert.deepEqual(calls[0][1],{email:'test@example.org',listIds:[1],updateEnabled:true,attributes:{NAITEA_OFFRE:'pro'}});
   assert.deepEqual(calls[1][1],{p_source:'/logiciel-doula',p_offer:'pro'});
+  assert.equal(await submit(false),200);
+  assert.equal(calls.length,3);
   status=204;
   assert.equal(await submit(),200);
-  assert.equal(calls.length,3);
-  assert(calls[2][0].includes('api.brevo.com'));
+  assert.equal(calls.length,4);
+  assert(calls[3][0].includes('api.brevo.com'));
   status=429;
   assert.equal(await submit(),503);
-  assert.equal(calls.length,4);
+  assert.equal(calls.length,5);
 });
 
 test('styling, attributes and operational scripts do not change editorial fingerprints', () => {

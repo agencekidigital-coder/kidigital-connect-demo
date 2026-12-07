@@ -34,7 +34,7 @@ export async function countAcquisition(env, source, offer, fetchImpl = fetch) {
 export function acquisitionLanding(html, url, env) {
   if (!acquisitionEnabled(env) || url.origin !== origin) return html;
   const source = acquisitionSource(url.searchParams.get('origine') ?? (url.pathname === '/' && !url.search ? 'accueil' : null));
-  return html.replace('<!-- waitlist-acquisition -->', `<input type="hidden" name="origine" value="${source}">`);
+  return html.replace('<!-- waitlist-acquisition -->', `<input type="hidden" name="origine" value="${source}"><p class="waitlist-note"><label><input type="checkbox" name="mesure_acquisition" value="oui"> J’accepte que la source de mon inscription soit comptée dans les statistiques Naïtéa.</label> Facultatif. <a href="/confidentialite">Confidentialité</a></p>`);
 }
 
 export function acquisitionQuery(url) {

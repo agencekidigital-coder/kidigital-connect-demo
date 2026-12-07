@@ -310,9 +310,15 @@
           }
         ],
         "after": [
-          [
-            "Les inscriptions au logiciel se font sur invitation. Le suivi du chiffre d’affaires et les outils de facturation sont accessibles dans la démonstration. La facturation électronique n’est pas disponible."
-          ]
+          {
+            "type": "commercial-status",
+            "features": [
+              "booking",
+              "demonstration",
+              "payments",
+              "e-invoicing"
+            ]
+          }
         ]
       },
       {

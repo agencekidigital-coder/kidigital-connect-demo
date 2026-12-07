@@ -391,9 +391,14 @@ export default {
     });
   },
   async scheduled(event,env,ctx){
-    if (env.NAITEA_ACQUISITION_RETENTION_ENABLED === 'true' && Number.isFinite(event?.scheduledTime) &&
-      new Date(event.scheduledTime).getUTCMinutes() === 0 && new Date(event.scheduledTime).getUTCHours() === 3) {
-      ctx.waitUntil(searchRPC(env,'naitea_acquisition_search_retention',{}).catch(()=>console.warn('Naïtéa : rétention agrégée indisponible')));
+    if (Number.isFinite(event?.scheduledTime) && new Date(event.scheduledTime).getUTCMinutes() === 0 &&
+      new Date(event.scheduledTime).getUTCHours() === 3) {
+      if (env.NAITEA_INDEXNOW_MODE === 'live') {
+        ctx.waitUntil(searchRPC(env,'naitea_indexnow_retention',{}).catch(()=>console.warn('Naïtéa : rétention IndexNow indisponible')));
+      }
+      if (env.NAITEA_ACQUISITION_RETENTION_ENABLED === 'true') {
+        ctx.waitUntil(searchRPC(env,'naitea_acquisition_retention',{}).catch(()=>console.warn('Naïtéa : rétention agrégée indisponible')));
+      }
     }
 ctx.waitUntil(scheduledFamilyMail(env));ctx.waitUntil(scheduledCalendarSync(env));ctx.waitUntil(scheduledPrivacy(env));
     ctx.waitUntil(runIndexNow(env, buildInfo).then(result => {

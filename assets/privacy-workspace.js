@@ -104,11 +104,12 @@ function acquisitionPanel() {
   source.value=selected;
   const total=rows.reduce((sum,row)=>sum+row.count,0);
   const unknown=rows.filter(row=>row.source==='inconnue').reduce((sum,row)=>sum+row.count,0);
-  result.replaceChildren(p('Total : '+total+' · Origine connue : '+(total-unknown)+' · Origine inconnue : '+unknown),
+  result.replaceChildren(p('Nouveaux contacts Brevo confirmés : '+total+' · Origine connue : '+(total-unknown)+' · Origine inconnue : '+unknown),
+   ...(rows.length ? [] : [p('Aucun nouveau contact confirmé pour ces filtres.')]),
    displayList('Évolution des inscriptions',summarize(rows,'period'),true),
-   displayList('Inscriptions par source, article, landing ou ressource',summarize(rows,'source')),
+   displayList('Contacts confirmés par source, article, landing ou ressource',summarize(rows,'source')),
    displayList('Répartition des offres',summarize(rows,'offer')));
-  const csv=['période;source;offre;inscriptions',...rows.map(row=>[row.period,row.source,row.offer,row.count].join(';'))].join('\r\n');
+  const csv=['période;source;offre;nouveaux_contacts_brevo_confirmés',...rows.map(row=>[row.period,row.source,row.offer,row.count].join(';'))].join('\r\n');
   result.append(actions(btn('Exporter le CSV agrégé',()=>download(csv,'naitea-acquisition.csv','text/csv;charset=utf-8'),true)));
  }
  form.addEventListener('submit',event=>{event.preventDefault();run(refreshAcquisition);});

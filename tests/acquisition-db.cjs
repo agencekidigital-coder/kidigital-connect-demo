@@ -48,7 +48,24 @@ const { PGlite } = require('@electric-sql/pglite');
     assert(pending&&delayed);
     assert.deepEqual((await db.query("select * from public.naitea_indexnow_claim()")).rows,[]);
     assert.equal((await db.query("select count(*)::int as n from naitea_private.indexnow_attempts")).rows[0].n,1);
-    await db.exec("update naitea_private.indexnow_attempts set submitted_at=now()-interval '91 days'; select public.naitea_acquisition_search_retention()");
+    // Simulate history after the cooldown. A changed content revision supersedes an active claim.
+    await db.exec("update naitea_private.indexnow_state set retry_not_before=null; update naitea_private.indexnow_urls set next_attempt=now()");
+    const old=(await db.query("select * from public.naitea_indexnow_claim()")).rows[0];
+    await db.query("select public.naitea_indexnow_reconcile(clock_timestamp(),$1::jsonb)",[JSON.stringify({[path]:original})]);
+    assert.deepEqual((await db.query("select * from public.naitea_indexnow_claim()")).rows,[]);
+    const successful={...result,revision:old.revision,content_revision:next,http_status:200,result:'http_200',delay_seconds:null};
+    await db.query("select public.naitea_indexnow_finish($1::jsonb)",[JSON.stringify([successful])]);
+    assert.equal((await db.query("select pending from naitea_private.indexnow_urls")).rows[0].pending,true);
+    await db.exec("update naitea_private.indexnow_urls set lease_until=now()-interval '1 second'");
+    const expired=(await db.query("select * from public.naitea_indexnow_claim()")).rows[0];
+    await db.exec("update naitea_private.indexnow_urls set lease_until=now()-interval '1 second'");
+    const fresh=(await db.query("select * from public.naitea_indexnow_claim()")).rows[0];
+    assert.notEqual(fresh.revision,expired.revision);
+    await db.query("select public.naitea_indexnow_finish($1::jsonb)",[JSON.stringify([{...successful,revision:expired.revision,content_revision:original}])]);
+    assert.equal((await db.query("select pending from naitea_private.indexnow_urls")).rows[0].pending,true);
+    await db.query("select public.naitea_indexnow_finish($1::jsonb)",[JSON.stringify([{...successful,revision:fresh.revision,content_revision:original}])]);
+    assert.equal((await db.query("select pending from naitea_private.indexnow_urls")).rows[0].pending,false);
+    await db.exec("update naitea_private.indexnow_attempts set submitted_at=now()-interval '91 days'; select public.naitea_indexnow_retention()");
     assert.equal((await db.query("select count(*)::int as n from naitea_private.indexnow_attempts")).rows[0].n,0);
     console.log('SQL isolé : droits fondateur/MFA, écriture service, statistiques, lease, 429, déduplication et rétention vérifiés.');
   } finally { await db.close(); }

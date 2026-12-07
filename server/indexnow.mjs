@@ -2,7 +2,6 @@ import { ORIGIN, safePath, searchEnabled, searchFlags, searchPageEligible, searc
 import { publicFamilyProfileConfigured } from './professional-family-page.mjs';
 
 const endpoint = 'https://api.indexnow.org/indexnow';
-const bingEndpoint = 'https://www.bing.com/indexnow';
 const keyPattern = /^[a-zA-Z0-9-]{8,128}$/;
 const editorialPath = /^\/(?:blog(?:\/[a-z0-9-]+){0,2}|logiciel-[a-z0-9-]+|metiers\/[a-z0-9-]+|(?:fonctionnalites|ressources)(?:\/[a-z0-9-]+)?|professionnelles(?:\/[a-z0-9-]+)?)?$/;
 const sensitivePath = /(?:^|[-/])(?:test|demo|preview|staging|brouillon)(?:[-/]|$)|(?:\d[- ]?){8,}/i;
@@ -118,8 +117,7 @@ export async function runIndexNow(env, build, { rpc = searchRPC, fetchPage = fet
   if (notifications.length && mode === 'live') {
     try {
       submittedAt = new Date().toISOString();
-      const destination = notifications.every(entry => entry.attempts > 0) ? bingEndpoint : endpoint;
-      const response = await send(destination, {
+      const response = await send(endpoint, {
         method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(7000),
         headers: { 'Content-Type': 'application/json; charset=utf-8' },
         body: JSON.stringify({ host: new URL(ORIGIN).hostname, key, keyLocation: ORIGIN + '/' + key + '.txt',
@@ -139,7 +137,7 @@ export async function runIndexNow(env, build, { rpc = searchRPC, fetchPage = fet
     const result = mode === 'simulate' ? 'simulated' : !entry.notify ? 'baseline' : status ? 'http_' + status : 'network_error';
     const sent = mode === 'live' && entry.notify && submittedAt;
     const retry = status === 429
-      ? Math.max(delay, Math.min(86400, 1800 * 2 ** Math.min(entry.attempts, 6)) + Math.floor(Math.random() * 120))
+      ? Math.max(delay, Math.min(172800, 3600 * 2 ** Math.min(entry.attempts, 6)) + Math.floor(Math.random() * 120))
       : retryDelay(entry.attempts, delay);
     results.push({ ...paused(entry), result, verified: !entry.removed, delay_seconds: delivered || !entry.notify ? null
       : permanent ? 2147483647 : retry,
@@ -147,5 +145,6 @@ export async function runIndexNow(env, build, { rpc = searchRPC, fetchPage = fet
         content_revision: entry.removed ? 'removed' : eligible.get(entry.path) } : {}) });
   }
   if (results.length) await rpc(env, 'naitea_indexnow_finish', { p_results: results });
-  return { mode, eligible: eligible.size, verified: ready.length, deferred: claimed.length - ready.length, status };
+  return { mode, eligible: eligible.size, checked: claimed.length, verified: ready.length, deferred: claimed.length - ready.length,
+    submitted: submittedAt ? notifications.length : 0, requests: submittedAt ? 1 : 0, status };
 }

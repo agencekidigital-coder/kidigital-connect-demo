@@ -38,6 +38,7 @@ function renderParagraph(parts) {
 
 function renderBlock(block, currentPath) {
   if (Array.isArray(block)) return `<p>${renderParagraph(block)}</p>`;
+  if (block.type === 'commercial-status') return `<p>${escapeHtml(commercialReference.featureCopy(block.features))}</p>`;
   if (block.type === 'image') return renderEditorialImage(block.image);
   if (block.type === 'faq') {
     return `<dl class="blog-faq">${block.entries.map(({ question, answer }) =>
@@ -251,6 +252,7 @@ const validParagraph = parts => Array.isArray(parts) &&
 function validBlock(block) {
   if (Array.isArray(block)) return validParagraph(block);
   if (!block) return false;
+  if (block.type === 'commercial-status') return textList(block.features) && block.features.every(key => Object.hasOwn(commercialReference.publicCopy,key));
   if (block.type === 'image') return validEditorialImage(block.image);
   if (block.type === 'faq') return Array.isArray(block.entries) && block.entries.length > 0 &&
     block.entries.every(entry => entry && nonempty(entry.question) && validParagraph(entry.answer));
