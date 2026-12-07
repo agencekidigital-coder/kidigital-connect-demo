@@ -1,36 +1,111 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "headers": [
-    { "source": "/(.*)", "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }] }
+    {
+      "source": "/(.*)",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    }
   ],
   "redirects": [
-    { "source": "/marketing/landing.html", "destination": "/decouvrir", "permanent": false }
+    {
+      "source": "/marketing/landing.html",
+      "destination": "/decouvrir",
+      "permanent": false
+    }
   ],
   "rewrites": [
-    { "source": "/pro", "destination": "/index.html" },
-    { "source": "/pro/", "destination": "/index.html" },
-    { "source": "/familles", "destination": "/index.html" },
-    { "source": "/familles/", "destination": "/index.html" },
-    { "source": "/bienvenue", "destination": "/bienvenue.html" },
-    { "source": "/decouvrir", "destination": "/api/landing" },
-    { "source": "/decouvrir/", "destination": "/api/landing" },
-    { "source": "/robots.txt", "destination": "/api/landing?format=robots" },
-    { "source": "/sitemap.xml", "destination": "/api/landing?format=sitemap" }
+    {
+      "source": "/confidentialite-landing",
+      "destination": "/notice-preview.html"
+    },
+    {
+      "source": "/confidentialite",
+      "destination": "/confidentialite-preview.html"
+    },
+    {
+      "source": "/",
+      "destination": "/review-menu.html"
+    },
+    {
+      "source": "/pro",
+      "destination": "/review-app.html"
+    },
+    {
+      "source": "/pro/",
+      "destination": "/review-app.html"
+    },
+    {
+      "source": "/familles",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/familles/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/bienvenue",
+      "destination": "/bienvenue.html"
+    },
+    {
+      "source": "/decouvrir",
+      "destination": "/api/landing"
+    },
+    {
+      "source": "/decouvrir/",
+      "destination": "/api/landing"
+    },
+    {
+      "source": "/robots.txt",
+      "destination": "/api/landing?format=robots"
+    },
+    {
+      "source": "/sitemap.xml",
+      "destination": "/api/landing?format=sitemap"
+    }
   ],
   "functions": {
-    "api/landing.js": { "includeFiles": "marketing/landing.html" }
+    "api/landing.js": {
+      "includeFiles": "marketing/landing.html"
+    }
   },
   "images": {
-    "sizes": [64, 128, 256, 384, 640, 960, 1280, 1600],
+    "sizes": [
+      64,
+      128,
+      256,
+      384,
+      640,
+      960,
+      1280,
+      1600
+    ],
     "localPatterns": [
-      { "pathname": "^/assets/landing/.*$", "search": "" },
-      { "pathname": "^/assets/berceau/transparent/.*$", "search": "" },
-      { "pathname": "^/assets/photos/.*$", "search": "" }
+      {
+        "pathname": "^/assets/landing/.*$",
+        "search": ""
+      },
+      {
+        "pathname": "^/assets/berceau/transparent/.*$",
+        "search": ""
+      },
+      {
+        "pathname": "^/assets/photos/.*$",
+        "search": ""
+      }
     ],
     "remotePatterns": [],
     "minimumCacheTTL": 86400,
-    "qualities": [80],
-    "formats": ["image/webp"],
+    "qualities": [
+      80
+    ],
+    "formats": [
+      "image/webp"
+    ],
     "dangerouslyAllowSVG": false,
     "contentDispositionType": "inline"
   }
