@@ -45,6 +45,7 @@ import {createWorkshopDescriptionHandler,workshopAIConfigured,serviceAIConfigure
 import videoSizes from '../dist/video-sizes.json' with { type: 'json' };
 import { robotsResponse, searchEnabled, searchPageEligible, sitemapPath, sitemapResponse } from '../server/search-index.mjs';
 import buildInfo from '../dist/build-info.json' with { type: 'json' };
+import { landingTrackingEnabled, landingPrivacyResponse } from '../server/landing-tracking.mjs';
 
 export const capabilities = Object.freeze({
   mode: 'preview', businessData: 'fictional-browser-only',
@@ -97,9 +98,13 @@ function guard(response, request, { embed = false, auth = false, account = false
   headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=()');
   // Compatible with the existing inline editor. This is not a complete XSS policy.
   headers.set('Content-Security-Policy', "base-uri 'self'; object-src 'none'" + (embed ? '' : "; frame-ancestors " + (auth ? "'none'" : "'self'")));
+  if (headers.get('X-Naitea-Landing') === '1') {
+    headers.delete('X-Naitea-Landing'); headers.set('Referrer-Policy', 'no-referrer');
+    headers.set('Content-Security-Policy', "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'self'; form-action 'self'; script-src 'self' https://www.googletagmanager.com https://*.clarity.ms; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: https://*.google-analytics.com https://*.clarity.ms; connect-src 'self' https://www.googletagmanager.com https://*.google-analytics.com https://*.analytics.google.com https://*.clarity.ms; frame-src 'none'");
+  }
   if (account) headers.set('Content-Security-Policy', "default-src 'none'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self' https://*.supabase.co");
   if(['/parametres-reservations','/parametres-reservations.html'].includes(new URL(request.url).pathname))headers.set('Content-Security-Policy',"default-src 'none'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' https://cdn.jsdelivr.net https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self' https://*.supabase.co https://challenges.cloudflare.com");
-  if (/^\/(?:confidentialite|informations-legales|conditions-beta-familles)(?:\/|\.html)?$/.test(new URL(request.url).pathname)) headers.set('Content-Security-Policy', "default-src 'none'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'none'; style-src 'self'; font-src 'self'; img-src 'self'");
+  if (/^\/(?:confidentialite(?:-landing)?|informations-legales|conditions-beta-familles)(?:\/|\.html)?$/.test(new URL(request.url).pathname)) headers.set('Content-Security-Policy', "default-src 'none'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'none'; style-src 'self'; font-src 'self'; img-src 'self'");
   if(['/apercu-familles','/apercu-familles.html'].includes(new URL(request.url).pathname))headers.set('Content-Security-Policy',"default-src 'none'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'none'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self'; font-src 'self'; img-src 'self' blob:; connect-src 'self' https://*.supabase.co");
   if(new URL(request.url).pathname.startsWith('/professionnelle/')){headers.set('Content-Security-Policy',"default-src 'none'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'none'; style-src 'self'; font-src 'self'; img-src 'self'");headers.set('Referrer-Policy','no-referrer');}
   if (/^\/ateliers?\//.test(new URL(request.url).pathname)) {
@@ -193,8 +198,9 @@ async function landing(env, request) {
   const source = await asset(env, new Request(request.url), '/index.html');
   if (!source.ok) return json({ error: 'Page indisponible.' }, 503);
   const origin = new URL(request.url).origin;
-  const html = (await source.text()).replaceAll(PLACEHOLDER + '/decouvrir', origin + '/').replaceAll(PLACEHOLDER, origin);
-  return new Response(html, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } });
+  let html = (await source.text()).replaceAll(PLACEHOLDER + '/decouvrir', origin + '/').replaceAll(PLACEHOLDER, origin);
+  if (landingTrackingEnabled(new URL(request.url), env)) html = html.replace('</head>', '<meta name="naitea-landing-tracking" content="enabled"></head>');
+  return new Response(html, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Naitea-Landing': '1' } });
 }
 
 async function font(request, env, ctx) {
@@ -250,7 +256,7 @@ async function route(request, env, ctx, pathname, setSchema) {
   }
   if (preparationOnly(env) && preparationBlocked(pathname, url.searchParams)) return preparationResponse(pathname);
   if(familyModeRequested(env)&&legacyFamilyEntryBlocked(pathname,url.searchParams))return preparationResponse(pathname);
-  if (/^\/(?:confidentialite|informations-legales)(?:\/|\.html)?$/.test(pathname)) return legalResponse(request,{familyOpen:bookingConfig(env)?.mode==='family'});
+  if (/^\/(?:confidentialite|informations-legales)(?:\/|\.html)?$/.test(pathname)) return legalResponse(request,{familyOpen:bookingConfig(env)?.mode==='family',landingTracking:landingTrackingEnabled(new URL('/',request.url),env)});
   if(pathname==='/conditions-beta-familles'||/^\/professionnelle\/[a-z0-9-]+\/confidentialite$/.test(pathname))return familyNoticeHandler(request,env);
   if(pathname==='/api/family-booking-settings')return familyBookingSettingsHandler(request,env);
   if(pathname==='/api/family-booking-check')return bookingConnectionCheckHandler(request,env);
@@ -307,6 +313,7 @@ async function route(request, env, ctx, pathname, setSchema) {
     return config ? json(config) : json({ error: 'La connexion sera ouverte après validation de sa configuration.' }, 503);
   }
   if (pathname === '/api/font') return font(request, env, ctx);
+  if (pathname === '/confidentialite-landing') return landingPrivacyResponse(request);
   // Deny at the server even if a provider key is added accidentally.
   if (pathname === '/api' || pathname.startsWith('/api/')) return unavailable();
   const indexNowKey = indexNowKeyResponse(request, env);

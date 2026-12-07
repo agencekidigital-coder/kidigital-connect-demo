@@ -1,0 +1,14 @@
+.naitea-image-cropper{min-width:0;margin:20px 0;padding:20px;border:1px solid #e7d6c8;border-radius:16px;background:#fffdf9}
+.naitea-image-cropper[hidden]{display:none!important}
+.naitea-image-cropper h3{margin:0 0 8px;font-size:20px}
+.naitea-image-cropper>p{margin:0 0 18px;font-size:15px;line-height:1.5}
+.naitea-crop-preview{display:block;width:min(100%,640px);height:auto;margin:0 auto 20px;border-radius:10px;background:#f2e7dc}
+.naitea-crop-preview.is-portrait{width:min(100%,200px)}
+.naitea-crop-controls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;margin:0 0 18px}
+.naitea-crop-controls label{display:grid;gap:8px;min-width:0;font-size:15px}
+.naitea-crop-controls input[type=range]{width:100%;height:30px;padding:0;accent-color:#590425;cursor:pointer}
+.naitea-image-cropper button{white-space:normal}
+.naitea-image-cropper input:focus-visible{outline:3px solid #bf5b45;outline-offset:3px}
+.naitea-service-form .naitea-publish-footer{display:grid;grid-template-columns:auto auto auto;gap:12px;justify-content:end}
+@media(max-width:600px){.naitea-image-cropper{padding:16px}.naitea-crop-controls{grid-template-columns:1fr;gap:12px}}
+@media(max-width:600px){.naitea-service-form .naitea-publish-footer{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.naitea-publish-footer .naitea-service-back{grid-column:1/-1;justify-self:start}.naitea-publish-footer>button:not(.naitea-service-back){min-width:0;width:100%;padding-inline:8px}}

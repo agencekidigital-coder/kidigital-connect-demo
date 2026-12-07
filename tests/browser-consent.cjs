@@ -33,7 +33,7 @@ const server = http.createServer((req, res) => {
     assert.equal((await read()).decision, 'refused'); assert.equal((await read()).analytics, false);
     await page.reload(); assert.equal(await banner.isVisible(), false);
     await page.locator('[data-open-consent]').click(); const preferences = page.locator('#naitea-consent-preferences'); assert(await preferences.isVisible());
-    assert.equal(await preferences.locator('input:checked').count(), 1); assert.equal(await preferences.locator('input:not(:checked):disabled').count(), 2);
+    assert.equal(await preferences.locator('input:checked').count(), 1); assert.equal(await preferences.locator('input:not(:checked):disabled').count(), 3);
     await page.keyboard.press('Escape'); assert.equal(await preferences.isVisible(), false);
     assert(await page.locator('[data-open-consent]').evaluate(el => el === document.activeElement));
     await page.locator('[data-open-consent]').click(); await preferences.locator('[data-consent-choice="accepted"]').click();
