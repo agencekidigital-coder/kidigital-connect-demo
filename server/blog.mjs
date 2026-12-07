@@ -245,7 +245,7 @@ function validSections(sections) {
 }
 const hasBlocks = values => Array.isArray(values) && values.length > 0 && values.every(validBlock);
 const commercialModes = new Set(['problems', 'pillars', 'agenda', 'ateliers', 'familles', 'studio',
-  'fiche', 'timeline', 'text', 'growth', 'status', 'faq', 'closing']);
+  'fiche', 'timeline', 'text', 'growth', 'pricing', 'faq', 'closing']);
 function validCommercialPage(page) {
   return page.kind === 'logiciel' && [page.cta, page.ctaNote].every(nonempty) && textList(page.summary) &&
     hasBlocks(page.hero) && Array.isArray(page.sections) && page.sections.length > 0 && page.sections.every(section => {
@@ -256,10 +256,11 @@ function validCommercialPage(page) {
           section.blocks[0].entries.every(entry => nonempty(entry.question) && hasBlocks(entry.answer));
       }
       if (!hasBlocks(section.blocks)) return false;
-      if (section.mode === 'pillars' || section.mode === 'status') {
+      if (section.mode === 'pillars' || section.mode === 'pricing') {
         return Array.isArray(section.cards) && section.cards.length === (section.mode === 'pillars' ? 4 : 3) &&
           section.cards.every(card => nonempty(card.title) && hasBlocks(card.body)) &&
-          (section.mode !== 'status' || hasBlocks(section.after));
+          (section.mode !== 'pricing' || hasBlocks(section.after) &&
+            section.cards.every(card => nonempty(card.price) && (card.period === undefined || nonempty(card.period))));
       }
       if (section.mode === 'closing') return nonempty(section.cta) && nonempty(section.note);
       return section.cta === undefined || nonempty(section.cta);
@@ -436,6 +437,7 @@ export function editorialResponse(request, pathname, setSchema) {
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   ${seo}
+  <link rel="icon" type="image/png" sizes="64x64" href="/assets/landing/optimized/favicon-transparent-64.5140cc647e86.png">
   <link rel="stylesheet" href="/assets/landing/landing.css">
   <link rel="stylesheet" href="${page.layout === 'commercial' ? '/assets/landing/commercial.css' : '/assets/blog.css'}">
   ${page.toolScript ? `<script type="module" src="${page.toolScript}"></script>` : ''}

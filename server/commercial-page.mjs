@@ -39,14 +39,20 @@ export function renderCommercialPage(page, { escapeHtml, renderBlock, renderLink
       </div></section>`;
     }
     let body;
-    if (section.mode === 'pillars' || section.mode === 'status') {
-      const cards = section.cards.map(({ title, body }, i) => `<li>
-        ${section.mode === 'pillars' ? `<img src="/assets/landing/optimized/${iconAssets[i]}" width="52" height="52" alt="" loading="lazy">` : ''}
-        <h3>${escapeHtml(title)}</h3>${blocks(body)}</li>`).join('');
-      body = `${section.mode === 'status' ? blocks(section.blocks) : ''}<ul class="commercial-cards">${cards}</ul>
-        ${blocks(section.mode === 'status' ? section.after : section.blocks)}`;
+    if (section.mode === 'pillars') {
+      body = `<ul class="commercial-cards">${section.cards.map(({ title, body }, i) => `<li>
+        <img src="/assets/landing/optimized/${iconAssets[i]}" width="52" height="52" alt="" loading="lazy">
+        <h3>${escapeHtml(title)}</h3>${blocks(body)}</li>`).join('')}</ul>${blocks(section.blocks)}`;
+    } else if (section.mode === 'pricing') {
+      body = `<div class="commercial-pricing-intro">${blocks(section.blocks)}</div>
+        <div class="commercial-pricing-grid">${section.cards.map((plan, i) => `<article class="price-card${i === 1 ? ' price-complete' : ''}">
+          <h3>${escapeHtml(plan.title)}</h3><p class="price">${escapeHtml(plan.price)}${plan.period ? ` <span>${escapeHtml(plan.period)}</span>` : ''}</p>
+          ${blocks(plan.body)}
+          <a class="button${i === 1 ? '' : ' button-outline'}" href="/#liste-attente" aria-label="Rejoindre la liste d’attente pour ${escapeHtml(plan.title)}">Je rejoins l’aventure</a>
+        </article>`).join('')}</div>
+        <div class="commercial-pricing-note">${blocks(section.after)}</div>`;
     } else if (section.mode === 'faq') {
-      body = `<div class="commercial-faq">${section.blocks[0].entries.map(({ question, answer }) =>
+      body = `<div class="commercial-faq-list">${section.blocks[0].entries.map(({ question, answer }) =>
         `<article><h3>${escapeHtml(question)}</h3><div>${blocks(answer)}</div></article>`).join('')}</div>`;
     } else if (section.mode === 'growth') {
       body = `<div class="commercial-growth-grid"><div class="commercial-copy">${blocks(section.blocks)}</div>
@@ -58,15 +64,19 @@ export function renderCommercialPage(page, { escapeHtml, renderBlock, renderLink
             srcset="/assets/landing/optimized/pere-et-bebe-320.58d4767c7afd.webp 320w, /assets/landing/optimized/pere-et-bebe-640.db5a68b68087.webp 640w"
             sizes="(max-width: 760px) 42vw, 22vw" width="320" height="360" alt="Un père tient son bébé" loading="lazy" decoding="async">
         </figure></div>`;
-    } else if (section.mode === 'problems' || section.mode === 'timeline') {
-      const [cards, rest] = section.mode === 'problems' ? [6, section.blocks.slice(6)] : [4, section.blocks.slice(4)];
-      const tag = section.mode === 'timeline' ? 'ol' : 'ul';
-      body = `<${tag} class="commercial-cards">${section.blocks.slice(0, cards).map((value, i) => `<li>${section.mode === 'problems' ?
-        `<img src="/assets/landing/optimized/${problemIcons[i]}" alt="" width="58" height="58" loading="lazy">` : ''}${block(value)}</li>`).join('')}</${tag}>
-        <div class="commercial-copy">${blocks(rest)}</div>`;
+    } else if (section.mode === 'problems') {
+      body = `<ul class="commercial-cards">${section.blocks.slice(0, problemIcons.length).map((value, i) => `<li>
+        <img src="/assets/landing/optimized/${problemIcons[i]}" alt="" width="58" height="58" loading="lazy">${block(value)}</li>`).join('')}</ul>
+        <div class="commercial-callout">${blocks(section.blocks.slice(problemIcons.length))}</div>`;
+    } else if (section.mode === 'timeline') {
+      const moments = ['9 h', 'Dans la matinée', 'À midi', 'En fin de journée'];
+      body = `<ol class="commercial-day" role="list">${section.blocks.map((value, i) => `<li>
+        <span class="commercial-day-time">${escapeHtml(moments[i] ?? '')}</span><div>${block(value)}</div>
+      </li>`).join('')}</ol>`;
     } else body = blocks(section.blocks);
-    return `<section class="section commercial-${section.mode}" aria-labelledby="${id}"><div class="wrap">
+    return `<section class="section commercial-${section.mode}"${section.mode === 'pricing' ? ' id="tarifs"' : ''} aria-labelledby="${id}"><div class="wrap">
       <div class="section-intro">${heading}</div>${body}
+      ${section.cta ? `<div class="commercial-section-cta">${button(section.cta)}</div>` : ''}
     </div></section>`;
   });
   return `<section class="hero wrap commercial-hero" aria-labelledby="titre-commercial">
@@ -74,7 +84,7 @@ export function renderCommercialPage(page, { escapeHtml, renderBlock, renderLink
       <h1 id="titre-commercial">${escapeHtml(page.title)}</h1>
       <div class="commercial-copy">${blocks(page.hero)}</div>
       <ul class="hero-summary" aria-label="Naïtéa en bref">${page.summary.map(item => `<li>${escapeHtml(item)}</li>`).join('')}</ul>
-      <div class="hero-actions">${button(page.cta)}</div>
+      <div class="hero-actions">${button(page.cta)} <a class="button button-outline" href="#tarifs">Voir les tarifs</a></div>
       <p class="signup-note">${escapeHtml(page.ctaNote)}</p>
     </div><figure>${screenshot('agenda', true)}<figcaption>Aperçu de l’espace professionnel Naïtéa. Données de démonstration.</figcaption></figure>
   </section>${sections.join('')}
