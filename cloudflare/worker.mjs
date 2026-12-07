@@ -1,3 +1,4 @@
+import {createGiftModelsHandler,giftModelsConfigured} from '../server/gift-models.mjs';
 import {createPrivacyDocumentHandler} from '../server/privacy-documents.mjs';
 import {createPrivacyHandler,privacyEnabled,privacyAdminPreparationEnabled,privacyProfessionalPreparationEnabled,scheduledPrivacy} from '../server/privacy-rights.mjs';
 import { directoryPath, directoryResponse } from '../server/public-directory.mjs';
@@ -56,6 +57,7 @@ const PLACEHOLDER = 'https://naitea-render.invalid';
 const JSON_HEADERS = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' };
 const json = (body, status = 200, headers = {}) => new Response(JSON.stringify(body), { status, headers: { ...JSON_HEADERS, ...headers } });
 const unavailable = () => json({ error: 'Bientôt disponible. Cette fonction est désactivée dans cet aperçu.', code: 'FEATURE_UNAVAILABLE' }, 423);
+const giftModelsHandler=createGiftModelsHandler();
 const privacyDocumentHandler=createPrivacyDocumentHandler();
 const privacyHandler=createPrivacyHandler();
 const invoiceAutomationHandler=createInvoiceAutomationHandler();
@@ -306,9 +308,10 @@ async function route(request, env, ctx, pathname, setSchema) {
   if (pathname === '/api/deployment') {
     const persistence = env.NAITEA_AUTH_ENABLED === 'true' && env.NAITEA_WORKSHOPS_ENABLED === 'true' && !!publicConfig.readPublicConfig(env);
     const familyBeta=bookingConfig(env)?.mode==='family'&&url.origin===bookingConfig(env).origin;
-    return json({ ...capabilities, privacyWorkspace:privacyEnabled(env), privacyProfessionalPreparation:!privacyEnabled(env)&&privacyProfessionalPreparationEnabled(env), privacyAdministration:privacyEnabled(env)||privacyAdminPreparationEnabled(env), remoteAI:workshopAIConfigured(env)||serviceAIConfigured(env),workshopDescriptionAI:workshopAIConfigured(env),serviceDescriptionAI:serviceAIConfigured(env),googleCalendarConfigured:calendarConfigured(env),commit:buildInfo.commit, businessData:persistence?'account-business-data':'fictional-browser-only', preparationOnly: preparationOnly(env), professionalSetup: preparationOnly(env) && persistence && accessEnabled(env), servicePersistence: persistence, publicProfilePersistence: persistence, familyProfile:familyProfileEnabled(env), familyProfileReadOnly:familyProfileEnabled(env)&&!familyBeta, familyBookingSetup:familyBookingSetupEnabled(env),familyBeta, publicFamilyProfileConfigured:publicFamilyProfileConfigured(env), professionalDataExport:accountExportEnabled(env), privacyNoticeVersion:PRIVACY_VERSION, billingProfileSetup:billingSetupEnabled(env),
+    return json({ ...capabilities, giftModelPublication:giftModelsConfigured(env), privacyWorkspace:privacyEnabled(env), privacyProfessionalPreparation:!privacyEnabled(env)&&privacyProfessionalPreparationEnabled(env), privacyAdministration:privacyEnabled(env)||privacyAdminPreparationEnabled(env), remoteAI:workshopAIConfigured(env)||serviceAIConfigured(env),workshopDescriptionAI:workshopAIConfigured(env),serviceDescriptionAI:serviceAIConfigured(env),googleCalendarConfigured:calendarConfigured(env),commit:buildInfo.commit, businessData:persistence?'account-business-data':'fictional-browser-only', preparationOnly: preparationOnly(env), professionalSetup: preparationOnly(env) && persistence && accessEnabled(env), servicePersistence: persistence, publicProfilePersistence: persistence, familyProfile:familyProfileEnabled(env), familyProfileReadOnly:familyProfileEnabled(env)&&!familyBeta, familyBookingSetup:familyBookingSetupEnabled(env),familyBeta, publicFamilyProfileConfigured:publicFamilyProfileConfigured(env), professionalDataExport:accountExportEnabled(env), privacyNoticeVersion:PRIVACY_VERSION, billingProfileSetup:billingSetupEnabled(env),
       cohortAccess:accessEnabled(env), testInvoicesAvailable:checkoutEnabled(env)&&url.origin===bookingConfig(env)?.origin, testInvoicesConfigured:testInvoicesEnabled(env)&&url.origin===bookingConfig(env)?.origin, manualReceiptsConfigured:manualReceiptsEnabled(env)&&url.origin===bookingConfig(env)?.origin, workshopCheckoutConfigured:checkoutEnabled(env)&&url.origin===bookingConfig(env)?.origin, realBookings: !!bookingConfig(env) && url.origin===bookingConfig(env).origin, workshopPublication: (!preparationOnly(env)||familyProfileEnabled(env)) && env.NAITEA_PUBLICATION_ENABLED === 'true' && persistence, workshopPersistence: persistence, accountProfile: env.NAITEA_AUTH_ENABLED === 'true' && env.NAITEA_PROFILE_ENABLED === 'true' && !!publicConfig.readPublicConfig(env) });
   }
+  if(pathname==='/api/gift-models')return giftModelsHandler(request,env);
   if (pathname === '/api/public-config') {
     const config = env.NAITEA_AUTH_ENABLED === 'true' ? publicConfig.readPublicConfig(env) : null;
     return config ? json(config) : json({ error: 'La connexion sera ouverte après validation de sa configuration.' }, 503);
