@@ -33,7 +33,7 @@ La photothèque commune contient 19 photos, dont 11 ajouts Pexels documentés da
 
 ## Correction du partage
 
-Le lien cible désormais `/bon-cadeau.html`, une page autonome du modèle, avec son format, sa mise en page et les photos du catalogue. Le code iframe contient une balise HTML complète et un paramètre `embed=1`, et possède son propre bouton de copie. Cette page ne charge aucun SDK de compte, traceur, API de paiement ou stockage de données de famille. Elle fonctionne dans un navigateur vierge, indépendamment du stockage local de la professionnelle.
+Le lien cible désormais `/bon-cadeau.html`, une page autonome du modèle, avec son format, sa mise en page et les photos du catalogue. Le code iframe contient une balise HTML complète et un paramètre `embed=1`, et possède son propre bouton de copie. L’iframe utilise le rapport largeur/hauteur du format choisi ; son affichage ne contient que la carte et son récapitulatif intégré, sans second défilement. Cette page ne charge aucun SDK de compte, traceur, API de paiement ou stockage de données de famille. Elle fonctionne dans un navigateur vierge, indépendamment du stockage local de la professionnelle.
 
 Le modèle partagé est une copie publique au moment de l’enregistrement ; il faut recopier le lien après une modification. Il ne contient aucun bon émis, nom de bénéficiaire réel, code utilisable, email, téléphone ni jeton de compte. Les noms d’essai saisis dans la page ne sont ni stockés ni envoyés.
 
