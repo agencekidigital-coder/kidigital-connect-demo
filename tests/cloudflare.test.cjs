@@ -86,8 +86,8 @@ test('www and HTTP redirect before rendering, retain the exact auth path and nev
 });
 
 test('the Cloudflare build publishes only selected pages and resources, never repository internals', () => {
-  for (const file of ['confidentialite-rgpd.html','mes-donnees.html','index.html', 'pro.html', 'connexion.html', 'bienvenue.html', 'compte.html', 'mes-ateliers.html', 'assets/pro-workspace.css', 'assets/landing/favicon-transparent.png', 'assets/landing/demo-pro.mp4', 'assets/berceau/transparent/naitea-logo.png']) assert(manifest.files.includes(file));
-  assert(manifest.files.every(f => f.startsWith('assets/') || ['confidentialite-rgpd.html','mes-donnees.html','index.html', 'pro.html', 'connexion.html', 'bienvenue.html', 'compte.html', 'parametres-facturation.html', 'parametres-reservations.html', 'parametres-agenda.html', 'mes-ateliers.html', 'invitation.html', 'administration.html', 'apercu-familles.html'].includes(f)));
+  for (const file of ['bon-cadeau.html','confidentialite-rgpd.html','mes-donnees.html','index.html', 'pro.html', 'connexion.html', 'bienvenue.html', 'compte.html', 'mes-ateliers.html', 'assets/pro-workspace.css', 'assets/landing/favicon-transparent.png', 'assets/landing/demo-pro.mp4', 'assets/berceau/transparent/naitea-logo.png']) assert(manifest.files.includes(file));
+  assert(manifest.files.every(f => f.startsWith('assets/') || ['bon-cadeau.html','confidentialite-rgpd.html','mes-donnees.html','index.html', 'pro.html', 'connexion.html', 'bienvenue.html', 'compte.html', 'parametres-facturation.html', 'parametres-reservations.html', 'parametres-agenda.html', 'mes-ateliers.html', 'invitation.html', 'administration.html', 'apercu-familles.html'].includes(f)));
   assert(!manifest.files.some(f => /(^|\/)(\.git|server|supabase|api|tests|docs|node_modules|\.env|\.dev.vars)(\/|$)/.test(f) || f.endsWith('.zip')));
   assert(!manifest.files.some(f => f.endsWith('.md') || f.startsWith('assets/landing/narration/')));
   assert(!manifest.files.includes('build-info.json'));
@@ -547,4 +547,11 @@ test('landing images have an alt and the enlarged capture inherits explanatory t
     assert.match(markup, /\salt="[^"]+"/);
   }
   assert.match(fs.readFileSync(path.join(OUTPUT, 'assets/landing/landing.js'), 'utf8'), /enlarged\.alt\s*=\s*preview\.alt/);
+});
+
+test('gift model links use a dedicated script-only local page that is embeddable without opening private routes',async()=>{
+ const result=await request('/bon-cadeau.html?embed=1');assert.equal(result.status,200);const html=await result.text();assert.match(html,/giftShareCard/);assert.match(html,/gift-share\.js/);assert.doesNotMatch(html,/supabase|landing\/tracking|googletagmanager|clarity\.ms/);
+ assert.equal(result.headers.get('Referrer-Policy'),'no-referrer');assert.match(result.headers.get('Content-Security-Policy'),/frame-ancestors https:/);assert.equal(result.headers.get('X-Frame-Options'),null);assert.match(result.headers.get('X-Robots-Tag'),/noindex/);assert.match(result.headers.get('Cache-Control'),/no-store/);
+ const head=await request('/bon-cadeau.html',{},'HEAD');assert.equal(head.status,200);assert.equal(await head.text(),'');assert.equal((await request('/bon-cadeau.html',{},'POST')).status,405);
+ const pro=await request('/pro');assert.match(pro.headers.get('Content-Security-Policy'),/frame-ancestors 'self'/);
 });

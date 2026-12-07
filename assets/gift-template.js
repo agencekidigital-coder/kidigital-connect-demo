@@ -41,7 +41,7 @@
   measuring||=document.createElement('canvas').getContext('2d');measuring.font=(bold?'600 ':'400 ')+size+'px '+FONT[font];return measuring.measureText(text).width;
  }
  function layout(field,text,height,measurement=measure){
-  const x=field.x*10,y=field.y*height/100,width=field.width*10,h=field.height*height/100,pad=Math.min(8,width*.03);
+  const x=field.x*10,y=field.y*height/100,width=field.width*10,h=field.height*height/100,pad=Math.min(8,width*.03,h*.12);
   let size=field.fontSize,lines;
   do{lines=wrap(text,width-pad*2,t=>measurement(t,field.font,size,field.bold));if(lines.length*size*1.2<=h-pad*2)break;size-=1;}while(size>=8);
   const overflow=size<8;size=Math.max(8,size);
@@ -111,7 +111,7 @@
   host.querySelector('[data-template-add-button]').addEventListener('click',()=>{if(!add.value)return;selected=add.value;current.fields.push(defaultField(selected,0));publish();sync();});
   host.querySelector('[data-template-remove]').addEventListener('click',()=>{if(current.fields.length<2)return;current.fields=current.fields.filter(f=>f.id!==selected);selected=current.fields[0].id;publish();sync();});
   settings.addEventListener('input',e=>{const key=e.target.dataset.templateSetting;if(!key)return;const f=selectedField();f[key]=e.target.type==='checkbox'?e.target.checked:['range','number'].includes(e.target.type)?Number(e.target.value):e.target.value;publish();const fresh=selectedField();for(const axis of ['x','y']){const i=settings.querySelector('[data-template-setting='+axis+']');i.max=100-fresh[axis==='x'?'width':'height'];i.value=fresh[axis];}mark();});
-  function down(e){const target=e.target.closest?.('[data-gift-field]');if(!target||!current.image||!isCurrent())return;selected=target.dataset.giftField;const f=selectedField(),rect=preview.querySelector('svg')?.getBoundingClientRect();if(!rect)return;e.preventDefault();drag={pointer:e.pointerId,x:e.clientX,y:e.clientY,startX:f.x,startY:f.y,rect};preview.setPointerCapture?.(e.pointerId);sync();mark();}
+  function down(e){const target=e.target.closest?.('[data-gift-field]');if(!target||!current.image||!isCurrent())return;selected=target.dataset.giftField;const f=selectedField(),rect=(preview.querySelector('[data-gift-coordinate-space]')||preview.querySelector('svg'))?.getBoundingClientRect();if(!rect)return;e.preventDefault();drag={pointer:e.pointerId,x:e.clientX,y:e.clientY,startX:f.x,startY:f.y,rect};preview.setPointerCapture?.(e.pointerId);sync();mark();}
   function move(e){if(!drag||drag.pointer!==e.pointerId||!isCurrent())return;const f=selectedField();f.x=drag.startX+(e.clientX-drag.x)/drag.rect.width*100;f.y=drag.startY+(e.clientY-drag.y)/drag.rect.height*100;publish();for(const key of ['x','y'])settings.querySelector('[data-template-setting='+key+']').value=selectedField()[key];mark();}
   const up=()=>{drag=null;};
   function key(e){const target=e.target.closest?.('[data-gift-field]');if(!target||!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;e.preventDefault();selected=target.dataset.giftField;const f=selectedField(),delta=e.shiftKey?5:1;if(e.key==='ArrowLeft')f.x-=delta;if(e.key==='ArrowRight')f.x+=delta;if(e.key==='ArrowUp')f.y-=delta;if(e.key==='ArrowDown')f.y+=delta;publish();sync();queueMicrotask(()=>preview.querySelector('[data-gift-field='+selected+']')?.focus({preventScroll:true}));}
