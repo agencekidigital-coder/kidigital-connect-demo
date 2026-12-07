@@ -1,3 +1,4 @@
+import {bookingLegalArgs} from './family-booking-tools.mjs';
 import {workshopEmail} from './workshop-email.mjs';
 import {checkoutEnabled,startWorkshopCheckout} from './workshop-checkout.mjs';
 import {reservationBillingEnabled,reservationBillingFields,readReservationBilling,reserveWithBilling} from './reservation-billing.mjs';
@@ -27,7 +28,7 @@ async function readForm(request){
 const hash=async token=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(token))),n=>n.toString(16).padStart(2,'0')).join('');
 const token=()=>Array.from(crypto.getRandomValues(new Uint8Array(32)),n=>n.toString(16).padStart(2,'0')).join('');
 const goBack=slug=>'<a class="btn secondary" href="/atelier/'+slug+'">Revenir à l’atelier</a>';
-export function familyDetails(f){
+export function familyDetails(f,controlled=false){
  const clean=(key,max)=>{const s=(f.get(key)||'').normalize('NFC').trim();if(s.length>max||/[\u0000-\u001f\u007f]/.test(s))throw Error('invalid field');return s||null;};
  const first=clean('first_name',60),last=clean('last_name',59);
  let phone=(f.get('phone')||'').replace(/[\s.()-]/g,'');
@@ -35,6 +36,7 @@ export function familyDetails(f){
  else if(phone.startsWith('00'))phone='+'+phone.slice(2);
  if(!first||!last||!/^\+[1-9]\d{7,14}$/.test(phone)||/^(\d)\1+$/.test(phone.slice(1)))throw Error('invalid parent');
  const coparent=f.get('coparent')==='yes',child=f.get('child')==='yes';
+ if(controlled){for(const k of ['first_name','last_name','coparent_first_name','coparent_last_name','child_first_name'])if(f.get(k)&&!/^\p{L}[\p{L} .’'-]*$/u.test(f.get(k)))throw Error('Names only');if(child&&f.get('child_age')&&!/^[0-9]{1,2} (mois|ans)$/.test(f.get('child_age')))throw Error('Age only');}
  return {first_name:first,last_name:last,phone,coparent,coparent_first_name:coparent?clean('coparent_first_name',100):null,coparent_last_name:coparent?clean('coparent_last_name',100):null,child,child_first_name:child?clean('child_first_name',100):null,child_age:child?clean('child_age',40):null,newsletter:f.get('newsletter')==='yes'};
 }
 function familyFields(){
@@ -95,7 +97,7 @@ export function createBookingHandler({fetchImpl=globalThis.fetch}={}){
    }
    stage='formulaire';
    const f=await readForm(request),email=(f.get('parent_email')||'').trim().toLowerCase(),seats=Number(f.get('seats')),key=f.get('request_key')||'',challenge=f.get('cf-turnstile-response')||'';
-   let details;try{if(c.mode==='family'&&([...new Set(f.keys())].some(k=>f.getAll(k).length!==1)||f.get('mode')!=='booking'))throw Error();details=familyDetails(f);}catch{return error('Renseignez un prénom, un nom et un téléphone valides, et vérifiez les autres informations.');}
+   let details;try{if(c.mode==='family'&&([...new Set(f.keys())].some(k=>f.getAll(k).length!==1)||f.get('mode')!=='booking'))throw Error();details=familyDetails(f,c.privacyEnabled);}catch{return error('Renseignez un prénom, un nom et un téléphone valides, et vérifiez les autres informations.');}
    if(email.length>254||!EMAIL.test(email)||!Number.isInteger(seats)||seats<1||seats>10||!UUID.test(key)||f.get('ack')!=='yes'||!challenge||challenge.length>2048)return error('Vérifiez les informations et recommencez depuis la fiche de l’atelier.');
    if(!bookingRecipientAllowed(c,email))return error(c.mode==='family'?'Renseignez une adresse email valide.':'Les inscriptions sont limitées à une adresse de test autorisée.',403);
    if(c.mode==='family'){details.newsletter=false;if(!privacyAcknowledged(f))return error('Lisez la politique de confidentialité et confirmez en avoir pris connaissance.');if(f.getAll('policy_ack').length!==1||f.get('policy_ack')!=='yes'||f.getAll('policy_version').length!==1||!POLICY_HEX.test(f.get('policy_version')||''))return error('Lisez et acceptez les conditions d’annulation avant de réserver.');}
@@ -125,7 +127,7 @@ export function createBookingHandler({fetchImpl=globalThis.fetch}={}){
    const t=token();
    const args={p_workshop_id:w.id,p_parent_email:email,p_seats:seats,p_request_key:key,p_hash:await hash(t),p_details:details};
    if(c.mode==='family'){args.p_policy_version=f.get('policy_version');args.p_price=Number(f.get('price'));if(!Number.isSafeInteger(args.p_price)||args.p_price<0)return error('Rouvrez la fiche pour vérifier le tarif.');}
-   const result=c.mode==='family'?await privateRPC('naitea_book_family_workshop_with_privacy',{...args,p_privacy_version:f.get('privacy_version')}):billing?await reserveWithBilling(privateRPC,'workshop',args,billing):await privateRPC('naitea_instant_full_booking',args);
+   const result=c.mode==='family'?await privateRPC(c.privacyEnabled?'naitea_privacy_book_family_workshop':'naitea_book_family_workshop_with_privacy',{...args,p_privacy_version:f.get('privacy_version'),...(c.privacyEnabled?bookingLegalArgs(f):{})}):billing?await reserveWithBilling(privateRPC,'workshop',args,billing):await privateRPC('naitea_instant_full_booking',args);
    if(result?.code==='FULL')return box('Atelier complet',c.mode==='family'?'Il ne reste pas assez de places. Contactez la professionnelle pour connaître les prochaines dates.':'Il ne reste pas assez de places. Revenez à la fiche de l’atelier pour vérifier les disponibilités et rejoindre la liste d’attente si l’atelier est complet.',goBack(slug),409);
    if(result?.code==='RATE_LIMIT')return error('Trop de demandes. Réessayez plus tard.',429);
    if(result?.code==='POLICY_CHANGED'||result?.code==='CHANGED')return error('Le tarif ou les conditions ont changé. Rouvrez la fiche avant de réserver.',409);

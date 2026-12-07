@@ -200,7 +200,7 @@ function articleNodes(url, article) {
 }
 
 function editorialPageNodes(url, page) {
-  return [{ '@type': page.articles || page.kind === 'annuaire' ? 'CollectionPage' : 'WebPage',
+  return [{ '@type': page.articles || page.collection || page.kind === 'annuaire' ? 'CollectionPage' : 'WebPage',
     '@id': url + '#page', url, name: page.title, description: page.intro ?? page.description,
     inLanguage: 'fr-FR', isPartOf: homeId('website'), primaryImageOfPage: localURL(page.cover?.path) }];
 }

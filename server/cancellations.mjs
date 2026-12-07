@@ -19,6 +19,7 @@ export function createCancellationHandler({fetchImpl=globalThis.fetch}={}){
    const f=new URLSearchParams(new TextDecoder('utf-8',{fatal:true}).decode(await bytes(request,4096)));
    id=f.get('id');scope=f.get('scope');reason=(f.get('reason')||'').normalize('NFC').trim();
    if(!UUID.test(id||'')||!['booking','workshop'].includes(scope)||!reason||reason.length>250||/[\u0000-\u001f\u007f-\u009f]/.test(reason))throw Error();
+   if(env.NAITEA_PRIVACY_ENABLED==='true'&&!['Demande de la famille','Indisponibilité de la professionnelle','Report de l’atelier','Erreur ou doublon d’inscription','Changement d’organisation','Autre motif personnel'].includes(reason))throw Error();
   }catch{return reply(400,'INVALID_REQUEST');}
   const call=(url,options)=>fetchImpl(url,{redirect:'manual',signal:AbortSignal.timeout(10000),...options});
   let result,user;

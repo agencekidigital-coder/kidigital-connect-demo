@@ -1,3 +1,4 @@
+import {bookingLegalArgs} from './family-booking-tools.mjs';
 import { searchRelated } from './search-index.mjs';
 import metadata from './public-metadata.cjs';
 import structuredData from './structured-data.cjs';
@@ -175,7 +176,7 @@ export function createPublicAppointmentHandler({fetchImpl=globalThis.fetch}={}){
    if(['online','choice','deposit'].includes(mode)&&!checkoutEnabled(env))return fail(link,c.mode==='family'?'Le paiement en ligne n’est pas encore ouvert. Contactez la professionnelle.':'Le paiement de test n’est pas activé.',423);
    if(selected==='online')return await startAppointmentCheckout({c,env,fetchImpl,args,mode,deposit:service.deposit_cents??null,billing});
    if(c.mode==='family')await refreshCalendarForBooking(env,fetchImpl,keyLink,true);
-   const a=c.mode==='family'?await rpc('naitea_book_family_appointment_with_privacy',{...args,p_privacy_version:f.get('privacy_version')}):billing?await reserveWithBilling(rpc,'appointment',args,billing):await rpc('naitea_book_online_appointment_with_coparent',args);
+   const a=c.mode==='family'?await rpc(c.privacyEnabled?'naitea_privacy_book_family_appointment':'naitea_book_family_appointment_with_privacy',{...args,p_privacy_version:f.get('privacy_version'),...(c.privacyEnabled?bookingLegalArgs(f):{})}):billing?await reserveWithBilling(rpc,'appointment',args,billing):await rpc('naitea_book_online_appointment_with_coparent',args);
    if(a?.code==='ALREADY_REQUESTED')return box('Demande déjà enregistrée','Aucun nouveau rendez-vous n’a été créé. Vérifiez votre email ou contactez la professionnelle.',back(link));
    if(a?.code==='FULL')return fail(link,'Ce créneau vient d’être occupé. Choisissez un autre horaire.',409);
    if(a?.code==='CHANGED')return fail(link,'Le tarif ou la durée a changé. Vérifiez la nouvelle proposition.',409);

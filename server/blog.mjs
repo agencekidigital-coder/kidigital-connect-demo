@@ -26,16 +26,28 @@ function renderParagraph(parts) {
     if (!/^https?:$/.test(url.protocol) || url.username || url.password) {
       throw new Error('Lien d’article invalide.');
     }
+    if (url.origin === origin && isCatalogPath(url.pathname) && !publicLinkTitles.has(url.pathname)) {
+      return escapeHtml(part.anchor);
+    }
     return `<a href="${escapeHtml(url.href)}">${escapeHtml(part.anchor)}</a>`;
   }).join('');
 }
 
-function renderBlock(block) {
+function renderBlock(block, currentPath) {
   if (Array.isArray(block)) return `<p>${renderParagraph(block)}</p>`;
+  if (block.type === 'faq') {
+    return `<dl class="blog-faq">${block.entries.map(({ question, answer }) =>
+      `<dt>${escapeHtml(question)}</dt><dd>${renderParagraph(answer)}</dd>`).join('')}</dl>`;
+  }
+  if (block.type === 'cta') {
+    return block.destination ? renderCTA(block.destination) :
+      resolveLinks([block.path], currentPath).map(([path, title]) =>
+        `<div class="blog-cta"><a class="button" href="${path}">${escapeHtml(block.label ?? title)}</a></div>`).join('');
+  }
   if (block.items) {
     const tag = block.ordered ? 'ol' : 'ul';
     return `${block.label ? `<p><strong>${escapeHtml(block.label)}</strong></p>` : ''}
-      <${tag}>${block.items.map(item => `<li>${escapeHtml(item)}</li>`).join('')}</${tag}>`;
+      <${tag}>${block.items.map(item => `<li>${block.type === 'checklist' ? '<span aria-hidden="true">☐ </span>' : ''}${renderParagraph(Array.isArray(item) ? item : [item])}</li>`).join('')}</${tag}>`;
   }
   return `<div class="blog-table" role="region" aria-label="${escapeHtml(block.label ?? 'Comparatif des méthodes de gestion')}" tabindex="0">
     <table>
@@ -82,9 +94,9 @@ function renderArticle(article) {
     ${article.modifiedAt ? `<p class="blog-updated">Mis à jour le ${renderDate(article.modifiedAt)}</p>` : ''}
     ${renderCover(article.cover)}
     ${headings.length >= 4 ? `<nav class="blog-toc" aria-labelledby="sommaire"><h2 id="sommaire">Sommaire</h2>
-      <ol>${headings.map(section => `<li><a href="#${section.id}">${escapeHtml(section.heading)}</a></li>`).join('')}</ol>
+      <ol>${renderContents(headings)}</ol>
     </nav>` : ''}
-    ${renderSections(article.sections)}
+    ${renderSections(article.sections, articlePath(article))}
     ${article.author ? renderAuthor(article.author) : ''}
     ${(article.credits ?? []).map(credit => {
       const person = authors.get(credit.authorId);
@@ -101,12 +113,25 @@ function renderArticle(article) {
   </article>`;
 }
 
-function renderSections(sections) {
-  return sections.map(({ heading, id, blocks }) => `
-    <section>
-      ${heading ? `<h2${id ? ` id="${id}" tabindex="-1"` : ''}>${escapeHtml(heading)}</h2>` : ''}
-      ${blocks.map(renderBlock).join('')}
-    </section>`).join('');
+function renderContents(headings) {
+  const groups = [];
+  for (const section of headings) {
+    if (section.level === 3) groups.at(-1).children.push(section);
+    else groups.push({ ...section, children: [] });
+  }
+  const link = section => `<a href="#${section.id}">${escapeHtml(section.heading)}</a>`;
+  return groups.map(group => `<li>${link(group)}${group.children.length
+    ? `<ol>${group.children.map(section => `<li>${link(section)}</li>`).join('')}</ol>` : ''}</li>`).join('');
+}
+
+function renderSections(sections, currentPath) {
+  return sections.map(({ heading, id, level, blocks }) => {
+    const tag = level === 3 ? 'h3' : 'h2';
+    return `<section>
+      ${heading ? `<${tag} id="${id}" tabindex="-1">${escapeHtml(heading)}</${tag}>` : ''}
+      ${blocks.map(block => renderBlock(block, currentPath)).join('')}
+    </section>`;
+  }).join('');
 }
 
 function renderCTA(audience) {
@@ -187,14 +212,35 @@ const localPath = /^\/[a-z0-9]+(?:-[a-z0-9]+)*(?:\/[a-z0-9]+(?:-[a-z0-9]+)*)*$/;
 const validList = (value, check) => value === undefined || Array.isArray(value) && value.every(check);
 const textList = values => Array.isArray(values) && values.length > 0 && values.every(nonempty);
 const validPart = part => nonempty(part) || (part && nonempty(part.anchor) && nonempty(part.url));
-const validBlock = block => Array.isArray(block)
-  ? block.length > 0 && block.every(part => typeof part === 'string' || validPart(part)) && block.some(validPart)
-  : block && (block.items ? textList(block.items) : textList(block.columns) && Array.isArray(block.rows) &&
-    block.rows.length > 0 && block.rows.every(row => textList(row) && row.length === block.columns.length));
-const validSections = sections => Array.isArray(sections) && sections.length > 0 &&
-  sections.every(section => section && (section.heading === null || nonempty(section.heading)) &&
-    (section.id === undefined || nonempty(section.heading) && slugPattern.test(section.id) && section.id !== 'sommaire') &&
-    Array.isArray(section.blocks) && section.blocks.length > 0 && section.blocks.every(validBlock));
+const validParagraph = parts => Array.isArray(parts) &&
+  parts.every(part => typeof part === 'string' || validPart(part)) && parts.some(validPart);
+function validBlock(block) {
+  if (Array.isArray(block)) return validParagraph(block);
+  if (!block) return false;
+  if (block.type === 'faq') return Array.isArray(block.entries) && block.entries.length > 0 &&
+    block.entries.every(entry => entry && nonempty(entry.question) && validParagraph(entry.answer));
+  if (block.type === 'cta') return block.destination !== undefined
+    ? ['professionals', 'families'].includes(block.destination) && block.path === undefined && block.label === undefined
+    : typeof block.path === 'string' && localPath.test(block.path) && (block.label === undefined || nonempty(block.label));
+  if (block.items) return (block.type === undefined || block.type === 'checklist') &&
+    !(block.type === 'checklist' && block.ordered) && Array.isArray(block.items) && block.items.length > 0 &&
+    block.items.every(item => nonempty(item) || validParagraph(item));
+  return block.type === undefined && textList(block.columns) && Array.isArray(block.rows) &&
+    block.rows.length > 0 && block.rows.every(row => textList(row) && row.length === block.columns.length);
+}
+function validSections(sections) {
+  if (!Array.isArray(sections) || sections.length === 0) return false;
+  let hasParent = false;
+  for (const section of sections) {
+    if (!section || !(section.heading === null || nonempty(section.heading)) ||
+        (section.level !== undefined && (!section.heading || ![2, 3].includes(section.level))) ||
+        (section.level === 3 && !hasParent) ||
+        (section.id !== undefined && (!section.heading || !slugPattern.test(section.id))) ||
+        !Array.isArray(section.blocks) || !section.blocks.length || !section.blocks.every(validBlock)) return false;
+    if (section.heading && section.level !== 3) hasParent = true;
+  }
+  return true;
+}
 const editorialPages = editorialRecords.filter(page => page.published === true);
 const pagePaths = new Set();
 for (const page of editorialPages) {
@@ -210,11 +256,20 @@ for (const page of editorialPages) {
   pagePaths.add(page.path);
 }
 
+const collections = [
+  { path: '/fonctionnalites', kind: 'fonctionnalite', title: 'Fonctionnalités', description: 'Les fonctionnalités du logiciel Naïtéa.' },
+  { path: '/ressources', kind: 'ressource', title: 'Ressources', description: 'Les outils et ressources proposés par Naïtéa.' },
+].map(collection => ({ ...collection, entries: editorialPages.filter(page => page.kind === collection.kind) }));
+const activeCollections = collections.filter(collection => collection.entries.length);
+const isCatalogPath = path => Object.values(editorialPaths).some(pattern => pattern.test(path)) ||
+  collections.some(collection => collection.path === path);
+
 const publicLinkTitles = new Map([
   ['/blog', 'Le blog Naïtéa'], ['/professionnelles', 'Annuaire des professionnelles'],
   ...orderedArticles.map(article => [articlePath(article), article.title]),
   ...[...categories.values()].filter(category => category.articles.length).map(category => [category.path, category.title]),
   ...editorialPages.map(page => [page.path, page.title]),
+  ...activeCollections.map(page => [page.path, page.title]),
 ]);
 function resolveLinks(paths = [], currentPath) {
   return [...new Set(paths)].filter(path => path !== currentPath && publicLinkTitles.has(path))
@@ -280,12 +335,16 @@ const pages = new Map([
     <h1>${escapeHtml(page.title)}</h1>
     <p class="blog-intro">${escapeHtml(page.description)}</p>
     ${renderCover(page.cover)}
-    ${renderSections(articleSections(page.sections))}
+    ${renderSections(articleSections(page.sections), page.path)}
     ${page.toolScript ? '<div id="outil"></div>' : ''}
     ${renderCTA(page.kind === 'metier' || page.kind === 'annuaire' ? 'families' :
       page.kind === 'logiciel' || page.kind === 'fonctionnalite' ? 'professionals' : page.audience)}
     ${renderLinks('À découvrir aussi', resolveLinks(page.relatedPages, page.path))}
   </article>` }]),
+  ...activeCollections.map(collection => [collection.path, { ...collection, collection: true, body:
+    `<h1>${escapeHtml(collection.title)}</h1><p class="blog-intro">${escapeHtml(collection.description)}</p>
+    <ul class="blog-list">${collection.entries.map(page => `<li><h2><a href="${page.path}">${escapeHtml(page.title)}</a></h2>
+      <p>${escapeHtml(page.description)}</p></li>`).join('')}</ul>` }]),
   ...authoredPages.map(author => [author.pagePath, {
     authorProfile: author, title: author.name, description: author.bio || 'Découvrez les articles de ' + author.name + ' sur le blog Naïtéa.',
     cover: author.photo, body: `<a class="blog-back" href="/blog">Tous les articles</a>
@@ -296,10 +355,29 @@ const pages = new Map([
   }]),
 ]);
 
+// A generated listing is useful for discovery, but cannot supply the editorial link.
+const targets = new Set(editorialPages.filter(page => ['logiciel', 'fonctionnalite', 'ressource'].includes(page.kind))
+  .map(page => page.path));
+for (const [source, page] of pages) {
+  if (!page.slug && !page.kind) continue;
+  for (const [, href] of page.body.matchAll(/<a href="([^"]+)"/g)) {
+    const target = new URL(href, origin);
+    if (target.origin === origin && !target.search && target.pathname !== source) targets.delete(target.pathname);
+  }
+}
+if (targets.size) throw new Error('Lien entrant contextuel manquant : ' + [...targets].join(', '));
+
+function collectionNavigation(path) {
+  return activeCollections.length ? `<nav aria-label="Explorer Naïtéa"><ul class="blog-categories">
+    ${activeCollections.map(collection => `<li><a href="${collection.path}"${collection.path === path ? ' aria-current="page"' : ''}>
+      ${escapeHtml(collection.title)}</a></li>`).join('')}
+  </ul></nav>` : '';
+}
+
 export const editorialSearchPages = [...pages].flatMap(([path, page]) => {
   if ((page.articles && page.indexable !== true) || (path === '/blog' && !orderedArticles.length)) return [];
   return [{ path, lastmod: page.modifiedAt ?? page.publishedAt ?? page.date,
-    fingerprint: JSON.stringify([editorialTitle(page), editorialDescription(page), page.cover, page.toolScript, page.body]) }];
+    fingerprint: JSON.stringify([editorialTitle(page), editorialDescription(page), page.cover, page.toolScript, collectionNavigation(path), page.body]) }];
 });
 
 export const isPublicUnindexedCategory = path => {
@@ -318,7 +396,7 @@ export function editorialResponse(request, pathname, setSchema) {
   const seo = metadata.render({ canonical, title: canonicalPath === '/blog' ? 'Blog périnatalité et parentalité' : editorialTitle(page), description: editorialDescription(page),
     image: page.cover?.path, imageAlt: page.cover?.alt, type: page.slug ? 'article' : page.authorProfile ? 'profile' : 'website' });
   if (request.method === 'GET' && page.slug) setSchema?.(() => structuredData.articleNodes(canonical, page));
-  if (request.method === 'GET' && (page.kind || page.articles)) {
+  if (request.method === 'GET' && (page.kind || page.articles || page.collection)) {
     setSchema?.(() => structuredData.editorialPageNodes(canonical, page));
   }
   if (request.method === 'GET' && page.authorProfile) setSchema?.(() => structuredData.authorPageNodes(canonical, page.authorProfile));
@@ -340,7 +418,7 @@ export function editorialResponse(request, pathname, setSchema) {
     </a>
     <a class="blog-home" href="/">Découvrir Naïtea</a>
   </div></header>
-  <main id="contenu" class="blog-main wrap" tabindex="-1">${page.body}</main>
+  <main id="contenu" class="blog-main wrap" tabindex="-1">${collectionNavigation(canonicalPath)}${page.body}</main>
 </body>
 </html>`, { headers: { 'Content-Type': 'text/html; charset=utf-8' } });
 }

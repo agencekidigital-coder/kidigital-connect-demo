@@ -29,3 +29,13 @@ Ajouter les pages validées dans `marketing/editorial-pages.json`. Chaque entré
 Une ressource interactive peut charger un module local via `toolScript` sous `/assets/resources/`, monté dans `#outil`. Chaque module s’intègre avec sa ressource validée. Garder les instructions et le contenu principal lisibles dans le HTML serveur. Les pages de catégories d’annuaire utilisent le gabarit éditorial. Le filtrage dynamique des profils pourra être ajouté via la projection publique de l’annuaire.
 
 Pour relier les familles de pages, renseigner leurs chemins publics dans `relatedPages`. Chaque gabarit utilise les métadonnées et le JSON-LD serveur existants, et partage le registre d’éligibilité avec le sitemap et IndexNow.
+
+## Composition et maillage
+
+Les sections acceptent `level: 2` (par défaut) et `level: 3` après un H2. Le sommaire affiche les H3 sous leur H2. Conserver les `id` déjà utilisés lors d’une retouche de titre.
+
+- Les listes utilisent `items`, avec `ordered: true` pour une liste numérotée ou `type: "checklist"` pour une checklist. Chaque élément peut contenir du texte et des liens au format des paragraphes.
+- Un bloc `{ "type": "faq", "entries": [{ "question": "…", "answer": ["…"] }] }` affiche toutes les réponses dans le HTML.
+- Un bloc `{ "type": "cta", "destination": "professionals" }` renvoie vers la liste d’attente. Utiliser `families` pour l’annuaire, ou `path` et éventuellement `label` à la place de `destination` pour un lien vers une page publique du catalogue. Plusieurs blocs peuvent être placés dans un article.
+- La publication d’une page commerciale, fonctionnalité ou ressource exige un lien contextuel depuis le corps d’une autre page ou d’un article publié, via un paragraphe, un CTA ou des liens associés. Les listes et menus générés ne comptent pas dans ce contrôle.
+- Les index `/ressources` et `/fonctionnalites` apparaissent dans la navigation éditoriale à la publication de leur première page. Exécuter `node scripts/check-public-links.mjs` en production pour auditer les URL du sitemap, les liens entrants et l’accessibilité des pages depuis l’accueil.

@@ -185,3 +185,12 @@
   margin-bottom: 0;
   padding-left: 24px;
 }
+
+.blog-faq dt {
+  font-weight: 600;
+  margin-top: 16px;
+}
+
+.blog-faq dd {
+  margin: 4px 0 0;
+}

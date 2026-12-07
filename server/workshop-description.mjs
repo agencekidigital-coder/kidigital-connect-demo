@@ -12,6 +12,7 @@ export const serviceAIConfigured=(env={})=>configured(env,'NAITEA_SERVICE_AI_ENA
 export function workshopDraftInput(v){
  const text=(s,n)=>typeof s==='string'&&s.trim().length>0&&s.length<=n&&!/[\u0000-\u001f\u007f-\u009f]/.test(s);
  if(!v||typeof v!=='object'||Array.isArray(v)||Object.keys(v).sort().join(',')!=='audiences,category,consent,title'||v.consent!==true||!text(v.title,160)||!text(v.category,100)||!Array.isArray(v.audiences)||v.audiences.length>10||v.audiences.some(s=>!text(s,100)))return null;
+ if(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}|(?:\+\d[\d .()-]{7,}\d)|\b(?:diagnostic|ordonnance|numéro de sécurité sociale|numero de securite sociale)\b/i.test([v.title,v.category,...v.audiences].join(' ')))return null;
  return {title:v.title.trim(),category:v.category.trim(),audiences:[...new Set(v.audiences.map(s=>s.trim()))]};
 }
 export function serviceDraftInput(v){

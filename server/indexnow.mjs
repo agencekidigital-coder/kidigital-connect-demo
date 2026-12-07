@@ -4,7 +4,7 @@ import { publicFamilyProfileConfigured } from './professional-family-page.mjs';
 const endpoint = 'https://api.indexnow.org/indexnow';
 const bingEndpoint = 'https://www.bing.com/indexnow';
 const keyPattern = /^[a-zA-Z0-9-]{8,128}$/;
-const editorialPath = /^\/(?:blog(?:\/[a-z0-9-]+){0,2}|logiciel-[a-z0-9-]+|(?:metiers|fonctionnalites|ressources)\/[a-z0-9-]+|professionnelles(?:\/[a-z0-9-]+)?)?$/;
+const editorialPath = /^\/(?:blog(?:\/[a-z0-9-]+){0,2}|logiciel-[a-z0-9-]+|metiers\/[a-z0-9-]+|(?:fonctionnalites|ressources)(?:\/[a-z0-9-]+)?|professionnelles(?:\/[a-z0-9-]+)?)?$/;
 const sensitivePath = /(?:^|[-/])(?:test|demo|preview|staging|brouillon)(?:[-/]|$)|(?:\d[- ]?){8,}/i;
 
 export function indexNowKeyResponse(request, env) {

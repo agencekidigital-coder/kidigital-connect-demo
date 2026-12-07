@@ -11,7 +11,7 @@ export function bookingConfig(env={}){
  const testEmail=env.NAITEA_BOOKING_TEST_EMAIL;
  if(familyModeRequested(env)){
   if(!familyModeVersionValid(env)||env.NAITEA_FAMILY_BOOKING_SETTINGS_ENABLED!=='true'||env.NAITEA_PROFILE_ENABLED!=='true'||env.NAITEA_COHORT_ACCESS_ENABLED!=='true'||env.NAITEA_FAMILY_PROFILE_ENABLED!=='true')return null;
-  return {...config,service,site,secret,brevo,sender,origin,mode:'family',testEmail:null};
+  return {...config,service,site,secret,brevo,sender,origin,mode:'family',privacyEnabled:env.NAITEA_PRIVACY_ENABLED==='true',testEmail:null};
  }
  // Only controlled preview bookings until public launch safeguards are implemented.
  if(typeof testEmail!=='string'||testEmail.length>254||!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(testEmail))return null;
