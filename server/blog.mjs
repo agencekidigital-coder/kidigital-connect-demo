@@ -1,3 +1,5 @@
+import { renderDoulaRevenue } from './doula-revenue.mjs';
+import { regulatory, frenchNumber } from '../assets/resources/doula-revenue-model.js';
 import { renderCommercialPage } from './commercial-page.mjs';
 import metadata from './public-metadata.cjs';
 import structuredData from './structured-data.cjs';
@@ -155,6 +157,20 @@ function renderCTA(audience, label) {
   return `<div class="blog-cta"><a class="button" href="${path}">${escapeHtml(text)}</a></div>`;
 }
 
+function renderRevenueReferences(showSources = true) {
+  const checked = dateFormat.format(new Date(regulatory.checkedOn));
+  return `<section aria-labelledby="reperes-doula">
+    <h2 id="reperes-doula">Repères réglementaires${showSources ? ' et sources officielles' : ''}</h2>
+    <p>Vérifiés le ${checked}. Les taux de 2026 peuvent changer en 2027.</p>
+    <ul>
+      <li>Micro-entreprise libérale non réglementée, régime de droit commun : ${frenchNumber.format(regulatory.contributions)} % de cotisations et ${frenchNumber.format(regulatory.training)} % de CFP.</li>
+      <li>Plafond micro pour les prestations de services en 2026–2028 : ${frenchNumber.format(regulatory.micro)} €.</li>
+      <li>Franchise de TVA : ${frenchNumber.format(regulatory.vatBase)} € au seuil de base et ${frenchNumber.format(regulatory.vatUpper)} € au seuil majoré.</li>
+    </ul>
+    ${showSources ? `<ul>${regulatory.sources.map(([label, url]) => `<li><a href="${escapeHtml(url)}">${escapeHtml(label)}</a></li>`).join('')}</ul>` : ''}
+  </section>`;
+}
+
 function renderLinks(title, links) {
   return links.length ? `<section><h2>${title}</h2><ul>${links.map(([path, label]) =>
     `<li><a href="${path}">${escapeHtml(label)}</a></li>`).join('')}</ul></section>` : '';
@@ -304,6 +320,8 @@ for (const page of editorialPages) {
       ![page.title, page.description, page.seoTitle, editorialDescription(page)].every(nonempty) ||
       !(page.layout === 'commercial' ? validCommercialPage(page) : validSections(page.sections)) ||
       (page.cover !== undefined && !validImage(page.cover)) ||
+      (page.introduction !== undefined && !hasBlocks(page.introduction)) ||
+      (page.sectionLabel !== undefined && !nonempty(page.sectionLabel)) ||
       (page.toolScript !== undefined && (page.kind !== 'ressource' || !/^\/assets\/resources\/[a-z0-9-]+\.js$/.test(page.toolScript))) ||
       !validList(page.relatedPages, path => localPath.test(path)) ||
       (page.audience !== undefined && !['families', 'professionals'].includes(page.audience)) ||
@@ -315,9 +333,10 @@ for (const page of editorialPages) {
 
 const collections = [
   { path: '/fonctionnalites', kind: 'fonctionnalite', title: 'Fonctionnalités', description: 'Les fonctionnalités du logiciel Naïtéa.' },
-  { path: '/ressources', kind: 'ressource', title: 'Ressources', description: 'Les outils et ressources proposés par Naïtéa.' },
+  { path: '/ressources', kind: 'ressource', title: 'La boîte à outils des pros de la périnatalité et de la parentalité.', description: 'Des petits outils pour de grands projets.' },
 ].map(collection => ({ ...collection, entries: editorialPages.filter(page => page.kind === collection.kind) }));
 const activeCollections = collections.filter(collection => collection.entries.length);
+export const hasPublicResources = activeCollections.some(collection => collection.path === '/ressources');
 const isCatalogPath = path => Object.values(editorialPaths).some(pattern => pattern.test(path)) ||
   collections.some(collection => collection.path === path);
 
@@ -393,18 +412,20 @@ const pages = new Map([
     ? renderCommercialPage(page, { escapeHtml, renderBlock, renderLinks, resolveLinks })
     : `<article class="blog-article">
     <h1>${escapeHtml(page.title)}</h1>
-    <p class="blog-intro">${escapeHtml(page.description)}</p>
+    ${page.sectionLabel ? `<p class="blog-category">${escapeHtml(page.sectionLabel)}</p>` : ''}
+    ${page.introduction ? `<div class="blog-intro">${page.introduction.map(block => renderBlock(block,page.path)).join('')}</div>` : `<p class="blog-intro">${escapeHtml(page.description)}</p>`}
     ${renderCover(page.cover)}
+    ${page.toolScript === '/assets/resources/doula-revenue.js' ? renderDoulaRevenue() : page.toolScript ? '<div id="outil"></div>' : ''}
     ${renderSections(articleSections(page.sections), page.path)}
-    ${page.toolScript ? '<div id="outil"></div>' : ''}
-    ${renderCTA(page.kind === 'metier' || page.kind === 'annuaire' ? 'families' :
+    ${page.toolScript === '/assets/resources/doula-revenue.js' ? renderRevenueReferences(!page.introduction) : ''}
+    ${page.sections.some(section => section.blocks.some(block => block.type === 'cta' && block.destination === page.audience)) ? '' : renderCTA(page.kind === 'metier' || page.kind === 'annuaire' ? 'families' :
       page.kind === 'logiciel' || page.kind === 'fonctionnalite' ? 'professionals' : page.audience)}
     ${renderLinks('À découvrir aussi', resolveLinks(page.relatedPages, page.path))}
   </article>` }]),
   ...activeCollections.map(collection => [collection.path, { ...collection, collection: true, body:
-    `<h1>${escapeHtml(collection.title)}</h1><p class="blog-intro">${escapeHtml(collection.description)}</p>
-    <ul class="blog-list">${collection.entries.map(page => `<li><h2><a href="${page.path}">${escapeHtml(page.title)}</a></h2>
-      <p>${escapeHtml(page.description)}</p></li>`).join('')}</ul>` }]),
+    `<div class="resources-hero"><h1>${escapeHtml(collection.title)}</h1><p class="blog-intro">${escapeHtml(collection.description)}</p></div>
+    <ul class="resources-cards">${collection.entries.map(page => `<li><h2>${escapeHtml(page.title)}</h2>
+      <p>${escapeHtml(page.description)}</p><a class="button" href="${page.path}">Ouvrir ${escapeHtml(page.title.toLowerCase())}</a></li>`).join('')}</ul>` }]),
   ...authoredPages.map(author => [author.pagePath, {
     authorProfile: author, title: author.name, description: author.bio || 'Découvrez les articles de ' + author.name + ' sur le blog Naïtéa.',
     cover: author.photo, body: `<a class="blog-back" href="/blog">Tous les articles</a>
@@ -430,7 +451,7 @@ if (targets.size) throw new Error('Lien entrant contextuel manquant : ' + [...ta
 function collectionNavigation(path) {
   return activeCollections.length ? `<nav aria-label="Explorer Naïtéa"><ul class="blog-categories">
     ${activeCollections.map(collection => `<li><a href="${collection.path}"${collection.path === path ? ' aria-current="page"' : ''}>
-      ${escapeHtml(collection.title)}</a></li>`).join('')}
+      ${escapeHtml(collection.path === '/ressources' ? 'Ressources gratuites' : collection.title)}</a></li>`).join('')}
   </ul></nav>` : '';
 }
 
@@ -471,6 +492,7 @@ export function editorialResponse(request, pathname, setSchema) {
   <link rel="icon" type="image/png" sizes="64x64" href="/assets/landing/optimized/favicon-transparent-64.5140cc647e86.png">
   <link rel="stylesheet" href="/assets/landing/landing.css">
   <link rel="stylesheet" href="${page.layout === 'commercial' ? '/assets/landing/commercial.css' : '/assets/blog.css'}">
+  ${page.kind === 'ressource' || canonicalPath === '/ressources' ? '<link rel="stylesheet" href="/assets/resources/doula-revenue.css">' : ''}
   ${page.toolScript ? `<script type="module" src="${page.toolScript}"></script>` : ''}
 </head>
 <body>
