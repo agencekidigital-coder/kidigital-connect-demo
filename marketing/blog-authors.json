@@ -1,6 +1,10 @@
 {
   "laureen-deman": {
     "name": "Laureen Deman",
+    "photo": {
+      "path": "/assets/landing/optimized/laureen-brand-224.3870fe0d8c60.webp",
+      "alt": "Portrait de Laureen Deman"
+    },
     "bio": "Fondatrice de Naïtéa et de Kidigital, Laureen Deman se spécialise dans le marketing digital et la communication auprès des professionnels de la petite enfance, de la périnatalité et de la parentalité."
   }
 }
