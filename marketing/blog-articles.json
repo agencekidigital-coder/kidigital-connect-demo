@@ -5,7 +5,7 @@
     "title": "Logiciel de gestion périnatalité : la définition claire",
     "description": "Logiciel de gestion périnatalité : définition, fonctionnement et usage pour sages-femmes, doulas et accompagnants parentaux.",
     "date": "2026-12-06",
-    "modifiedAt": "2026-12-06T20:39:03Z",
+    "modifiedAt": "2026-12-07T19:43:37Z",
     "authorId": "laureen-deman",
     "sections": [
       {
@@ -1066,6 +1066,7 @@
           "width": 768
         }
       ]
-    }
+    },
+    "modifiedAt": "2026-12-07T19:43:37Z"
   }
 ]
