@@ -5,7 +5,7 @@
     "title": "Logiciel de gestion périnatalité : la définition claire",
     "description": "Logiciel de gestion périnatalité : définition, fonctionnement et usage pour sages-femmes, doulas et accompagnants parentaux.",
     "date": "2026-12-06",
-    "modifiedAt": "2026-12-06T20:39:03Z",
+    "modifiedAt": "2026-12-07T19:43:37Z",
     "authorId": "laureen-deman",
     "sections": [
       {
@@ -59,6 +59,30 @@
             "Le fonctionnement repose sur une logique simple : chaque interaction avec une famille laisse une trace exploitable ailleurs dans l'outil. Voici comment cela se déroule concrètement, étape par étape."
           ],
           {
+            "type": "image",
+            "image": {
+              "path": "/assets/blog/logiciel-gestion-perinatalite-definition/organisation-rendez-vous-visio-1200.webp",
+              "width": 1200,
+              "height": 675,
+              "alt": "Une personne prend des notes devant un écran affichant une conversation vidéo.",
+              "credit": {
+                "name": "Julia M Cameron",
+                "source": "https://www.pexels.com/photo/4145190/",
+                "license": "https://www.pexels.com/license/"
+              },
+              "variants": [
+                {
+                  "path": "/assets/blog/logiciel-gestion-perinatalite-definition/organisation-rendez-vous-visio-400.webp",
+                  "width": 400
+                },
+                {
+                  "path": "/assets/blog/logiciel-gestion-perinatalite-definition/organisation-rendez-vous-visio-768.webp",
+                  "width": 768
+                }
+              ]
+            }
+          },
+          {
             "ordered": true,
             "items": [
               "Le professionnel crée sa fiche et ses prestations. Il décrit son métier, ses spécialités, ses horaires et ses réseaux sociaux sur une page structurée, pensée pour être trouvée par les familles qui cherchent un accompagnement local.",
@@ -84,6 +108,30 @@
           [
             "Avant d'adopter un outil, la plupart des professionnels comparent ce qu'ils font déjà avec ce qu'un logiciel dédié apporterait. Voici une mise en perspective sans jugement de valeur sur ce qui convient à chacun."
           ],
+          {
+            "type": "image",
+            "image": {
+              "path": "/assets/blog/logiciel-gestion-perinatalite-definition/suivi-activite-tableau-et-carnet-1200.webp",
+              "width": 1200,
+              "height": 675,
+              "alt": "Une main écrit à côté d’un ordinateur et de graphiques imprimés.",
+              "credit": {
+                "name": "Lukas Blazek",
+                "source": "https://www.pexels.com/photo/669615/",
+                "license": "https://www.pexels.com/license/"
+              },
+              "variants": [
+                {
+                  "path": "/assets/blog/logiciel-gestion-perinatalite-definition/suivi-activite-tableau-et-carnet-400.webp",
+                  "width": 400
+                },
+                {
+                  "path": "/assets/blog/logiciel-gestion-perinatalite-definition/suivi-activite-tableau-et-carnet-768.webp",
+                  "width": 768
+                }
+              ]
+            }
+          },
           {
             "columns": [
               "Méthode de gestion",
@@ -168,6 +216,31 @@
           [
             "Voici un point que peu d'articles sur le sujet mettent en avant clairement : pour une sage-femme libérale, une doula ou un accompagnant parental, le logiciel de gestion périnatalité intervient d'abord sur la dimension commerciale et organisationnelle de l'activité, pas sur le suivi médical de la grossesse."
           ],
+          {
+            "type": "image",
+            "image": {
+              "path": "/assets/blog/logiciel-gestion-perinatalite-definition/documents-administratifs-rendez-vous-1200.webp",
+              "width": 1200,
+              "height": 675,
+              "alt": "Deux personnes échangent un document papier et un stylo au-dessus d’une table.",
+              "credit": {
+                "name": "Andrea Piacquadio",
+                "source": "https://www.pexels.com/photo/3760067/",
+                "license": "https://www.pexels.com/license/"
+              },
+              "variants": [
+                {
+                  "path": "/assets/blog/logiciel-gestion-perinatalite-definition/documents-administratifs-rendez-vous-400.webp",
+                  "width": 400
+                },
+                {
+                  "path": "/assets/blog/logiciel-gestion-perinatalite-definition/documents-administratifs-rendez-vous-768.webp",
+                  "width": 768
+                }
+              ],
+              "caption": "Illustration d’un échange administratif."
+            }
+          },
           [
             "Pour des données cliniques (courbes, antécédents, comptes rendus), il faut un outil prévu pour cet usage. Pour retrouver les inscriptions à un atelier ou organiser des rendez-vous d’accompagnement non médical, un logiciel de gestion d’activité répond à un besoin différent."
           ],
@@ -224,7 +297,28 @@
     "relatedPages": [
       "/blog/comment-devenir-doula",
       "/logiciel-doula"
-    ]
+    ],
+    "cover": {
+      "path": "/assets/blog/logiciel-gestion-perinatalite-definition/professionnelle-travaille-ordinateur-1200.webp",
+      "width": 1200,
+      "height": 675,
+      "alt": "Une femme travaille sur un ordinateur portable, assise sur un canapé.",
+      "credit": {
+        "name": "Vlada Karpovich",
+        "source": "https://www.pexels.com/photo/4050291/",
+        "license": "https://www.pexels.com/license/"
+      },
+      "variants": [
+        {
+          "path": "/assets/blog/logiciel-gestion-perinatalite-definition/professionnelle-travaille-ordinateur-400.webp",
+          "width": 400
+        },
+        {
+          "path": "/assets/blog/logiciel-gestion-perinatalite-definition/professionnelle-travaille-ordinateur-768.webp",
+          "width": 768
+        }
+      ]
+    }
   },
   {
     "slug": "comment-devenir-doula",
@@ -290,6 +384,31 @@
           [
             "Une doula est une professionnelle de l'accompagnement non médical qui soutient les femmes et les familles autour de la maternité et de la parentalité."
           ],
+          {
+            "type": "image",
+            "image": {
+              "path": "/assets/blog/comment-devenir-doula/parents-en-entretien-1200.webp",
+              "width": 1200,
+              "height": 675,
+              "alt": "Deux personnes assises côte à côte échangent avec une interlocutrice.",
+              "credit": {
+                "name": "Polina Zimmerman",
+                "source": "https://www.pexels.com/photo/3958379/",
+                "license": "https://www.pexels.com/license/"
+              },
+              "variants": [
+                {
+                  "path": "/assets/blog/comment-devenir-doula/parents-en-entretien-400.webp",
+                  "width": 400
+                },
+                {
+                  "path": "/assets/blog/comment-devenir-doula/parents-en-entretien-768.webp",
+                  "width": 768
+                }
+              ],
+              "caption": "Photo d’illustration d’un temps d’échange."
+            }
+          },
           [
             "Elle offre un espace d'écoute, de présence et de soutien émotionnel et pratique pendant des périodes de vie particulièrement riches en changements."
           ],
@@ -374,6 +493,30 @@
           [
             "Toutes les formations ne proposent pas les mêmes contenus, la même durée ni les mêmes modalités d'apprentissage."
           ],
+          {
+            "type": "image",
+            "image": {
+              "path": "/assets/blog/comment-devenir-doula/apprentissage-en-groupe-1200.webp",
+              "width": 1200,
+              "height": 675,
+              "alt": "Un groupe d’adultes discute autour d’un ordinateur pendant une séance de travail.",
+              "credit": {
+                "name": "Fox",
+                "source": "https://www.pexels.com/photo/1595391/",
+                "license": "https://www.pexels.com/license/"
+              },
+              "variants": [
+                {
+                  "path": "/assets/blog/comment-devenir-doula/apprentissage-en-groupe-400.webp",
+                  "width": 400
+                },
+                {
+                  "path": "/assets/blog/comment-devenir-doula/apprentissage-en-groupe-768.webp",
+                  "width": 768
+                }
+              ]
+            }
+          },
           [
             "Avant de t'inscrire, prends le temps de comparer les programmes et de réfléchir au type d'accompagnement que tu souhaites proposer."
           ]
@@ -780,6 +923,30 @@
             "Prête à te lancer ? Voici les grandes étapes à garder sous la main."
           ],
           {
+            "type": "image",
+            "image": {
+              "path": "/assets/blog/comment-devenir-doula/carnet-preparation-activite-1200.webp",
+              "width": 1200,
+              "height": 675,
+              "alt": "Une personne note des informations dans un carnet à spirale.",
+              "credit": {
+                "name": "kaboompics",
+                "source": "https://www.pexels.com/photo/4476376/",
+                "license": "https://www.pexels.com/license/"
+              },
+              "variants": [
+                {
+                  "path": "/assets/blog/comment-devenir-doula/carnet-preparation-activite-400.webp",
+                  "width": 400
+                },
+                {
+                  "path": "/assets/blog/comment-devenir-doula/carnet-preparation-activite-768.webp",
+                  "width": 768
+                }
+              ]
+            }
+          },
+          {
             "items": [
               "Me renseigner sur le métier et ses limites.",
               "Choisir une formation adaptée.",
@@ -878,6 +1045,28 @@
       }
     ],
     "date": "2026-12-07",
-    "published": true
+    "published": true,
+    "cover": {
+      "path": "/assets/blog/comment-devenir-doula/mere-embrasse-bebe-1200.webp",
+      "width": 1200,
+      "height": 675,
+      "alt": "Une mère embrasse son bébé en le soulevant vers son visage.",
+      "credit": {
+        "name": "Polina Tankilevitch",
+        "source": "https://www.pexels.com/photo/3875225/",
+        "license": "https://www.pexels.com/license/"
+      },
+      "variants": [
+        {
+          "path": "/assets/blog/comment-devenir-doula/mere-embrasse-bebe-400.webp",
+          "width": 400
+        },
+        {
+          "path": "/assets/blog/comment-devenir-doula/mere-embrasse-bebe-768.webp",
+          "width": 768
+        }
+      ]
+    },
+    "modifiedAt": "2026-12-07T19:43:37Z"
   }
 ]

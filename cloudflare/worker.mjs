@@ -102,6 +102,7 @@ function guard(response, request, { embed = false, auth = false, account = false
     headers.delete('X-Naitea-Landing'); headers.set('Referrer-Policy', 'no-referrer');
     headers.set('Content-Security-Policy', "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'self'; form-action 'self'; script-src 'self' https://www.googletagmanager.com https://*.clarity.ms; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: https://*.google-analytics.com https://*.clarity.ms; connect-src 'self' https://www.googletagmanager.com https://*.google-analytics.com https://*.analytics.google.com https://*.clarity.ms; frame-src 'none'");
   }
+  if(new URL(request.url).pathname==='/bon-cadeau.html'){headers.set('Content-Security-Policy',"default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors https:");headers.delete('X-Frame-Options');headers.set('Referrer-Policy','no-referrer');}
   if (account) headers.set('Content-Security-Policy', "default-src 'none'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self' https://*.supabase.co");
   if(['/parametres-reservations','/parametres-reservations.html'].includes(new URL(request.url).pathname))headers.set('Content-Security-Policy',"default-src 'none'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' https://cdn.jsdelivr.net https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self' https://*.supabase.co https://challenges.cloudflare.com");
   if (/^\/(?:confidentialite(?:-landing)?|informations-legales|conditions-beta-familles)(?:\/|\.html)?$/.test(new URL(request.url).pathname)) headers.set('Content-Security-Policy', "default-src 'none'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'none'; style-src 'self'; font-src 'self'; img-src 'self'");
@@ -331,6 +332,7 @@ async function route(request, env, ctx, pathname, setSchema) {
     if (response.ok && !response.headers.get('Content-Type')?.startsWith('image/')) return json({ error: 'Image non autorisée.' }, 400);
     return response;
   }
+  if(pathname==='/bon-cadeau.html')return asset(env,request,'/bon-cadeau.html');
   const shared = ['vue', 'atelier', 'embed', 'boutique-cadeaux', 'gift-preview'].some(k => url.searchParams.has(k));
   if ((pathname === '/' || pathname === '/decouvrir' || pathname === '/decouvrir/') && !(pathname === '/' && shared)) return landing(env, request);
   if (['/pro', '/pro/', '/index.html', '/familles', '/familles/', '/pro.html'].includes(pathname) || pathname === '/' && shared) return asset(env, request, '/pro.html');

@@ -194,3 +194,11 @@
 .blog-faq dd {
   margin: 4px 0 0;
 }
+
+.blog-image { margin: 28px 0; }
+.blog-image img { display: block; width: 100%; height: auto; border-radius: 16px; }
+.blog-image figcaption { display: grid; gap: 3px; margin-top: 8px; color: var(--muted); font-size: 15px; }
+.blog-image a { text-decoration: underline; text-underline-offset: 3px; }
+.blog-image-cover { margin-bottom: 16px; }
+
+.blog-article :is(h1, h2, h3) { text-wrap: wrap; }

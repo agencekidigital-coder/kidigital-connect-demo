@@ -36,6 +36,7 @@ function renderParagraph(parts) {
 
 function renderBlock(block, currentPath) {
   if (Array.isArray(block)) return `<p>${renderParagraph(block)}</p>`;
+  if (block.type === 'image') return renderEditorialImage(block.image);
   if (block.type === 'faq') {
     return `<dl class="blog-faq">${block.entries.map(({ question, answer }) =>
       `<dt>${escapeHtml(question)}</dt><dd>${renderParagraph(answer)}</dd>`).join('')}</dl>`;
@@ -69,10 +70,21 @@ function renderAuthor(author) {
   </aside>`;
 }
 
+function renderEditorialImage(image, cover = false) {
+  const size = image.width ? ` width="${image.width}" height="${image.height}"` : '';
+  const variants = image.variants?.length
+    ? ` srcset="${[...image.variants, { path: image.path, width: image.width }].sort((a, b) => a.width - b.width)
+        .map(item => `${escapeHtml(item.path)} ${item.width}w`).join(', ')}" sizes="(max-width: 800px) calc(100vw - 40px), 760px"` : '';
+  const credit = image.credit ? `<a href="${escapeHtml(image.credit.source)}">${escapeHtml(image.credit.name)}</a>` : '';
+  return `<figure class="blog-image${cover ? ' blog-image-cover' : ''}">
+    <img src="${escapeHtml(image.path)}" alt="${escapeHtml(image.alt)}"${size}${variants}
+      ${cover ? 'fetchpriority="high"' : 'loading="lazy" decoding="async"'}>
+    ${image.caption || credit ? `<figcaption>${image.caption ? `<span>${escapeHtml(image.caption)}</span>` : ''}${credit ? `<small>Photo · ${credit}</small>` : ''}</figcaption>` : ''}
+  </figure>`;
+}
+
 function renderCover(cover) {
-  if (!cover) return '';
-  const size = cover.width ? ` width="${cover.width}" height="${cover.height}"` : '';
-  return `<img src="${escapeHtml(cover.path)}" alt="${escapeHtml(cover.alt)}" class="blog-cover"${size}>`;
+  return cover ? renderEditorialImage(cover, true) : '';
 }
 
 function renderDate(value) {
@@ -91,10 +103,10 @@ function renderArticle(article) {
       <span class="blog-current" aria-current="page">${escapeHtml(article.title)}</span>
     </nav>
     <h1>${escapeHtml(article.title)}</h1>
+    ${renderCover(article.cover)}
     ${article.date ? renderDate(article.publishedAt ?? article.date) : ''}
     ${article.modifiedAt ? `<p class="blog-updated">Mis à jour le ${renderDate(article.modifiedAt)}</p>` : ''}
-    ${renderCover(article.cover)}
-    ${headings.length >= 4 ? `<nav class="blog-toc" aria-labelledby="sommaire"><h2 id="sommaire">Sommaire</h2>
+        ${headings.length >= 4 ? `<nav class="blog-toc" aria-labelledby="sommaire"><h2 id="sommaire">Sommaire</h2>
       <ol>${renderContents(headings)}</ol>
     </nav>` : ''}
     ${renderSections(article.sections, articlePath(article))}
@@ -181,6 +193,24 @@ const validImage = image => image && nonempty(image.alt) &&
   (image.width === undefined && image.height === undefined ||
     [image.width, image.height].every(value => Number.isSafeInteger(value) && value > 0)) &&
   typeof image.path === 'string' && /^\/assets\/(?:[\w-]+\/)*[\w.-]+\.(?:jpg|jpeg|png|webp)$/i.test(image.path);
+const webpPath = value => typeof value === 'string' && /^\/assets\/blog\/(?:[a-z0-9]+(?:-[a-z0-9]+)*\/)*[a-z0-9]+(?:-[a-z0-9]+)*\.webp$/.test(value);
+function validEditorialImage(image, cover = false) {
+  if (!image || !webpPath(image.path) || ![image.width, image.height].every(n => Number.isSafeInteger(n) && n > 0) ||
+      (cover && (image.width !== 1200 || image.height !== 675 || image.decorative)) ||
+      (image.decorative === true ? image.alt !== '' : !nonempty(image.alt)) ||
+      (image.caption !== undefined && !nonempty(image.caption)) ||
+      !nonempty(image.credit?.name) || !publicAuthorURL(image.credit?.source) || !publicAuthorURL(image.credit?.license) ||
+      !Array.isArray(image.variants) || !image.variants.length) return false;
+  const widths = new Set([image.width]);
+  const paths = new Set([image.path]);
+  return image.variants.every(variant => {
+    if (!variant || !webpPath(variant.path) || !Number.isSafeInteger(variant.width) ||
+        variant.width <= 0 || variant.width >= image.width || widths.has(variant.width) || paths.has(variant.path)) return false;
+    widths.add(variant.width);
+    paths.add(variant.path);
+    return true;
+  });
+}
 const validAuthor = author => author && nonempty(author.name) &&
   (!author.type || ['Person', 'Organization'].includes(author.type)) &&
   (author.bio === undefined || nonempty(author.bio)) &&
@@ -219,6 +249,7 @@ const validParagraph = parts => Array.isArray(parts) &&
 function validBlock(block) {
   if (Array.isArray(block)) return validParagraph(block);
   if (!block) return false;
+  if (block.type === 'image') return validEditorialImage(block.image);
   if (block.type === 'faq') return Array.isArray(block.entries) && block.entries.length > 0 &&
     block.entries.every(entry => entry && nonempty(entry.question) && validParagraph(entry.answer));
   if (block.type === 'cta') return block.destination !== undefined
@@ -329,7 +360,7 @@ for (const article of articles) {
   if (![article.title, article.description, editorialTitle(article), editorialDescription(article)].every(nonempty) ||
     (article.authorId !== undefined && (!authors.has(article.authorId) || article.author !== undefined)) ||
     (article.author !== undefined && !validAuthor(article.author)) || (article.authorBio !== undefined && !nonempty(article.authorBio)) ||
-    (article.cover !== undefined && !validImage(article.cover)) || !validSections(article.sections) ||
+    (article.cover !== undefined && !validEditorialImage(article.cover, true)) || !validSections(article.sections) ||
     !categories.has(article.category) || (article.authorId === undefined && article.author === undefined) ||
     !validList(article.credits, credit => credit && authors.has(credit.authorId) && ['contributor', 'reviewer'].includes(credit.role)) ||
     !validList(article.sources, source => source && nonempty(source.title) && publicAuthorURL(source.url) && new URL(source.url).origin !== origin) ||
@@ -425,7 +456,7 @@ export function editorialResponse(request, pathname, setSchema) {
   }
   const canonical = origin + canonicalPath;
   const seo = metadata.render({ canonical, title: canonicalPath === '/blog' ? 'Blog périnatalité et parentalité' : editorialTitle(page), description: editorialDescription(page),
-    image: page.cover?.path, imageAlt: page.cover?.alt, type: page.slug ? 'article' : page.authorProfile ? 'profile' : 'website' });
+    image: page.cover?.path, imageAlt: page.cover?.alt, imageWidth: page.cover?.width, imageHeight: page.cover?.height, type: page.slug ? 'article' : page.authorProfile ? 'profile' : 'website' });
   if (request.method === 'GET' && page.slug) setSchema?.(() => structuredData.articleNodes(canonical, page));
   if (request.method === 'GET' && (page.kind || page.articles || page.collection)) {
     setSchema?.(() => structuredData.editorialPageNodes(canonical, page));

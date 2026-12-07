@@ -39,7 +39,7 @@ function safeImage(image, canonical) {
   return null;
 }
 
-function render({ canonical, title, description, image, imageAlt, type = 'website', keepLocation = false }) {
+function render({ canonical, title, description, image, imageAlt, imageWidth, imageHeight, type = 'website', keepLocation = false }) {
   const pageTitle = branded(title, keepLocation);
   const snippet = shorten(description, DESCRIPTION_LIMIT);
   const custom = safeImage(image, canonical);
@@ -50,7 +50,10 @@ function render({ canonical, title, description, image, imageAlt, type = 'websit
     ['property', 'og:site_name', BRAND], ['property', 'og:title', pageTitle],
     ['property', 'og:description', snippet], ['property', 'og:url', canonical],
     ['property', 'og:image', photo], ['property', 'og:image:alt', alt],
-    ...(!custom ? [['property', 'og:image:width', '1200'], ['property', 'og:image:height', '630']] : []),
+    ...(!custom || imageWidth && imageHeight ? [
+      ['property', 'og:image:width', custom ? imageWidth : '1200'],
+      ['property', 'og:image:height', custom ? imageHeight : '630'],
+    ] : []),
     ['name', 'twitter:card', 'summary_large_image'], ['name', 'twitter:title', pageTitle],
     ['name', 'twitter:description', snippet], ['name', 'twitter:image', photo], ['name', 'twitter:image:alt', alt],
   ];

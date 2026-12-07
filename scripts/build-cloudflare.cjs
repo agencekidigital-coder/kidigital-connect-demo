@@ -45,7 +45,7 @@ function build() {
     fs.copyFileSync(path.join(ROOT,'node_modules','xlsx',src),path.join(vendor,dest));files.push('assets/vendor/'+dest);
   }
   const extra = '<link rel="stylesheet" href="/assets/cohort-access.css"><script src="/assets/cohort-access.js" defer></script><link rel="stylesheet" href="/assets/beta-guide.css"><script src="/assets/beta-guide.js"></script><link rel="stylesheet" href="/assets/beta-preview.css"><link rel="stylesheet" href="/assets/pro-workspace.css"><link rel="stylesheet" href="/assets/pro-finance.css"><script src="/assets/beta-setup.js" defer></script><script src="/assets/beta-preview.js" defer></script><link rel="stylesheet" href="/assets/profile-editor.css"><link rel="stylesheet" href="/assets/offer-description.css"><script src="/assets/offer-description.js"></script><script src="/assets/professional-page.js"></script><script src="/assets/profile-editor.js"></script><script src="/assets/profile-workspace.js"></script><script src="/assets/workspace-panels.js"></script><script src="/assets/workshop-drafting.js"></script><script src="/assets/pro-workshops.js"></script><script src="/assets/family-import.js"></script><script src="/assets/family-billing-address.js"></script><script src="/assets/pro-families.js"></script><link rel="stylesheet" href="/assets/whatsapp.css"><script src="/assets/whatsapp.js"></script><script src="/assets/pro-appointments.js"></script><script src="/assets/pro-services.js"></script><script src="/assets/pro-notifications.js"></script><script src="/assets/pro-manual-receipts.js"></script><link rel="stylesheet" href="/assets/pro-invoices.css"><script src="/assets/billing-tax-references.js"></script><script src="/assets/invoice-automation.js"></script><script src="/assets/pro-invoices.js"></script><script src="/assets/finance-period.js"></script><script src="/assets/pro-finance.js"></script>';
-  for (const file of ['confidentialite-rgpd.html','mes-donnees.html','connexion.html', 'bienvenue.html', 'compte.html', 'parametres-facturation.html', 'parametres-reservations.html', 'parametres-agenda.html', 'mes-ateliers.html', 'invitation.html', 'administration.html', 'apercu-familles.html']) {
+  for (const file of ['bon-cadeau.html','confidentialite-rgpd.html','mes-donnees.html','connexion.html', 'bienvenue.html', 'compte.html', 'parametres-facturation.html', 'parametres-reservations.html', 'parametres-agenda.html', 'mes-ateliers.html', 'invitation.html', 'administration.html', 'apercu-familles.html']) {
     let html = fs.readFileSync(path.join(ROOT, file), 'utf8');
     if(file==='connexion.html')html=html.replace('</head>','<script src="/assets/beta-setup.js" defer></script></head>');
     if(['bienvenue.html','compte.html','mes-ateliers.html'].includes(file))html=html.replace('</head>','<link rel="stylesheet" href="/assets/cohort-access.css"><script src="/assets/cohort-access.js" defer></script><link rel="stylesheet" href="/assets/beta-preview.css"><script src="/assets/beta-setup.js" defer></script></head>');
@@ -113,9 +113,12 @@ naiteaLoadAuth();`);
   for (const article of require('../marketing/blog-articles.json')) {
     if (article.published === false) continue;
     const author = article.author ?? (Object.hasOwn(authors, article.authorId) ? authors[article.authorId] : undefined);
-    for (const image of [article.cover, author?.photo, ...(article.credits ?? []).map(credit =>
+    const photos = article.sections.flatMap(section => section.blocks)
+      .filter(block => block?.type === 'image').map(block => block.image);
+    for (const image of [article.cover, ...photos, author?.photo, ...(article.credits ?? []).map(credit =>
       Object.hasOwn(authors, credit.authorId) ? authors[credit.authorId].photo : undefined)]) {
-      if (image && !files.includes(image.path?.slice(1))) {
+      if (image && [image.path, ...(image.variants ?? []).map(variant => variant.path)]
+        .some(asset => !files.includes(asset?.slice(1)))) {
         throw Error('Image de l’article absente des ressources publiques : ' + article.slug);
       }
     }
