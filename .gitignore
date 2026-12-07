@@ -8,5 +8,6 @@ dist/
 !.env.example
 !.dev.vars.example
 npm-debug.log*
+artifacts/privacy/
 
 supabase/.temp/
