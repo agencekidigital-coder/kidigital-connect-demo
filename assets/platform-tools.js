@@ -60,7 +60,8 @@
   const color = (v, fallback) => /^#[\da-f]{6}$/i.test(v || '') ? v : fallback;
   function giftDesign(value = {}, brand = {}) {
     const safeImage = v => /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(v || '') && v.length <= 1_500_000 || /^\/assets\/[\w./-]+\.(png|jpg|webp)$/i.test(v || '') ? v : '';
-    return { template: ['classic', 'arch', 'photo'].includes(value.template) ? value.template : 'classic', title: clean(value.title, 80) || 'Un moment à offrir', subtitle: clean(value.subtitle, 200) || 'Du temps pour vous, à votre rythme.', accent: color(value.accent, color(brand.accent, '#590425')), background: color(value.background, '#FEF8ED'), text: color(value.text, '#590425'), logo: safeImage(Object.hasOwn(value, 'logo') ? value.logo : brand.logo), photo: safeImage(value.photo) };
+    const imported=typeof module==='object'&&module.exports?require('./gift-template.js'):globalThis.NaiteaGiftTemplate;
+    return { template: ['classic', 'arch', 'photo','imported'].includes(value.template) ? value.template : 'classic', title: clean(value.title, 80) || 'Un moment à offrir', subtitle: clean(value.subtitle, 200) || 'Du temps pour vous, à votre rythme.', accent: color(value.accent, color(brand.accent, '#590425')), background: color(value.background, '#FEF8ED'), text: color(value.text, '#590425'), logo: safeImage(Object.hasOwn(value, 'logo') ? value.logo : brand.logo), photo: safeImage(value.photo), imported:imported.normalize(value.imported) };
   }
   function giftLabel(gift, offers = []) {
     if (gift.offerId) return clean(gift.offerTitle || offers.find(o => o.id === gift.offerId)?.title, 200) || 'Accompagnement sélectionné lors de l’achat';
@@ -69,7 +70,9 @@
   function publicGiftConfig(state) {
     const cfg = state.berceau?.giftConfig || {}, d = giftDesign(state.berceau?.giftDesign, state.brand);
     // No pictures as data URLs, bearer tokens, addresses, issued gift codes or customer records.
-    return { version: 1, professional: clean([state.profile?.first, state.profile?.last].filter(Boolean).join(' '), 150), business: clean(state.brand?.name, 150), config: { enabled: cfg.enabled !== false, amounts: (cfg.amounts || [30, 50, 100]).filter(n => Number.isFinite(n) && n >= 5 && n <= 1000).slice(0, 8), custom: cfg.custom !== false, min: Math.max(5, +cfg.min || 20), max: Math.min(1000, +cfg.max || 500), months: Math.min(24, +cfg.months || 12), offers: cfg.offers !== false, workshops: cfg.workshops !== false }, design: { ...d, logo: '', photo: '' }, offers: (state.offers || []).slice(0, 40).map(o => ({ id: clean(o.id, 80), title: clean(o.title, 100), price: Math.max(0, Math.min(1000, Number(o.price) || 0)) })) };
+    const {imported,...publicDesign}=d;
+    if(publicDesign.template==='imported')publicDesign.template='classic';
+    return { version: 1, professional: clean([state.profile?.first, state.profile?.last].filter(Boolean).join(' '), 150), business: clean(state.brand?.name, 150), config: { enabled: cfg.enabled !== false, amounts: (cfg.amounts || [30, 50, 100]).filter(n => Number.isFinite(n) && n >= 5 && n <= 1000).slice(0, 8), custom: cfg.custom !== false, min: Math.max(5, +cfg.min || 20), max: Math.min(1000, +cfg.max || 500), months: Math.min(24, +cfg.months || 12), offers: cfg.offers !== false, workshops: cfg.workshops !== false }, design: { ...publicDesign, logo: '', photo: '' }, offers: (state.offers || []).slice(0, 40).map(o => ({ id: clean(o.id, 80), title: clean(o.title, 100), price: Math.max(0, Math.min(1000, Number(o.price) || 0)) })) };
   }
   function encodeGift(state) {
     const bytes = new TextEncoder().encode(JSON.stringify(publicGiftConfig(state)));
