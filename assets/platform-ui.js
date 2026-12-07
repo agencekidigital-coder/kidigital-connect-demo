@@ -200,7 +200,7 @@
        const current=()=>n===giftShareRevision&&shareCurrent()&&identity===state();
        try{const capability=await giftModelAPI();if(!current())return;giftShare.available=capability.available===true;
         if(giftShare.available){const token=await deps.getAccessToken();if(!current())return;if(!token)throw Error('Connecte-toi pour créer ton lien en ligne.');const result=await giftModelAPI(null,token);if(!current()||await deps.getAccessToken()!==token)return;giftShare.model=result.model;}
-       }catch(e){if(current())giftShare.error=e.message;}finally{if(current()){giftShare.loading=false;updateGiftLinks();}}
+       }catch(e){if(current())giftShare.error=giftShare.available?e.message:'';}finally{if(current()){giftShare.loading=false;updateGiftLinks();}}
       }
       async function publishGiftModel(unpublish=false){
        if(!shareCurrent()||giftShare.busy||giftShare.loading||!giftShare.available)return;
