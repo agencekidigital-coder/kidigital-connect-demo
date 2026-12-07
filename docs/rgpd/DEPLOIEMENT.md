@@ -1,6 +1,6 @@
-# Déploiement réversible — validation requise
+# Déploiement réversible — préparation fondatrice autorisée
 
-Ce plan prépare une opération concrète ; il n’a pas été exécuté sur les services distants. La consigne de Laureen dans le cahier des charges est « Travailler sur une branche dédiée, avec migrations réversibles, sans suppression destructive de données ni déploiement en production non validé. »
+Les sections initiales ci-dessous conservent le plan historique. Le 7 décembre, Laureen a explicitement autorisé la préparation réservée à son compte fondatrice. Cette autorisation ne porte pas sur l’ouverture des droits professionnels/familles ni sur les suppressions. La consigne du cahier des charges reste « Travailler sur une branche dédiée, avec migrations réversibles, sans suppression destructive de données ni déploiement en production non validé. »
 
 ## Préparer et vérifier
 
@@ -31,7 +31,7 @@ En cas de retour arrière : désactiver les flags serveur, appliquer `ROLLBACK.s
 
 ## Préparation intégrée du 6 décembre
 
-Branche locale `audit/rgpd-integrated-2026-12-06` : les cinq migrations RGPD initiales et la migration additive `20261206203419_privacy_conference_links.sql` sont à tester ensemble avec la version WhatsApp déjà publiée. Ne pas rejouer le lot WhatsApp déjà appliqué. Fusionner d’abord le correctif testé du dépôt privé des sauvegardes ; ne pas appliquer un dump d’un schéma absent. Le correctif reconnaît le schéma RGPD uniquement lorsqu’il existe. La PR est en brouillon, aucun changement de `main` des sauvegardes n’est acquis.
+Branche locale historique `audit/rgpd-integrated-2026-12-06` : les cinq migrations RGPD initiales et la migration additive `privacy_conference_links` sont à tester ensemble avec la version WhatsApp déjà publiée. Ne pas rejouer le lot WhatsApp déjà appliqué. Le correctif de sauvegarde reconnaît le schéma RGPD uniquement lorsqu’il existe ; son état final est décrit dans la section du 7 décembre.
 
 Les espaces de rate limiting sont distincts : rédaction 194101, liste de lancement 194102, droits RGPD 194103. Revalider ces identifiants si une autre intégration les utilise. Conserver les purges et suppressions fermées tant que la durée des copies ordinateur/Drive et les preuves de récupération ne sont pas arrêtées. Ne pas pointer un preview sur les données de production pour remplacer cette recette.
 
@@ -48,3 +48,13 @@ La première bascule ouvre uniquement `/confidentialite-rgpd?administration=docu
 Le catalogue d’administration montre les six textes relus et les deux projets futurs, sans exposer de dossiers familles en préparation. La fondatrice lit puis valide une version par son empreinte. Les documents déjà publiés sont immuables. Les projets CGV payantes et prospection ne peuvent pas être publiés tant qu’ils contiennent des éléments à compléter. Le registre d’incidents, les droits professionnels/familles et les tâches planifiées restent fermés dans ce mode. Les parcours existants de réservation sont conservés. Une bascule publique distincte sera préparée après cette validation, avec l’acceptation des textes par les professionnelles.
 
 Contrôle : source applicative 42c8bfd intégrée, 529 tests Node, 23 groupes SQL sur PGlite et 23 sur PostgreSQL 17 natif avec Auth/Storage synthétiques, 9 groupes WhatsApp en mode préparation, 9 parcours navigateur à 1440/390/320 px, build et dry-run. Ce mode ne constitue ni une certification de conformité complète, ni une activation de paiements LIVE ou d’usages médicaux.
+
+## Exécution autorisée du 7 décembre 2026
+
+Les sept migrations sont appliquées sur le projet existant, dans cet ordre : `20261207095254_privacy_rights_foundation`, `20261207095301_privacy_family_rights`, `20261207095441_privacy_minimization_retention`, `20261207095513_privacy_administration_mail`, `20261207095519_privacy_contracts_gate`, `20261207095539_privacy_conference_links`, `20261207095544_privacy_founder_document_preparation`. Les fichiers locaux portent désormais les versions générées par le service distant, sans modification de leur SQL.
+
+Le contrôle des 14 nouvelles tables confirme RLS et l’absence de droits directs pour anon/authenticated. Le workflow de sauvegarde chiffrée `47795123972`, exécuté après création du schéma sur le correctif `e36b02c`, a réussi. Le seed a inséré huit brouillons non publiés : six textes complets et deux projets futurs. Seul `admin_preparation_enabled` est activé dans la base ; `enabled`, `destructive_enabled`, `purges_enabled` et `medical_processing_enabled` restent faux.
+
+La page `/confidentialite-rgpd?administration=documents` utilise une connexion fondatrice distincte, sans persistance du token dans le navigateur : mot de passe puis vérification du facteur TOTP déjà configuré, avant toute lecture privée. La session professionnelle existante ne suffit pas à ouvrir les documents. Le lien depuis l’administration mène à cette page. Le test navigateur vérifie le refus d’un code erroné, l’accès après le code valide, la validation d’une empreinte et la fermeture de session à 1440/390/320 px.
+
+Après la mise en ligne, contrôler la révision Cloudflare, les refus d’accès sans authentification et le maintien des formulaires publics. La validation réelle des six textes reste une action de Laureen avec son propre compte et son code. Aucune publication, acceptation au nom des professionnelles, notification ni suppression n’est effectuée par ce déploiement.
