@@ -569,3 +569,14 @@ test('gift model publication POST reaches authentication and payload guards whil
  const setup=await request('/api/gift-models',{...env,NAITEA_BETA_SETUP_ONLY:'true'},'POST');assert.equal(setup.status,423);assert.equal((await setup.json()).code,'BETA_PREPARATION_ONLY');
  assert.equal((await request('/pro',env,'POST')).status,405);
 });
+
+
+test('dedicated gift embeds remain reachable in family production without reopening legacy application embeds',async()=>{
+ const config=JSON.parse(fs.readFileSync(path.resolve(__dirname,'../wrangler.jsonc'))),env=environment({...config.vars,SUPABASE_PUBLISHABLE_KEY:'sb_publishable_'+'p'.repeat(30)});
+ for(const path of ['/bon-cadeau.html','/bon-cadeau.html?embed=1','/bon-cadeau.html?offre=one&embed=1','/bon-cadeau.html?parcours=utiliser']){
+  const r=await worker.fetch(new Request('https://naitea.fr'+path),env,{});assert.equal(r.status,200,path);assert.match(r.headers.get('Content-Security-Policy'),/frame-ancestors https:/);assert.equal(r.headers.get('X-Frame-Options'),null);assert.match(await r.text(),/giftShareUse/);
+ }
+ for(const path of ['/pro?embed=1','/familles?embed=1','/?boutique-cadeaux=1'])assert.equal((await worker.fetch(new Request('https://naitea.fr'+path),env,{})).status,423);
+ for(const path of ['/bon-cadeau.html?embed=0','/bon-cadeau.html?embed=1&embed=1','/bon-cadeau.html?owner=someone'])assert.equal((await worker.fetch(new Request('https://naitea.fr'+path),env,{})).status,400);
+ assert.equal((await worker.fetch(new Request('https://naitea.fr/bon-cadeau.html?embed=1',{method:'POST'}),env,{})).status,405);
+});

@@ -51,7 +51,7 @@
    frameObserver?.disconnect();frameObserver=null;const target=frame;
    target.onload=()=>{try{
     if(target!==frame||!target.isConnected)return;
-    const doc=target.contentDocument;doc.documentElement.style.minHeight=doc.body.style.minHeight='0';
+    const doc=target.contentDocument;doc.addEventListener('click',event=>{const href=event.target.closest('a')?.getAttribute('href');if(/^\/bon-cadeau\.html(?:\?parcours=utiliser)?#modele=[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(href||'')){event.preventDefault();root.location.assign(href);}});doc.documentElement.style.minHeight=doc.body.style.minHeight='0';
     const size=()=>{if(target!==frame||!target.isConnected)return;const main=doc.querySelector('main'),css=target.contentWindow.getComputedStyle(main);target.style.height=Math.ceil(main.getBoundingClientRect().height+parseFloat(css.marginTop||0)+parseFloat(css.marginBottom||0)+32)+'px';};
     frameObserver=new ResizeObserver(size);frameObserver.observe(doc.body);size();doc.fonts.ready.then(size);
    }catch{}};

@@ -44,3 +44,15 @@ Les valeurs modifiées dans l’éditeur général restent des exemples ; les ch
 Une image importée est un visuel aplati : ses textes imprimés ne deviennent pas des objets éditables. Les champs variables ajoutés au-dessus sont déplaçables et éditables directement. Pour remplacer un texte imprimé, utiliser un export vierge ou le fond opaque d’un champ.
 
 `tests/browser-gift-direct-editing.cjs` couvre les gestes, le montant de 100 €, les commandes et la personnalisation unitaire. `tests/browser-brand-profile.cjs` couvre les rubriques connectées, une police importée, la récupération de la charte dans un navigateur vide, l’import relu et l’isolation des comptes. `tests/brand-workspace-db.test.cjs` utilise réellement les fonctions SQL de charte, les rôles et les sessions synthétiques.
+
+## Correction du parcours familles — 8 décembre 2026
+
+Le bouton « Enregistrer et créer mon lien » enregistre le modèle et lance sa publication avec les images importées. Le lien et le code d’intégration sont affichés dans « Partager mon modèle ». Le code contient un véritable iframe et un lien vers le parcours en page complète. L’iframe affiche uniquement la carte pour conserver ses proportions et éviter un second défilement.
+
+Les accompagnements partagés proviennent des offres actives du compte connecté, vérifiées par RLS ; un échec de lecture du catalogue bloque sa publication. Les informations du modèle sont publiques, jamais les bons nominatifs créés pour un essai.
+
+La migration `20261208204503_gift_family_journey.sql` conserve les anciens documents et ajoute les réglages publics (activation, montant libre, limites). Elle ajoute le lien du modèle publié à la projection existante de la fiche publique, uniquement si le compte est actif, la fiche publique, les bons activés et le modèle publié. Aucun nouveau droit de lecture des tables n’est accordé.
+
+Le parcours `/bon-cadeau.html` permet de personnaliser un montant ou un accompagnement, vérifier le récapitulatif, créer un bon `DEMO-…`, le télécharger et simuler l’utilisation partielle ou totale de son solde. Les bons de ce parcours restent en mémoire dans la page : actualiser ou fermer la page les efface. Aucun paiement, réservation, email ou écriture de données familles sur le serveur. Les codes de test ne sont pas acceptés comme moyen de paiement réel. Le parcours de démonstration intégré à l’application utilise également la page principale, en conservant ses formulaires lors des rendus de l’interface.
+
+Pour retirer cette présentation, restaurer uniquement `naitea_private.read_routed_professional_page(text)` depuis la migration `20261205123424_hyphenated_professional_profile_slugs.sql`. Le validateur élargi peut rester : il est compatible avec les anciens documents et ne donne aucun droit supplémentaire. Aucune suppression de modèle, compte ou donnée n’est nécessaire. Le retrait individuel d’un modèle reste possible via « Désactiver mon lien ».

@@ -261,7 +261,7 @@ async function route(request, env, ctx, pathname, setSchema) {
     return new Response(null, { status: 302, headers: { Location: '/#liste-attente', 'Cache-Control': 'no-store' } });
   }
   if (preparationOnly(env) && preparationBlocked(pathname, url.searchParams)) return preparationResponse(pathname);
-  if(familyModeRequested(env)&&legacyFamilyEntryBlocked(pathname,url.searchParams))return preparationResponse(pathname);
+  if(familyModeRequested(env)&&pathname!=='/bon-cadeau.html'&&legacyFamilyEntryBlocked(pathname,url.searchParams))return preparationResponse(pathname);
   if (/^\/(?:confidentialite|informations-legales)(?:\/|\.html)?$/.test(pathname)) return legalResponse(request,{familyOpen:bookingConfig(env)?.mode==='family',landingTracking:landingTrackingEnabled(new URL('/',request.url),env)});
   if(pathname==='/conditions-beta-familles'||/^\/professionnelle\/[a-z0-9-]+\/confidentialite$/.test(pathname))return familyNoticeHandler(request,env);
   if(pathname==='/api/family-booking-settings')return familyBookingSettingsHandler(request,env);
@@ -338,7 +338,11 @@ async function route(request, env, ctx, pathname, setSchema) {
     if (response.ok && !response.headers.get('Content-Type')?.startsWith('image/')) return json({ error: 'Image non autorisée.' }, 400);
     return response;
   }
-  if(pathname==='/bon-cadeau.html')return asset(env,request,'/bon-cadeau.html');
+  if(pathname==='/bon-cadeau.html'){
+    const keys=[...url.searchParams.keys()];
+    if(new Set(keys).size!==keys.length||keys.some(k=>!['embed','offre','parcours'].includes(k))||url.searchParams.has('embed')&&url.searchParams.get('embed')!=='1'||url.searchParams.has('parcours')&&url.searchParams.get('parcours')!=='utiliser'||url.searchParams.has('offre')&&!/^[A-Za-z0-9_-]{1,80}$/.test(url.searchParams.get('offre')))return json({error:'Lien de bon cadeau invalide.'},400);
+    return asset(env,request,'/bon-cadeau.html');
+  }
   const shared = ['vue', 'atelier', 'embed', 'boutique-cadeaux', 'gift-preview'].some(k => url.searchParams.has(k));
   if ((pathname === '/' || pathname === '/decouvrir' || pathname === '/decouvrir/') && !(pathname === '/' && shared)) return landing(env, request);
   if (['/pro', '/pro/', '/index.html', '/familles', '/familles/', '/pro.html'].includes(pathname) || pathname === '/' && shared) return asset(env, request, '/pro.html');

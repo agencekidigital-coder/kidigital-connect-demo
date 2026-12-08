@@ -4805,6 +4805,7 @@ const berceauWorkspace = BerceauWorkspace.create({
   save, render: () => render(), esc, money, ic, fmtDate, demo: v8Demo, toast, uid,
   showModal: (...args) => showModal(...args), closeModal, mode: () => mode, page: () => page, spots,
   customGiftDownload: gift => platform.downloadGift(gift),
+  decorateGift: () => { billingDemo.decorateBooking(); platform.decorateGift(); },
   setParent: () => setMode("parent"), download: v9Download,
   currentBooking: () => ({ offerId: v8BookingOffer, date: v8BookingDate, time: v8BookingSlot }),
 });
@@ -4868,6 +4869,14 @@ NaiteaBrandTools.assets(state.brand,state.v9.customFonts);
 state.brand.fontAssets=NaiteaBrandTools.assets(state.brand,state.v9.customFonts);
 
 const platform = NaiteaPlatform.create({
+  getGiftCatalogue: async () => {
+    if(!berceauAuthClient)return null;
+    const {data,error}=await berceauAuthClient.auth.getUser();if(error||!data?.user?.id)throw Error('Reconnecte-toi pour charger tes accompagnements.');const owner=data.user.id;
+    const result=await berceauAuthClient.from('naitea_services').select('id,professional_id,title,price_cents,status',{count:'exact'}).eq('professional_id',owner).eq('status','active').order('title').limit(40);
+    const current=await berceauAuthClient.auth.getUser();if(current.data?.user?.id!==owner)throw Error('Le compte a changé. Recharge tes bons cadeaux.');
+    if(result.error||!Array.isArray(result.data)||result.count>40||result.data.some(o=>o.professional_id!==owner||o.status!=='active'||!Number.isSafeInteger(o.price_cents)))throw Error('Ton catalogue n’a pas pu être chargé. Réessaie avant de partager.');
+    return result.data.map(o=>({id:o.id,title:o.title,price:o.price_cents/100}));
+  },
   nextDate: id => v9NextAvailable(id), slots: (id, date) => v8Slots(id, date),
   getState: () => state, esc, ic, save, toast, uid, money, demo: v8Demo,
   render: () => render(), mode: () => mode, page: () => page,
@@ -4905,6 +4914,7 @@ render = function () {
   if (platform.giftShopMode()) {
     document.body.classList.add('naitea-gift-shop-mode');
     document.getElementById('app').innerHTML = platform.giftShop();
+    berceauWorkspace.afterRender();
   } else { platformRenderBase(); platform.afterRender(); }
 };
 // The beta importer reads only content deliberately provided on this device.
