@@ -4,7 +4,7 @@
   function create(deps) {
     const T = root.NaiteaSiteImportTools, esc = deps.esc || (value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]));
     const modes = ['À domicile', 'En visio', 'En cabinet', 'Par téléphone'];
-    let raw = '', format = 'text', source = '', filename = '', results = null, message = '';
+    let raw = '', format = 'text', source = '', filename = '', results = null, message = '',writer=null,pending=false;
     const field = (label, key, value, extra = '') => `<label class="field"><span>${label}</span><input data-import-field name="${key}" value="${esc(value ?? '')}" ${extra}></label>`;
     function preview() {
       if (!results) return '';
@@ -36,8 +36,8 @@
         refresh(); document.getElementById('site-import-results-title')?.focus({ preventScroll: true });
       } catch (error) { status(error.message || 'Ce contenu ne peut pas être analysé.'); }
     }
-    function confirm() {
-      const form = document.getElementById('naiteaSiteImportForm'); if (!form || !results) return;
+    async function confirm() {
+      const form = document.getElementById('naiteaSiteImportForm'); if (!form || !results || pending) return;
       try {
         if (!form.querySelector('#site-import-reviewed').checked) throw Error('Confirmez la vérification des prestations avant de les ajouter.');
         const selected = [...form.querySelectorAll('.site-import-offer')].filter(card => card.querySelector('.site-import-select').checked);
@@ -48,6 +48,7 @@
           const value = name => card.querySelector(`[name="${name}"]`).value;
           return T.validateOffer({ title: value('title'), description: value('description'), price: value('price'), durationMinutes: value('durationMinutes'), modalities: [...card.querySelectorAll('[name="modalities"]:checked')].map(input => input.value), source: original.source || source });
         });
+        if(writer){pending=true;const button=form.querySelector('[type=submit]');button.disabled=true;const ids=selected.map(card=>{const original=results.offers[Number(card.dataset.importIndex)];return original.workspaceId||(original.workspaceId=crypto.randomUUID());});try{const result=await writer(offers,ids);raw='';filename='';results=null;message='';deps.navigate?.('offers');deps.render();deps.toast?.(result.created+' accompagnement(s) ajouté(s) en brouillon.');}finally{pending=false;if(button.isConnected)button.disabled=false;}return;}
         const state = deps.getState(), previous = state.offers.slice(), existing = new Set(previous.map(offer => T.key(offer.title) + '|' + T.safeURL(offer.source)));
         let count = 0;
         for (const offer of offers) {
@@ -76,7 +77,7 @@
     });
     // Rendering does not persist raw HTML or drafts in localStorage.
     new MutationObserver(() => { if (document.querySelector('.site-import-tool')) syncSelection(); }).observe(document.body, { childList: true, subtree: true });
-    return { screen, analyse, confirm, syncSelection };
+    return { screen, analyse, confirm, syncSelection,setWriter(fn){writer=fn;} };
   }
   root.NaiteaSiteImport = { create };
 })(globalThis);

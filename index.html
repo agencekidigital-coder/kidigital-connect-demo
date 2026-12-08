@@ -243,10 +243,10 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
 <link rel="stylesheet" href="/assets/billing-demo.css">
 <script src="/assets/berceau-workspace.js"></script>
 <script src="/assets/review-assistant.js"></script>
-<script src="/assets/gift-template.js"></script>
+<script src="/assets/brand-tools.js"></script><script src="/assets/brand-workspace.js"></script><script src="/assets/gift-template.js"></script>
 <script src="/assets/photo-catalog.js"></script>
 <script src="/assets/gift-studio.js"></script>
-<script src="/assets/gift-studio-editor.js"></script>
+<script src="/assets/gift-canvas-controls.js"></script><script src="/assets/gift-studio-editor.js"></script>
 <link rel="stylesheet" href="/assets/gift-template.css">
 <link rel="stylesheet" href="/assets/gift-studio.css">
 <script src="/assets/platform-tools.js"></script><script src="/assets/gift-publication.js"></script>
@@ -287,7 +287,7 @@ const giftPreviewHash = Array.from(location.hash).reduce((h, c) => Math.imul(h ^
 const naiteaStorageKey = giftPreviewMode ? 'naitea-gift-preview-' + giftPreviewHash : 'kidigital-connect-v1';
 let state;try{const raw=localStorage.getItem(naiteaStorageKey);berceauExistingWorkspace=!!raw;state=raw?{...structuredClone(defaults),...JSON.parse(raw)}:structuredClone(defaults)}catch(e){state=JSON.parse(JSON.stringify(defaults))}
 let naiteaStorageWarning=false;
-const save=()=>{try{localStorage.setItem(naiteaStorageKey,JSON.stringify(state));return true}catch(e){if(!naiteaStorageWarning){naiteaStorageWarning=true;queueMicrotask(()=>toast('Enregistrement local impossible : télécharge ton visuel avant de fermer cet onglet.'))}return false}};
+const save=()=>{try{if(globalThis.NaiteaBrandTools&&state.brand)state.brand.fontAssets=NaiteaBrandTools.assets(state.brand,state.v9?.customFonts||[]);localStorage.setItem(naiteaStorageKey,JSON.stringify(state));if(globalThis.NaiteaBrandTools)globalThis.dispatchEvent(new CustomEvent('naitea:brand-save'));return true}catch(e){if(!naiteaStorageWarning){naiteaStorageWarning=true;queueMicrotask(()=>toast('Enregistrement local impossible : télécharge ton visuel avant de fermer cet onglet.'))}return false}};
 let page='dashboard',mode='pro',eventTab='upcoming',familyQuery='',parentFilter='Tous',parentSearch='',commChannel='instagram',commEvent='e1',editorDraft='',modalName='',panelEvent=null;
 
 const brandDefaults={third:'#dcebe4',titleFont:'Playfair Display',bodyFont:'Nunito',name:'Le Cocon de Camille',accent:'#8f79bc',secondary:'#f4c7d6',text:'#402f57',font:'rounded',logo:'',photo:''};
@@ -3926,7 +3926,7 @@ marque = function () {
     <section class="card"><h3>Couleurs</h3><div class="grid2">${v5ColorField("accent", "Principale")}${v5ColorField("secondary", "Secondaire")}${v5ColorField("third", "Fond")}${v5ColorField("text", "Texte")}</div><div class="v10-brand-swatches">${["accent", "secondary", "third", "text"].map(k => `<span style="background:${esc(b[k])}"></span>`).join("")}</div></section>
     <section class="card"><h3>Polices</h3>${v10FontControl(b.titleFont, "titleFont", "Titres")}${v10FontControl(b.bodyFont, "bodyFont", "Textes")}<div class="v10-font-sample"><strong style="font-family:${esc(JSON.stringify(b.titleFont || "Lora"))}">${esc(b.name || "Ma marque")}</strong><p style="font-family:${esc(JSON.stringify(b.bodyFont || "DM Sans"))}">Ateliers et accompagnements pour les familles.</p></div><p class="fine">Le catalogue complet et tes polices importées sont disponibles dans le sélecteur.</p><label class="btn secondary full">Importer une police libre<input id="v10BrandFontUpload" type="file" accept=".ttf,.otf,.woff,.woff2" hidden></label></section>
     <section class="card v10-brand-pictograms"><div class="v8-toolbar"><h3>Pictogrammes</h3><label class="btn secondary">Ajouter des pictogrammes<input id="v10BrandPictograms" type="file" accept="image/png,image/webp,image/jpeg" multiple hidden></label></div><div class="v10-pictograms">${b.pictograms.map(p => `<article><div class="v10-checkerboard"><img src="${esc(p.src)}" alt="${esc(p.name)}"></div><span>${esc(p.name)}</span><div class="v8-toolbar"><button type="button" class="btn secondary small" data-v10="insert-picto" data-id="${esc(p.id)}">Insérer dans le studio</button><button type="button" class="btn ghost small" data-v10="remove-picto" data-id="${esc(p.id)}" aria-label="Supprimer ${esc(p.name)}">${ic("trash", "s")}</button></div></article>`).join("") || '<p class="fine">Ajoute tes pictogrammes pour les réutiliser dans les créations.</p>'}</div></section>
-    </div><p class="v9-privacy">Les fichiers de ta charte restent dans ce navigateur de démonstration. Les nouveaux modèles utilisent ces couleurs et polices ; les créations déjà enregistrées sont conservées.</p></section>`;
+    </div><p class="v9-privacy">Ta charte est réutilisée dans le studio de communication et les nouveaux bons cadeaux. Pour une carte existante, « Appliquer ma charte » conserve sa composition.</p></section>`;
 };
 async function v10ImportBrandFont(file) {
   if (!file || file.size > 2_000_000 || !/\.(woff2?|ttf|otf)$/i.test(file.name)) throw Error("Choisis une police de moins de 2 Mo.");
@@ -4864,6 +4864,9 @@ render = function () {
     document.getElementById("app").innerHTML = billingDemo.page();
   } else billingRenderBase();
 };
+NaiteaBrandTools.assets(state.brand,state.v9.customFonts);
+state.brand.fontAssets=NaiteaBrandTools.assets(state.brand,state.v9.customFonts);
+
 const platform = NaiteaPlatform.create({
   nextDate: id => v9NextAvailable(id), slots: (id, date) => v8Slots(id, date),
   getState: () => state, esc, ic, save, toast, uid, money, demo: v8Demo,

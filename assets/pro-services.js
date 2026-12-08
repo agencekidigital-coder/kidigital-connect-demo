@@ -360,7 +360,19 @@ function create(d){
  window.addEventListener('pagehide',leave);window.addEventListener('pageshow',e=>{if(e.persisted){decorate();if(enabled&&!loaded&&!loading)load();}});
  function openAgenda(day){agendaTab='calendar';agendaDay=day;d.go('rendezvous');if(current()&&loaded)paint();}
  function openAvailability(id){if(id)chosen=id;agendaTab='availability';d.go('rendezvous');if(current()&&loaded)paint();}
- return {start,decorate,openAgenda,openAvailability};
+ async function importReviewed(offers,ids){
+  if(!enabled||!Array.isArray(offers)||!offers.length||offers.length>40||offers.length!==ids.length)throw Error('Connecte-toi pour importer des accompagnements dans ton compte.');
+  const sdk=d.getClient();if(!sdk)throw Error('Reconnecte-toi avant de valider cet import.');const auth=await sdk.auth.getUser(),uid=auth.data?.user?.id;if(auth.error||!uid||auth.data.user.is_anonymous)throw Error('Reconnecte-toi avant de valider cet import.');
+  const modes={'À domicile':'home','En visio':'video','En cabinet':'practice','Par téléphone':'phone'};
+  const rows=offers.map((offer,i)=>{const title=offer.title.trim(),duration=offer.durationMinutes??root.NaiteaSiteImportTools.durationMinutes(offer.duration),price=Math.round(offer.price*100),modalities=offer.modalities.map(k=>modes[k]);if(!title||title.length>120||!Number.isInteger(duration)||duration<15||duration>480||duration%5||!modalities.length||modalities.some(m=>!m)||!Number.isSafeInteger(price)||price<0||price>10000000)throw Error('Vérifie les titres (120 caractères maximum), les durées (15 à 480 minutes, par pas de 5) et les modalités.');return{id:ids[i],professional_id:uid,title,description:offer.description||'',duration_minutes:duration,price_cents:price,buffer_minutes:0,modality:modalities[0],modalities,modality_details:{},location:null,audience:'',extra:offer.source?'Source : '+offer.source:'',booking_city:'',booking_instructions:'',status:'draft',payment_mode:price?'onsite':'free',deposit_cents:null};});
+  const existing=await sdk.from('naitea_services').select('id,professional_id,title,duration_minutes,price_cents',{count:'exact'}).eq('professional_id',uid).in('title',rows.map(r=>r.title)).limit(500);if(existing.error||!Array.isArray(existing.data)||existing.count>existing.data.length||existing.data.some(r=>r.professional_id!==uid))throw Error('La vérification du catalogue n’a pas abouti. Réessaie avant de créer des fiches.');
+  if(existing.data.some(r=>!ids.includes(r.id)))throw Error('Un accompagnement de ce nom existe déjà. Retire-le de l’import pour éviter un doublon.');
+  const missing=rows.filter(r=>!existing.data.some(e=>e.id===r.id));if(missing.length){const write=await sdk.from('naitea_services').insert(missing).select('id,professional_id');if(write.error)throw Error('L’enregistrement n’est pas confirmé. Réessaie : les mêmes identifiants seront vérifiés avant tout ajout.');}
+  const verify=await sdk.from('naitea_services').select('id,professional_id,title,duration_minutes,price_cents').eq('professional_id',uid).in('id',ids).limit(40);const user=await sdk.auth.getUser();if(user.error||user.data?.user?.id!==uid)throw Error('Le compte a changé pendant l’import. Reconnecte-toi pour vérifier les fiches.');
+  if(verify.error||!Array.isArray(verify.data)||verify.data.length!==rows.length||verify.data.some(r=>r.professional_id!==uid||!rows.some(x=>x.id===r.id&&x.title===r.title&&x.duration_minutes===r.duration_minutes&&x.price_cents===r.price_cents)))throw Error('Toutes les fiches n’ont pas pu être vérifiées. Réessaie pour contrôler cet import sans doublonner les fiches.');
+  return{created:missing.length,total:rows.length};
+ }
+ return {start,decorate,openAgenda,openAvailability,importReviewed};
 }
 const api={create,minutes,clock,priceCents,locationDefault,groupLocations,optionsOf,visibleServices,absenceLabel};if(typeof module==='object'&&module.exports)module.exports=api;else root.NaiteaProServices=api;
 })(globalThis);

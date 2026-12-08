@@ -43,7 +43,7 @@
   if(d.template==='imported'){
    if(Object.keys(d).sort().join(',')!=='format,imported,template'||stable(T.normalize(d.imported))!==stable(d.imported)||!image(d.imported.image))return false;
   }else if(d.template==='custom'){
-   if(Object.keys(d).sort().join(',')!=='format,studio,template'||stable(S.canvas(d.studio))!==stable(d.studio)||d.studio.baseTemplate!==null||d.studio.layers.some(l=>l.type==='image'&&!image(l.src)))return false;
+   if(Object.keys(d).sort().join(',')!=='format,studio,template'||stable((()=>{const c=S.canvas(d.studio);if(!Object.hasOwn(d.studio,'fonts'))delete c.fonts;return c;})())!==stable(d.studio)||d.studio.baseTemplate!==null||d.studio.layers.some(l=>l.type==='image'&&!image(l.src)))return false;
   }else return false;
   return new TextEncoder().encode(JSON.stringify(doc)).length<=MAX_BYTES;
  }
