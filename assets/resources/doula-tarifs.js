@@ -9,6 +9,7 @@ if (tool) {
   const print = tool.querySelector('[data-print]');
   const reset = tool.querySelector('[data-reset]');
   const status = tool.querySelector('[data-status]');
+  const summary = [...tool.querySelectorAll('[data-summary-metric]')];
   const chart = tool.querySelector('[data-chart]');
 
   function update(announce = false) {
@@ -22,6 +23,7 @@ if (tool) {
       if (valid) slider.value = result.values[field.key];
     }
     for (const [key,,type] of metrics) tool.querySelector('[data-metric="'+key+'"]').textContent = valid ? formatMetric(result[key],type) : '—';
+    for (const value of summary) value.textContent = tool.querySelector('[data-metric="' + value.dataset.summaryMetric + '"]').textContent;
     for (const alert of tool.querySelectorAll('[data-threshold]')) alert.hidden = !valid || result.projected <= regulatory[alert.dataset.threshold];
     chart.hidden = !valid;
     if (valid) for (const [key] of timeParts) {
