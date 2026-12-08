@@ -86,8 +86,8 @@ test('www and HTTP redirect before rendering, retain the exact auth path and nev
 });
 
 test('the Cloudflare build publishes only selected pages and resources, never repository internals', () => {
-  for (const file of ['bon-cadeau.html','confidentialite-rgpd.html','mes-donnees.html','index.html', 'pro.html', 'connexion.html', 'bienvenue.html', 'compte.html', 'mes-ateliers.html', 'assets/pro-workspace.css', 'assets/landing/favicon-transparent.png', 'assets/landing/demo-pro.mp4', 'assets/berceau/transparent/naitea-logo.png']) assert(manifest.files.includes(file));
-  assert(manifest.files.every(f => f.startsWith('assets/') || ['bon-cadeau.html','confidentialite-rgpd.html','mes-donnees.html','index.html', 'pro.html', 'connexion.html', 'bienvenue.html', 'compte.html', 'parametres-facturation.html', 'parametres-reservations.html', 'parametres-agenda.html', 'mes-ateliers.html', 'invitation.html', 'administration.html', 'apercu-familles.html'].includes(f)));
+  for (const file of ['paiements-test.html','bon-cadeau.html','confidentialite-rgpd.html','mes-donnees.html','index.html', 'pro.html', 'connexion.html', 'bienvenue.html', 'compte.html', 'mes-ateliers.html', 'assets/pro-workspace.css', 'assets/landing/favicon-transparent.png', 'assets/landing/demo-pro.mp4', 'assets/berceau/transparent/naitea-logo.png']) assert(manifest.files.includes(file));
+  assert(manifest.files.every(f => f.startsWith('assets/') || ['paiements-test.html','bon-cadeau.html','confidentialite-rgpd.html','mes-donnees.html','index.html', 'pro.html', 'connexion.html', 'bienvenue.html', 'compte.html', 'parametres-facturation.html', 'parametres-reservations.html', 'parametres-agenda.html', 'mes-ateliers.html', 'invitation.html', 'administration.html', 'apercu-familles.html'].includes(f)));
   assert(!manifest.files.some(f => /(^|\/)(\.git|server|supabase|api|tests|docs|node_modules|\.env|\.dev.vars)(\/|$)/.test(f) || f.endsWith('.zip')));
   assert(!manifest.files.some(f => f.endsWith('.md') || f.startsWith('assets/landing/narration/')));
   assert(!manifest.files.includes('build-info.json'));
@@ -579,4 +579,14 @@ test('dedicated gift embeds remain reachable in family production without reopen
  for(const path of ['/pro?embed=1','/familles?embed=1','/?boutique-cadeaux=1'])assert.equal((await worker.fetch(new Request('https://naitea.fr'+path),env,{})).status,423);
  for(const path of ['/bon-cadeau.html?embed=0','/bon-cadeau.html?embed=1&embed=1','/bon-cadeau.html?owner=someone'])assert.equal((await worker.fetch(new Request('https://naitea.fr'+path),env,{})).status,400);
  assert.equal((await worker.fetch(new Request('https://naitea.fr/bon-cadeau.html?embed=1',{method:'POST'}),env,{})).status,405);
+});
+
+test('professional Stripe trials have a frame-protected page, independent closed gates, and no effect on existing family checkout routes',async()=>{
+ const cfg=JSON.parse(fs.readFileSync(path.resolve(__dirname,'../wrangler.jsonc'))),env=environment({...cfg.vars,SUPABASE_PUBLISHABLE_KEY:'sb_publishable_'+'p'.repeat(30)});
+ for(const path of ['/paiements-test','/paiements-test.html']){const r=await worker.fetch(new Request('https://naitea.fr'+path),env,{});assert.equal(r.status,200);assert.equal(r.headers.get('X-Frame-Options'),'DENY');assert.match(r.headers.get('Content-Security-Policy'),/frame-ancestors 'none'/);assert.match(r.headers.get('Cache-Control'),/no-store/);assert.match(await r.text(),/paymentTestForm/);}
+ assert.equal((await(await worker.fetch(new Request('https://naitea.fr/api/family-payment-test'),env,{})).json()).available,false);
+ const start=await worker.fetch(new Request('https://naitea.fr/api/family-payment-test',{method:'POST',headers:{Origin:'https://naitea.fr','Content-Type':'application/json'},body:'{"action":"connect"}'}),env,{});assert.equal(start.status,423);
+ assert.equal((await worker.fetch(new Request('https://naitea.fr/api/family-payment-test-webhook',{method:'POST',body:'{}'}),env,{})).status,423);
+ for(const p of ['/api/stripe-test-connect','/reservation/rendez-vous-paiement','/api/appointment-payment-sync'])assert.equal((await worker.fetch(new Request('https://naitea.fr'+p),env,{})).status,423);
+ const prep={...env,NAITEA_FAMILY_STRIPE_TEST_ENABLED:'true',NAITEA_BETA_SETUP_ONLY:'true'};assert.equal((await worker.fetch(new Request('https://naitea.fr/api/family-payment-test'),prep,{})).status,423);
 });
