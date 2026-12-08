@@ -3,6 +3,7 @@
   'use strict';
   if (document.body?.dataset.page !== 'account-profile') return;
   const $ = id => document.getElementById(id);
+  let familyStripeTest=false;
   let client, version = 0, controller, exportController, exportBusyVersion = null, currentUser = '', pending = false, signingOut = false;
   function reset() {
     version += 1;
@@ -11,7 +12,7 @@
     $('accountDataPanel').hidden = true; $('accountExportStatus').textContent = ''; $('accountExport').disabled = false;
     $('accountForm').reset(); $('accountEmail').textContent = ''; $('accountSaveStatus').textContent = '';
     $('accountDetails').hidden = true;
-    $('stripeTestPanel').hidden=true;$('stripeTestConnect').hidden=true;$('stripeTestStatus').textContent='';
+    $('familyPaymentTestLink').hidden=true;$('stripeTestPanel').hidden=true;$('stripeTestConnect').hidden=true;$('stripeTestStatus').textContent='';
     $('accountLogout').hidden = true;
     return version;
   }
@@ -115,6 +116,7 @@
   });
   let stripeBusyVersion=null;
   async function stripeStatus(connect){
+    if(familyStripeTest){$('stripeTestConnect').hidden=true;$('stripeTestRefresh').hidden=true;$('familyPaymentTestLink').hidden=false;$('stripeTestStatus').textContent='Le parcours de connexion, réservation et paiement de test est disponible sur une page dédiée.';return;}
     const snapshot=version;if(!client||!currentUser||stripeBusyVersion===snapshot)return;stripeBusyVersion=snapshot;
     const label=$('stripeTestStatus'),action=$('stripeTestConnect'),refresh=$('stripeTestRefresh');
     action.disabled=true;refresh.disabled=true;label.textContent=connect?'Ouverture sécurisée de Stripe…':'Vérification de Stripe…';
@@ -174,7 +176,8 @@
   async function start() {
     try {
       const policy = await fetch('/api/deployment', { cache: 'no-store', credentials: 'omit' });
-      if (!policy.ok || (await policy.json()).accountProfile !== true) return notice('L’espace compte ouvrira bientôt.', 'La connexion et la sauvegarde seront ouvertes après validation de leur configuration. Vous pouvez déjà explorer la démonstration.');
+      const capabilities=policy.ok?await policy.json():{};familyStripeTest=capabilities.familyStripeTest===true;
+      if (!policy.ok || capabilities.accountProfile !== true) return notice('L’espace compte ouvrira bientôt.', 'La connexion et la sauvegarde seront ouvertes après validation de leur configuration. Vous pouvez déjà explorer la démonstration.');
       const response = await fetch('/api/public-config', { cache: 'no-store', credentials: 'omit' });
       if (!response.ok) throw Error('Configuration indisponible');
       const config = await response.json();
