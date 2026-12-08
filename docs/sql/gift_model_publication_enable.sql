@@ -3,6 +3,7 @@
 begin;
 do $$begin
  if not has_function_privilege('authenticated','public.naitea_gift_model_command(text,jsonb,uuid)','execute')
+ or not has_function_privilege('authenticated','public.naitea_brand_workspace(uuid,jsonb,uuid)','execute')
  or not has_function_privilege('anon','public.naitea_public_gift_model(uuid)','execute') then
   raise exception 'Review and restore the gift model migration grants before activation';
  end if;

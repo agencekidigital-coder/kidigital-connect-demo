@@ -24,7 +24,7 @@ $$;
 create function naitea_gift_private.image(v text) returns boolean language plpgsql immutable set search_path='' as $$
  declare b bytea;kind text;
  begin
- if v ~ '^/assets/photos/(family-([1-7]|9)|parentalite-([1-5]|[7-9]|1[0-2]))\.jpg$' or v='/assets/gift-art/eucalyptus.jpg' then return true;end if;
+ if v ~ '^/assets/photos/(family-([1-7]|9)|parentalite-([1-5]|[7-9]|1[0-2]))\.jpg$' or v='/assets/gift-art/eucalyptus.jpg' or v ~ '^/assets/berceau/transparent/(preparer-la-naissance|portage|alimentation-de-bebe|sommeil-de-bebe|retour-a-la-maison|prendre-soin-de-soi|massage-bebe|atelier-collectif|seance-individuelle|consultation-en-visio|accompagnement-a-domicile|ressources|pres-de-chez-moi|favoris|creneaux-disponibles|messagerie|rappels|avis|agenda|inscriptions|suivi-des-familles|profil-public|automatisations|statistiques)\.png$' then return true;end if;
  if v is null or length(v)>1500000 or v !~ '^data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$' then return false;end if;
  kind:=split_part(split_part(v,';',1),'/',2);b:=decode(split_part(v,',',2),'base64');
  return case kind when 'png' then substring(b from 1 for 8)=decode('89504e470d0a1a0a','hex') when 'jpeg' then substring(b from 1 for 3)=decode('ffd8ff','hex') when 'webp' then substring(b from 1 for 4)=convert_to('RIFF','UTF8') and substring(b from 9 for 4)=convert_to('WEBP','UTF8') else false end;
@@ -44,6 +44,19 @@ create function naitea_gift_private.layout(v jsonb,imported boolean default fals
  and v->>'font' in('sans','serif') and v->>'align' in('left','center','right')
  and jsonb_typeof(v->'bold')='boolean' and jsonb_typeof(v->'opaque')='boolean'
  and v->>'color' ~ '^#[a-fA-F0-9]{6}$' and v->>'background' ~ '^#[a-fA-F0-9]{6}$';
+ exception when others then return false;end;$$;
+create function naitea_gift_private.valid_fonts(v jsonb) returns boolean language plpgsql immutable set search_path='' as $$
+ declare f jsonb;src text;seen text[]:='{}';b bytea;
+ begin
+ if jsonb_typeof(v)<>'array' or jsonb_array_length(v)>2 then return false;end if;
+ for f in select * from jsonb_array_elements(v) loop
+  if not naitea_gift_private.keys(f,array['role','family','src']) or jsonb_typeof(f->'role')<>'string' or f->>'role' not in('serif','sans') or f->>'role'=any(seen) or jsonb_typeof(f->'family')<>'string' or length(f->>'family') not between 1 and 80 or f->>'family' ~ '[<>;"\\]' then return false;end if;seen:=array_append(seen,f->>'role');src:=f->>'src';
+  if src is null or length(src)>2800000 then return false;end if;
+  if src in('/assets/berceau/typographie/NaiteaTitres-Semibold.ttf','/assets/landing/SourceSans3-Variable.woff2') or src ~ '^/api/font\?family=[A-Za-z0-9%+_.-]+&weight=(400|500|600|700)$' then continue;end if;
+  if src !~ '^data:font/(woff2?|otf|ttf);base64,[A-Za-z0-9+/]+={0,2}$' then return false;end if;
+  b:=decode(split_part(src,',',2),'base64');if substring(b from 1 for 4) not in(convert_to('wOF2','UTF8'),convert_to('wOFF','UTF8'),convert_to('OTTO','UTF8'),convert_to('true','UTF8'),decode('00010000','hex')) then return false;end if;
+ end loop;
+ return true;
  exception when others then return false;end;$$;
 create function naitea_gift_private.valid_document(v jsonb) returns boolean language plpgsql immutable set search_path='' as $$
  declare d jsonb;c jsonb;f jsonb;l jsonb;o jsonb;common text[]:=array['id','type','x','y','width','height','fontSize','font','bold','align','color','background','opaque'];ids text[]:='{}';k text;
@@ -68,7 +81,7 @@ create function naitea_gift_private.valid_document(v jsonb) returns boolean lang
  elsif d->>'template'='custom' then
   if not naitea_gift_private.keys(d,array['template','format','studio']) then return false;end if;
   c:=d->'studio';
-  if not naitea_gift_private.keys(c,array['version','baseTemplate','background','motif','accent','layers']) or c->'version'<>'1'::jsonb or c->'baseTemplate'<>'null'::jsonb or jsonb_typeof(c->'background')<>'string' or jsonb_typeof(c->'accent')<>'string' or jsonb_typeof(c->'motif')<>'string' or c->>'background' !~ '^#[a-fA-F0-9]{6}$' or c->>'accent' !~ '^#[a-fA-F0-9]{6}$' or c->>'motif' not in('none','arch','ribbon','botanical','sunrise','festive','frame') or jsonb_typeof(c->'layers')<>'array' or jsonb_array_length(c->'layers')>24 then return false;end if;
+  if not naitea_gift_private.keys(c,array['version','baseTemplate','background','motif','accent','layers']||case when c ? 'fonts' then array['fonts'] else '{}'::text[] end) or not naitea_gift_private.valid_fonts(coalesce(c->'fonts','[]'::jsonb)) or c->'version'<>'1'::jsonb or c->'baseTemplate'<>'null'::jsonb or jsonb_typeof(c->'background')<>'string' or jsonb_typeof(c->'accent')<>'string' or jsonb_typeof(c->'motif')<>'string' or c->>'background' !~ '^#[a-fA-F0-9]{6}$' or c->>'accent' !~ '^#[a-fA-F0-9]{6}$' or c->>'motif' not in('none','arch','ribbon','botanical','sunrise','festive','frame') or jsonb_typeof(c->'layers')<>'array' or jsonb_array_length(c->'layers')>24 then return false;end if;
   for l in select * from jsonb_array_elements(c->'layers') loop
    if not naitea_gift_private.layout(l) or l->>'id' !~ '^[a-z0-9-]{1,36}$' or l->>'id'=any(ids) then return false;end if;ids:=array_append(ids,l->>'id');
    case l->>'type'

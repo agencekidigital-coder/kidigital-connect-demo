@@ -64,8 +64,10 @@ function build() {
   const workspacePanels=NaiteaWorkspacePanels.install({showModal,closeModal});
   if(workspacePanels){showModal=workspacePanels.show;closeModal=workspacePanels.close;}
   const privateWorkshopRender = render;
+  const privateBrand=NaiteaBrandWorkspace.create({getState:()=>state,save,resetHistory:()=>{v10BrandHistory=[];},render:()=>dispatchEvent(new CustomEvent('naitea:brand-loaded')),restoreFont:f=>{if(!state.v9.customFonts.some(x=>x.family===f.family))state.v9.customFonts.push({family:f.family,data:f.src});if(!v9Catalog.some(x=>x.family===f.family))v9Catalog.push({family:f.family,weights:[400]});}});
   const privateWorkshops = NaiteaProWorkshops.create({
     tools: NaiteaPlatformTools, getClient: () => berceauAuthClient,
+    getState:()=>state,save, brand:privateBrand, brandPage:()=>marque(),importPage:()=>siteImporter.screen(),
     isPage: () => mode === 'pro' && !v8Shared && !platform.giftShopMode() && ['ateliers','dashboard','personnaliser','profil'].includes(page),
     page: () => page, calendarState: () => ({date:v8CalDate,view:v8CalView}),
     render: () => render(), formHtml: e => platform.eventForm(platformEventFormBase(e),e),
@@ -74,6 +76,7 @@ function build() {
   });
   const privateFamilies = NaiteaProFamilies.create({getClient: () => berceauAuthClient, isPage: () => mode === 'pro' && !v8Shared && !platform.giftShopMode() && page === 'familles',openBooking: (f,id) => privateWorkshops.openFamilyBooking(f,id)});
   const privateServices = NaiteaProServices.create({getClient: () => berceauAuthClient, isPage: () => mode === 'pro' && !v8Shared && !platform.giftShopMode() && ['offers','rendezvous'].includes(page),page: () => page,go: to => navigate(to),formHtml: offer => v6OfferForm(offer),createWorkshop:()=>privateWorkshops.createWorkshop(),openWorkshop:id=>privateWorkshops.openWorkshop(id)});
+  siteImporter.setWriter((offers,ids)=>privateServices.importReviewed(offers,ids));
   const privateNotifications = NaiteaProNotifications.create({
     getClient: () => berceauAuthClient,
     isWorkspace: () => mode === 'pro' && !v8Shared && !platform.giftShopMode(),

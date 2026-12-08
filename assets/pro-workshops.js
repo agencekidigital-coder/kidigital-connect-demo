@@ -68,7 +68,7 @@ async function compressCover(file,crop=null){
   }finally{URL.revokeObjectURL(src);}
 }
 function create(d){
-  const profileWorkspace=root.NaiteaProfileWorkspace?.create();
+  const profileWorkspace=root.NaiteaProfileWorkspace?.create(d);
   let manualEnabled=false,checkoutConfigured=false,receiptsConfigured=false;
   let privacyMode=false;
   let enabled=false, publication=false, profileEditable=false, familyBeta=false, preparationOnly=false, familyProfile=false, owner=null, client=null, revision=0, rows=[], ready=false, busy=false, truncated=false, message='', observed=false, uncertain=false, controller=null, timer=null;
@@ -130,7 +130,7 @@ function create(d){
     try {
       const {data,error}=await client.auth.getUser();if(version!==revision)return;
       if(error||!data?.user){message='Connecte-toi pour retrouver tes ateliers privés.';return;}
-      owner=data.user.id;if(owner===previousOwner){workshopFilter=previousFilter;workshopQuery=previousQuery;}
+      owner=data.user.id;d.brand?.connect(client,owner);if(owner===previousOwner){workshopFilter=previousFilter;workshopQuery=previousQuery;}
       const result=await api('GET',null,version);if(!result)return;
       rows=result.workshops;truncated=result.truncated;ready=true;await refreshBookingCounts();if(version!==revision)return;message=preparationOnly?'Tes ateliers sont enregistrés dans ton compte. Retrouve-les dans ton aperçu côté familles ; les réservations ne sont pas encore ouvertes.':'Tes ateliers sont enregistrés dans ton compte. Seuls les ateliers publiés sont accessibles aux familles.';
       try{await listCovers(version);}catch{if(version===revision)message+=' Photos indisponibles : actualise pour réessayer.';}
