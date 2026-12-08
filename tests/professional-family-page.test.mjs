@@ -78,3 +78,10 @@ test('text and links stay escaped and profile bounds reject scripts, credential 
  const html=core.render({profile,services:[{id:A,title:'<svg onload=alert(1)>',status:'draft',modalities:['home']}],workshops:[]},{privatePreview:true});assert(!html.includes('<script>'));assert(!html.includes('href="javascript:'));assert(!html.includes('https://me:secret'));assert.match(html,/Brouillon privé/);assert.match(html,/&lt;img/);
  assert.deepEqual(core.details({specialties:[' Massage bébé ','Massage bébé'],job:' Accompagnante '}),{specialties:['Massage bébé'],job:'Accompagnante'});
 });
+
+test('published gift entries use full-page links, require the gift feature, and never expose the internal model field',async()=>{
+ const f=fixture({...env,NAITEA_GIFT_MODELS_ENABLED:'true',NAITEA_COHORT_ACCESS_ENABLED:'true'});f.data.gift_model_slug=B;
+ const r=await f.req('/professionnelle/cabinet-a'),html=await r.text();assert.equal(r.status,200);assert.match(html,/Offrir un bon cadeau/);assert.match(html,/Utiliser un bon cadeau/);assert.match(html,new RegExp('href="/bon-cadeau.html#modele='+B+'"'));assert.match(html,/parcours=utiliser#modele=/);assert(!html.includes('gift_model_slug'));assert(!html.includes('owner_id'));
+ const closed=fixture();closed.data.gift_model_slug=B;assert(!(await(await closed.req('/professionnelle/cabinet-a')).text()).includes('Offrir un bon cadeau'));
+ for(const path of ['javascript:alert(1)','https://foreign.test/bon-cadeau.html#modele='+B,'/bon-cadeau.html#modele=bad'])assert(!core.render({profile:{},gift_path:path}).includes('Offrir un bon cadeau'));
+});

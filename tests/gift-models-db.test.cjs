@@ -11,6 +11,7 @@ test('gift publication database enforces live sessions, tenant ownership, strict
  const snapshot=t=>G.snapshot({brand:{name:'Marque '+t},berceau:{giftDesign:{template:t}},offers:[]});
  try{
   await db.exec(fs.readFileSync('supabase/migrations/20261207215624_gift_model_publication.sql','utf8'));
+  await db.exec(fs.readFileSync('supabase/migrations/20261208204503_gift_family_journey.sql','utf8'));
   for(const id of [A,B,C]){await q('insert into auth.users(id,email,email_confirmed_at) values($1,$2,now())',[id,id.slice(0,8)+'@example.test']);await q('insert into auth.sessions(id,user_id) values($1,$2)',[session(id),id]);}
   for(const id of [A,B,C])await q("insert into public.naitea_profiles(id,business_name) values($1,'Professionnelle fictive')",[id]);
   for(const id of [A,B])await q("insert into naitea_access_private.members(professional_id,status) values($1,'active')",[id]);

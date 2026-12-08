@@ -28,14 +28,15 @@
    const studio=S.canvas(S.model(d,raw.business||raw.professional));studio.baseTemplate=null;
    final={template:'custom',format:paper,studio};
   }
-  const document={version:2,business:clean(raw.business||raw.professional,150),config:{amounts:raw.config.amounts,months:raw.config.months,offers:raw.config.offers,workshops:raw.config.workshops},offers:raw.offers,design:final};
+  const document={version:2,business:clean(raw.business||raw.professional,150),config:{amounts:raw.config.amounts,months:raw.config.months,offers:raw.config.offers,workshops:raw.config.workshops,enabled:raw.config.enabled,custom:raw.config.custom,min:raw.config.min,max:raw.config.max},offers:raw.offers,design:final};
   if(!valid(document))throw Error('Le modèle dépasse 4 Mo ou contient une image non prise en charge. Réduis le poids des photos.');
   return document;
  }
  function valid(doc){
   if(!plain(doc)||doc.version!==2||Object.keys(doc).sort().join(',')!=='business,config,design,offers,version'||typeof doc.business!=='string'||doc.business!==clean(doc.business,150))return false;
   const c=doc.config;
-  if(!plain(c)||Object.keys(c).sort().join(',')!=='amounts,months,offers,workshops'||!Array.isArray(c.amounts)||c.amounts.length>8||c.amounts.some(x=>typeof x!=='number'||!Number.isFinite(x)||x<5||x>1000)||!Number.isInteger(c.months)||c.months<1||c.months>24||typeof c.offers!=='boolean'||typeof c.workshops!=='boolean')return false;
+  if(!plain(c)||!['amounts,months,offers,workshops','amounts,custom,enabled,max,min,months,offers,workshops'].includes(Object.keys(c).sort().join(','))||!Array.isArray(c.amounts)||c.amounts.length>8||c.amounts.some(x=>typeof x!=='number'||!Number.isFinite(x)||x<5||x>1000)||!Number.isInteger(c.months)||c.months<1||c.months>24||typeof c.offers!=='boolean'||typeof c.workshops!=='boolean')return false;
+  if(Object.hasOwn(c,'enabled')&&(typeof c.enabled!=='boolean'||typeof c.custom!=='boolean'||!Number.isFinite(c.min)||!Number.isFinite(c.max)||c.min<5||c.max>1000||c.min>c.max))return false;
   if(!Array.isArray(doc.offers)||doc.offers.length>40||doc.offers.some(o=>!plain(o)||Object.keys(o).sort().join(',')!=='id,price,title'||typeof o.id!=='string'||o.id!==clean(o.id,80)||typeof o.title!=='string'||o.title!==clean(o.title,100)||typeof o.price!=='number'||!Number.isFinite(o.price)||o.price<0||o.price>1000))return false;
   const d=doc.design;if(!plain(d)||!plain(d.format))return false;
   const f=S.format(d.format,d.template),format={id:f.id,width:f.width,height:f.height};

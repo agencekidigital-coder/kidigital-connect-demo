@@ -6,6 +6,7 @@ import publicConfig from './public-config.cjs';
 import page from '../assets/professional-page.js';
 import {bookingConfig} from './booking-config.mjs';
 import {familyRPC,validFamilyPolicy} from './family-booking-tools.mjs';
+import {giftModelsConfigured} from './gift-models.mjs';
 import {bytes} from './public-workshop.mjs';
 const UUID=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 const SLUG=/^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -89,7 +90,18 @@ export function createProfessionalFamilyHandler({fetchImpl=globalThis.fetch}={})
    if(content.length<3||content[0]!==255||content[1]!==216||content[2]!==255)return fail(404);
    return new Response(request.method==='HEAD'?null:content,{headers:{...headers,'Content-Type':'image/jpeg'}});
   }
-  if(own){delete model.owner_id;return json(200,model);}
+  delete model.gift_path;
+  if(own){
+   if(giftModelsConfigured(env)){
+    const result=await read('/rest/v1/rpc/naitea_gift_model_command',providerHeaders,5*1024*1024,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({p_action:'get'})});
+    if(result?.owner!==model.owner_id)throw Error('Wrong gift owner');
+    if(result.model?.published===true&&result.model.document?.config?.enabled!==false&&UUID.test(result.model.slug))model.gift_model_slug=result.model.slug;
+   }
+   if(giftModelsConfigured(env)&&UUID.test(model.gift_model_slug||''))model.gift_path='/bon-cadeau.html#modele='+model.gift_model_slug;
+   delete model.owner_id;delete model.gift_model_slug;return json(200,model);
+  }
+  if(giftModelsConfigured(env)&&UUID.test(model.gift_model_slug||''))model.gift_path='/bon-cadeau.html#modele='+model.gift_model_slug;
+  delete model.gift_model_slug;
   const booking=bookingConfig(env);
   if(booking?.mode==='family'&&booking.origin===url.origin){
    const links=await familyRPC(booking,fetchImpl)('naitea_family_booking_links',{p_slug:model.profile.workshop_catalog_slug});

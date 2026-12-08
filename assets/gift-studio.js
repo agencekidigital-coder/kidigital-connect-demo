@@ -96,7 +96,7 @@
   return'';
  }
  function render(d,gift,label='',editable=false){
-  if(d.template==='imported'&&format(d.format,d.template).id==='original')return T.render(gift,d.imported,label,editable);
+  if(d.template==='imported'&&(!T.normalize(d.imported).image||format(d.format,d.template).id==='original'))return T.render(gift,d.imported,label,editable);
   const m=model(d,gift.professional||''),v=values(gift,label),warnings=[],clip='gift-clip-'+(++renderId)+'-';
   const layers=m.layers.map((l,i)=>{
    const b={x:l.x*10,y:l.y*m.h/100,width:l.width*10,height:l.height*m.h/100};
