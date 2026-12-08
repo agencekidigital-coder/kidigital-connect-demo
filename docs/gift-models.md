@@ -1,6 +1,6 @@
 # Modèles de bons cadeaux partagés
 
-Cette livraison prépare le partage des visuels importés pour les professionnelles connectées. Elle reste sur une branche de travail. Aucune migration ni activation en production n’a été effectuée pendant sa préparation.
+La fondatrice a validé la publication sur naitea.fr le 8 décembre 2026. La configuration de production active le partage des visuels importés et la sauvegarde de la charte pour les professionnelles connectées. Les environnements de prévisualisation restent fermés et isolés de la base de production.
 
 ## Fonctionnement
 
@@ -13,7 +13,7 @@ Une seule version partagée est conservée par professionnelle, sans historique 
 ## Activation après validation
 
 1. Revoir les migrations `supabase/migrations/20261207215624_gift_model_publication.sql` puis `supabase/migrations/20261208133819_professional_brand_workspace.sql`, les résultats des tests et l’aperçu de l’éditeur.
-2. Après autorisation de la mise en production, appliquer ces deux migrations, dans cet ordre, au projet existant puis déployer le code. L’activation est désactivée par défaut à ces deux niveaux ; aucune donnée existante n’est transformée.
+2. Après autorisation de la mise en production, appliquer ces deux migrations, dans cet ordre, au projet existant puis déployer le code. Les migrations installent la fonction désactivée ; la configuration serveur de production l’autorise après la validation de la fondatrice. Aucune donnée existante n’est transformée.
 3. Activer `naitea_gift_private.settings.enabled` et la variable serveur `NAITEA_GIFT_MODELS_ENABLED=true` pour la production uniquement. Ne pas connecter une prévisualisation Vercel au projet Supabase de production. Les drapeaux Auth et accès bêta restent requis ; le mode préparation refuse le partage.
 4. Avec un compte professionnelle de recette autorisé, publier un visuel sans données de famille ; ouvrir son URL depuis une session privée, tester l’iframe sur un site HTTPS, modifier puis désactiver le lien. Vérifier également l’isolation avec un second compte.
 
