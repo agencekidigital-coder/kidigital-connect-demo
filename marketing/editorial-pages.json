@@ -741,6 +741,14 @@
           },
           [
             "Références réglementaires vérifiées le 7 décembre 2026."
+          ],
+          [
+            "Tu cherches le prix à pratiquer pour atteindre ton objectif ? ",
+            {
+              "anchor": "Calcule le tarif minimum de tes accompagnements",
+              "url": "/ressources/calculateur-tarifs-doula"
+            },
+            "."
           ]
         ]
       }
@@ -759,6 +767,235 @@
         "100 % gratuit · Sans inscription · Résultats immédiats"
       ]
     ],
-    "sectionLabel": "La boîte à outils Naïtéa"
+    "sectionLabel": "La boîte à outils Naïtéa",
+    "card": {
+      "category": "gestion-finances",
+      "type": "Simulateur interactif",
+      "description": "Combien peux-tu gagner en tant que doula ? Estime ton chiffre d'affaires, tes charges et ton revenu disponible en quelques clics.",
+      "cta": "Calculer mes revenus",
+      "image": "/assets/resources/apercu-revenus-doula.webp"
+    }
+  },
+  {
+    "path": "/ressources/calculateur-tarifs-doula",
+    "kind": "ressource",
+    "published": true,
+    "title": "Calculateur gratuit de tarifs pour doula",
+    "seoTitle": "Calculateur de tarifs pour doula gratuit | Naïtéa",
+    "description": "Quel prix fixer pour tes accompagnements ? Calcule gratuitement tes tarifs de doula selon tes charges, ton temps de travail et tes objectifs de revenus.",
+    "audience": "professionals",
+    "toolScript": "/assets/resources/doula-tarifs.js",
+    "introduction": [
+      [
+        "Prendre soin des familles, c'est ton métier. Prendre soin de ton activité, c'est tout aussi important."
+      ],
+      [
+        "Tu ne sais pas quel prix proposer pour tes accompagnements ? Notre calculateur gratuit t'aide à déterminer ton tarif minimum en tenant compte de ton objectif de revenu, de tes charges professionnelles et de ton temps de travail réel."
+      ],
+      [
+        "Sans inscription, sans téléchargement obligatoire et sans transmettre tes données financières."
+      ],
+      [
+        "Calcule tes tarifs en quelques clics !"
+      ]
+    ],
+    "sections": [
+      {
+        "heading": "Comment fonctionne notre calculateur de tarifs ?",
+        "blocks": [
+          [
+            "Notre outil estime le chiffre d'affaires nécessaire pour atteindre ton objectif de revenu avant impôt."
+          ],
+          [
+            "Il prend ensuite en compte ton nombre de semaines travaillées, tes heures de travail et la part de ton temps réellement consacrée aux prestations vendues et aux tâches directement associées."
+          ],
+          [
+            "Enfin, il calcule le prix minimum estimé d'un accompagnement en intégrant sa durée, tes déplacements, ta préparation et les éventuels frais directs."
+          ]
+        ]
+      },
+      {
+        "heading": "Pourquoi calculer son tarif minimum ?",
+        "blocks": [
+          [
+            "Lorsque tu proposes un accompagnement d'une heure et demie, tu consacres parfois plus de deux heures à cette prestation."
+          ],
+          [
+            "Entre la préparation, les échanges, les déplacements et le suivi, une partie de ton travail peut rester invisible."
+          ],
+          [
+            "Notre calculateur t'aide à intégrer cette réalité dans tes tarifs et à construire une activité professionnelle plus équilibrée."
+          ]
+        ]
+      },
+      {
+        "heading": "Notre méthode de calcul",
+        "blocks": [
+          [
+            "Le chiffre d'affaires annuel de référence correspond à ton objectif de revenu annuel et à tes charges fixes annuelles, divisés par la part de chiffre d'affaires restante après les cotisations sociales et la contribution à la formation professionnelle."
+          ],
+          [
+            "Le taux horaire minimum est obtenu en divisant ce chiffre d'affaires par le nombre d'heures annuelles consacrées aux prestations vendues et aux tâches associées."
+          ],
+          [
+            "Le tarif de la prestation est ensuite calculé en multipliant ce taux horaire par le temps total consacré à l'accompagnement, puis en ajoutant les frais directs majorés pour tenir compte des prélèvements."
+          ],
+          [
+            "Une marge de sécurité facultative peut être ajoutée avant de proposer un tarif commercial arrondi."
+          ],
+          [
+            "Les taux préremplis correspondent aux références 2026 du régime micro-BNC non réglementé. Tu peux les modifier selon ta situation."
+          ],
+          [
+            "Les résultats sont indicatifs, avant impôt sur le revenu et hors TVA. Ils supposent que le volume d'activité renseigné est effectivement atteint."
+          ]
+        ]
+      },
+      {
+        "heading": "Tes données restent les tiennes",
+        "blocks": [
+          [
+            "Les informations que tu saisis dans notre calculateur restent dans ton navigateur."
+          ],
+          [
+            "Aucune inscription n'est nécessaire et tes données financières ne sont ni transmises à Naïtéa ni enregistrées par notre application."
+          ],
+          [
+            "Tu peux exporter ton estimation au format PDF directement depuis ton navigateur."
+          ]
+        ]
+      },
+      {
+        "heading": "Questions fréquentes",
+        "blocks": [
+          {
+            "type": "faq",
+            "entries": [
+              {
+                "question": "Le calculateur de tarifs est-il gratuit ?",
+                "answer": [
+                  "Oui. Tu peux utiliser notre calculateur autant de fois que tu le souhaites, sans créer de compte."
+                ]
+              },
+              {
+                "question": "Puis-je utiliser cet outil si je ne suis pas doula ?",
+                "answer": [
+                  "Oui. Il peut aussi être utile aux accompagnantes périnatales et parentales ainsi qu'à d'autres professionnelles indépendantes, à condition d'adapter les taux et hypothèses à leur statut."
+                ]
+              },
+              {
+                "question": "Le résultat correspond-il au prix que je dois obligatoirement pratiquer ?",
+                "answer": [
+                  "Non. Le résultat est une estimation économique fondée sur tes objectifs et tes hypothèses. Ton positionnement, ton marché et le contenu de tes prestations doivent également intervenir dans ta décision."
+                ]
+              },
+              {
+                "question": "Quelle différence entre le simulateur de revenus et le calculateur de tarifs ?",
+                "answer": [
+                  "Le simulateur de revenus estime ce que tu peux gagner à partir de tes tarifs et du nombre de prestations réalisées. Le calculateur de tarifs effectue le raisonnement inverse : il estime le prix nécessaire pour atteindre ton objectif de revenu."
+                ]
+              },
+              {
+                "question": "Puis-je calculer le tarif de mes ateliers collectifs ?",
+                "answer": [
+                  "Ce calculateur est principalement conçu pour les accompagnements individuels."
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "heading": "Continue à faire grandir ton activité",
+        "blocks": [
+          [
+            "Découvre les autres ressources gratuites de Naïtéa :"
+          ],
+          {
+            "items": [
+              [
+                {
+                  "anchor": "Simulateur gratuit de revenus pour doula",
+                  "url": "/ressources/simulateur-revenus-doula"
+                }
+              ],
+              [
+                {
+                  "anchor": "Guide pour fixer ses tarifs",
+                  "url": "/blog/comment-fixer-ses-tarifs-doula"
+                }
+              ],
+              [
+                {
+                  "anchor": "Guide pour devenir doula",
+                  "url": "/blog/comment-devenir-doula"
+                }
+              ],
+              [
+                {
+                  "anchor": "Article sur les revenus des doulas",
+                  "url": "/blog/combien-gagne-une-doula"
+                }
+              ]
+            ]
+          },
+          [
+            "Et si tu souhaites simplifier ton organisation quotidienne, rejoins la liste d'attente de Naïtéa, l'outil pensé pour les professionnelles de la périnatalité et de la parentalité."
+          ],
+          [
+            {
+              "anchor": "Découvrir le logiciel Naïtéa pour les doulas",
+              "url": "/logiciel-doula"
+            }
+          ],
+          {
+            "type": "cta",
+            "destination": "professionals",
+            "label": "Rejoindre la liste d’attente Naïtéa"
+          }
+        ]
+      },
+      {
+        "heading": "Sources réglementaires",
+        "blocks": [
+          {
+            "items": [
+              [
+                {
+                  "anchor": "Service Public Entreprendre — Cotisations sociales d'un micro-entrepreneur ",
+                  "url": "https://entreprendre.service-public.gouv.fr/vosdroits/F36232"
+                }
+              ],
+              [
+                {
+                  "anchor": "Service Public Entreprendre — Contribution à la formation professionnelle ",
+                  "url": "https://entreprendre.service-public.gouv.fr/vosdroits/F23459"
+                }
+              ],
+              [
+                {
+                  "anchor": "Service Public Entreprendre — Franchise en base de TVA ",
+                  "url": "https://entreprendre.service-public.gouv.fr/vosdroits/F21746"
+                }
+              ],
+              [
+                {
+                  "anchor": "Service Public Entreprendre — seuils micro et franchise en base de TVA",
+                  "url": "https://entreprendre.service-public.gouv.fr/actualites/A18813"
+                }
+              ]
+            ]
+          }
+        ]
+      }
+    ],
+    "relatedPages": [],
+    "card": {
+      "category": "gestion-finances",
+      "type": "Calculateur interactif",
+      "description": "Trouve le tarif minimum de tes accompagnements en prenant en compte tes charges, tes objectifs de revenus et ton temps de travail réel.",
+      "cta": "Calculer mes tarifs",
+      "image": "/assets/resources/apercu-tarifs-doula.webp"
+    }
   }
 ]

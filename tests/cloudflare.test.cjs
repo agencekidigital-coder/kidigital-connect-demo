@@ -151,7 +151,7 @@ test('the blog is reachable from the landing and previews stay out of search', a
   const blog = await request('/blog');
   assert.equal(blog.status, 200);
   assert.equal(blog.headers.get('X-Robots-Tag'), 'noindex, nofollow');
-  assert.match(await blog.text(), /<h1>Le blog Naïtea<\/h1>/);
+  assert.match(await blog.text(), /<h1>Des conseils pour faire grandir ton activité<\/h1>/);
   const redirect = await request('/blog/');
   assert.equal(redirect.status, 308);
   assert.equal(redirect.headers.get('Location'), '/blog');

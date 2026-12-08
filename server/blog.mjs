@@ -1,3 +1,4 @@
+import { renderDoulaTarifs } from './doula-tarifs.mjs';
 import { renderDoulaRevenue } from './doula-revenue.mjs';
 import { regulatory, frenchNumber } from '../assets/resources/doula-revenue-model.js';
 import { renderCommercialPage } from './commercial-page.mjs';
@@ -46,7 +47,7 @@ function renderBlock(block, currentPath) {
   if (block.type === 'cta') {
     return block.destination ? renderCTA(block.destination, block.label) :
       resolveLinks([block.path], currentPath).map(([path, title]) =>
-        `<div class="blog-cta"><a class="button" href="${path}">${escapeHtml(block.label ?? title)}</a></div>`).join('');
+        `<div class="blog-cta${path==='/ressources/calculateur-tarifs-doula'?' tariff-callout':''}">${path==='/ressources/calculateur-tarifs-doula'?'<img src="/assets/resources/apercu-tarifs-doula-900.webp" srcset="/assets/resources/apercu-tarifs-doula-450.webp 450w, /assets/resources/apercu-tarifs-doula-900.webp 900w, /assets/resources/apercu-tarifs-doula.webp 1440w" sizes="(max-width: 700px) calc(100vw - 72px), 540px" width="900" height="600" alt="Aperçu du calculateur de tarifs" loading="lazy">':''}<a class="button" href="${path}">${escapeHtml(block.label ?? title)}</a></div>`).join('');
   }
   if (block.items) {
     const tag = block.ordered ? 'ol' : 'ul';
@@ -154,7 +155,7 @@ function renderCTA(audience, label) {
   const families = audience === 'families';
   const path = families ? '/professionnelles' : '/#liste-attente';
   const text = label ?? (families ? 'Consulter l’annuaire' : 'Rejoindre la liste d’attente');
-  return `<div class="blog-cta"><a class="button" href="${path}">${escapeHtml(text)}</a></div>`;
+  return `<div class="blog-cta${path==='/ressources/calculateur-tarifs-doula'?' tariff-callout':''}">${path==='/ressources/calculateur-tarifs-doula'?'<img src="/assets/resources/apercu-tarifs-doula-900.webp" srcset="/assets/resources/apercu-tarifs-doula-450.webp 450w, /assets/resources/apercu-tarifs-doula-900.webp 900w, /assets/resources/apercu-tarifs-doula.webp 1440w" sizes="(max-width: 700px) calc(100vw - 72px), 540px" width="900" height="600" alt="Aperçu du calculateur de tarifs" loading="lazy">':''}<a class="button" href="${path}">${escapeHtml(text)}</a></div>`;
 }
 
 function renderRevenueReferences(showSources = true) {
@@ -172,27 +173,88 @@ function renderRevenueReferences(showSources = true) {
 }
 
 function renderLinks(title, links) {
-  return links.length ? `<section><h2>${title}</h2><ul>${links.map(([path, label]) =>
-    `<li><a href="${path}">${escapeHtml(label)}</a></li>`).join('')}</ul></section>` : '';
+  if (!links.length) return '';
+  return `<section class="mag-related"><h2>${title}</h2><ul class="mag-grid">${links.map(([href,label]) => {
+    const article = publishedArticles.find(item => articlePath(item) === href);
+    const page = editorialPages.find(item => item.path === href);
+    if (article) return articleCard(article, false, 3);
+    if (page?.card) return resourceCard(page, false, undefined, 3);
+    const image = page?.kind === 'logiciel' ? {
+      path: '/assets/landing/optimized/maman-et-bebe-640.2a47a8b160ed.webp',
+      width: 640, height: 640, alt: 'Une mère tient son bébé',
+      variants: [{path:'/assets/landing/optimized/maman-et-bebe-320.a4fb72ceb252.webp',width:320}],
+    } : undefined;
+    return renderMagCard({href,title:label,image,level:3,description:page?.description,
+      type:page?.kind === 'logiciel' ? 'Logiciel Naïtéa' : undefined,cta:'Découvrir'});
+  }).join('')}</ul></section>`;
 }
 
-function renderListing(path, title, intro, listing) {
+const blogIntro = "Entreprendre, s'organiser, communiquer et accompagner les familles… Découvre nos conseils, guides pratiques et ressources pour développer ton activité dans la périnatalité et la parentalité, à ton rythme.";
+const resourceIntro = "Parce qu'entreprendre dans la périnatalité et la parentalité, c'est aussi apprendre à gérer, organiser et développer son activité, Naïtéa met à ta disposition des outils gratuits pensés pour simplifier ton quotidien.";
+const resourceCategories = new Map([
+  ['entreprendre','Entreprendre'], ['gestion-finances','Gestion & finances'],
+  ['organisation','Organisation'], ['communication-visibilite','Communication & visibilité'],
+]);
+function cardPicture(image, href, eager) {
+  if (!image) return '';
+  const variants = [...(image.variants ?? []),{path:image.path,width:image.width}];
+  return `<a class="mag-picture" href="${href}"><img src="${image.path}" alt="${escapeHtml(image.alt)}"
+    width="${image.width}" height="${image.height}" srcset="${variants.map(v=>v.path+' '+v.width+'w').join(', ')}"
+    sizes="(max-width: 599px) calc(100vw - 32px), (max-width: 899px) 46vw, 350px" ${eager ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async"></a>`;
+}
+function resourceImage(page) {
+  const path = page.card?.image;
+  if (!path) return undefined;
+  return {path,width:1440,height:960,alt:'Aperçu de '+page.title,variants:[
+    {path:path.replace('.webp','-450.webp'),width:450},
+    {path:path.replace('.webp','-900.webp'),width:900},
+  ]};
+}
+
+function renderMagCard({href,title,image,badge,date,type,description,cta,eager=false,level=3}) {
+  return `<li class="mag-card">${image || badge ? `<div class="mag-media">${cardPicture(image,href,eager)}
+    ${badge ? `<a class="mag-pill" href="${badge.path}">${escapeHtml(badge.title)}</a>` : ''}</div>` : ''}
+    <div class="mag-card-body">${date ? renderDate(date) : ''}${type ? `<p class="mag-type">${escapeHtml(type)}</p>` : ''}
+    <h${level}><a href="${href}">${escapeHtml(title)}</a></h${level}>
+    ${description ? `<p>${escapeHtml(description)}</p>` : ''}
+    <a class="mag-link" aria-label="${escapeHtml(cta+ ' : '+title)}" href="${href}">${escapeHtml(cta)} <span aria-hidden="true">→</span></a>
+    </div></li>`;
+}
+
+function articleCard(article,eager,level=2) {
+  return renderMagCard({href:articlePath(article),title:article.title,image:article.cover,badge:categories.get(article.category),
+    date:article.publishedAt ?? article.date,description:article.description,cta:'Lire l’article',eager,level});
+}
+
+function resourceCard(page,eager,badge,level=3) {
+  return renderMagCard({href:page.path,title:page.title,image:resourceImage(page),badge,type:page.card?.type,
+    description:page.card?.description ?? page.description,cta:page.card?.cta ?? 'Découvrir la ressource',eager,level});
+}
+function renderListing(path, title, intro, listing, pager = '') {
+  const page = path === '/blog' || path.startsWith('/blog/page/');
   const navigation = [...categories.values()].filter(category => category.articles.length);
   const items = [['/blog', 'Tous les articles'], ...navigation.map(category => [category.path, category.title])];
-  return `<h1>${escapeHtml(title)}</h1>
-    ${intro ? `<p class="blog-intro">${escapeHtml(intro)}</p>` : ''}
-    ${navigation.length >= 2 || path !== '/blog' ? `<nav aria-label="Rubriques du blog"><ul class="blog-categories">
-      ${items.map(([href, label]) => `<li><a href="${href}"${path === href ? ' aria-current="page"' : ''}>${escapeHtml(label)}</a></li>`).join('')}
-    </ul></nav>` : ''}
-    ${listing.length ? `<ul class="blog-list">${listing.map(article => {
-      const category = categories.get(article.category);
-      return `<li>
-        ${category && path === '/blog' ? `<a class="blog-category" href="${category.path}">${escapeHtml(category.title)}</a>` : ''}
-        <h2><a href="${articlePath(article)}">${escapeHtml(article.title)}</a></h2>
-        <p>${escapeHtml(article.description)}</p>
-        ${article.date ? renderDate(article.publishedAt ?? article.date) : ''}
-      </li>`;
-    }).join('')}</ul>` : '<p class="blog-empty">Les premiers articles seront bientôt disponibles.</p>'}`;
+  return `<header class="mag-header">${page ? '<p class="mag-eyebrow">LE MAG’ NAÏTÉA</p>' : ''}
+    <h1>${escapeHtml(title)}</h1>${intro ? `<p>${escapeHtml(intro)}</p>` : ''}</header>
+    <nav aria-label="Rubriques du blog"><ul class="blog-categories mag-nav">
+      ${items.map(([href,label])=>`<li><a href="${href}"${path===href || (page && href==='/blog')?' aria-current="page"':''}>${escapeHtml(label)}</a></li>`).join('')}
+    </ul></nav>
+    <ul class="mag-grid">${listing.map((article,index)=>articleCard(article,index===0)).join('')}</ul>${pager}`;
+}
+function renderResources(entries) {
+  const active = [...resourceCategories].filter(([key])=>entries.some(entry=>entry.card?.category===key));
+  return `<header class="mag-header"><p class="mag-eyebrow">LA BOÎTE À OUTILS NAÏTÉA</p>
+    <h1>Des petits outils pour de grands projets.</h1><p>${escapeHtml(resourceIntro)}</p>
+    <p>Des ressources pratiques, accessibles sans inscription, pour faire grandir ton activité à ton rythme.</p></header>
+    <nav aria-label="Catégories de ressources"><ul class="blog-categories mag-nav"><li><a href="#toutes-les-ressources">Toutes les ressources</a></li>
+    ${active.map(([id,label])=>`<li><a href="#${id}">${escapeHtml(label)}</a></li>`).join('')}</ul></nav>
+    <div id="toutes-les-ressources">${[...active,[null,'Autres ressources']].map(([id,label])=>{
+      const group=entries.filter(entry=>id?entry.card?.category===id:!resourceCategories.has(entry.card?.category));
+      if(!group.length)return '';
+      return `<section class="mag-group"${id?` id="${id}"`:''}><h2>${escapeHtml(label)}</h2><ul class="mag-grid">${group.map((page,index)=>
+        resourceCard(page,index===0 && id===active[0]?.[0],id ? {path:'#'+id,title:label} : undefined)
+      ).join('')}</ul></section>`;
+    }).join('')}</div>`;
 }
 
 const nonempty = value => typeof value === 'string' && value.trim().length > 0;
@@ -333,7 +395,7 @@ for (const page of editorialPages) {
 
 const collections = [
   { path: '/fonctionnalites', kind: 'fonctionnalite', title: 'Fonctionnalités', description: 'Les fonctionnalités du logiciel Naïtéa.' },
-  { path: '/ressources', kind: 'ressource', title: 'La boîte à outils des pros de la périnatalité et de la parentalité.', description: 'Des petits outils pour de grands projets.' },
+  { path: '/ressources', kind: 'ressource', title: 'Boîte à outils gratuite pour la périnatalité | Naïtéa', description: 'Calcule tes revenus et tes tarifs avec les outils gratuits de Naïtéa pour les professionnelles de la périnatalité et de la parentalité.' },
 ].map(collection => ({ ...collection, entries: editorialPages.filter(page => page.kind === collection.kind) }));
 const activeCollections = collections.filter(collection => collection.entries.length);
 export const hasPublicResources = activeCollections.some(collection => collection.path === '/ressources');
@@ -396,8 +458,12 @@ for (const field of [editorialTitle, editorialDescription]) {
 
 const authoredPages = [...authors.values()].filter(author => author.pagePath);
 const pages = new Map([
-  ['/blog', { title: 'Le blog Naïtéa', description: 'Conseils pour les pros de la périnatalité et de la parentalité.', body: renderListing('/blog', 'Le blog Naïtea',
-    'Des conseils pour développer et organiser son activité dans la périnatalité et la parentalité.', orderedArticles) }],
+  ...Array.from({length:Math.max(1,Math.ceil(orderedArticles.length/12))},(_,index)=>{
+    const path=index ? '/blog/page/'+(index+1) : '/blog';
+    const title='Des conseils pour faire grandir ton activité';
+    const pager = Math.ceil(orderedArticles.length/12)>1 ? `<nav aria-label="Pages d’articles" class="mag-pagination">${index>0?`<a href="${index===1?'/blog':'/blog/page/'+index}">← Page précédente</a>`:''} ${index+1<Math.ceil(orderedArticles.length/12)?`<a href="/blog/page/${index+2}">Page suivante →</a>`:''}</nav>` : '';
+    return [path,{title,collection:true,seoTitle:'Blog périnatalité et parentalité : conseils pour les pros | Naïtéa'+(index?' – page '+(index+1):''),description:'Conseils, guides pratiques et ressources pour entreprendre, organiser et développer ton activité dans la périnatalité et la parentalité avec Naïtéa.',body:renderListing(path,title,blogIntro,orderedArticles.slice(index*12,(index+1)*12),pager)}];
+  }),
   ...publishedArticles.map(article => {
     const author = authors.get(article.authorId) ?? article.author;
     const model = { ...article, author: article.authorBio ? { ...author, bio: article.authorBio } : author,
@@ -411,18 +477,19 @@ const pages = new Map([
   ...editorialPages.map(page => [page.path, { ...page, body: page.layout === 'commercial'
     ? renderCommercialPage(page, { escapeHtml, renderBlock, renderLinks, resolveLinks })
     : `<article class="blog-article">
+    ${page.toolScript === '/assets/resources/doula-tarifs.js' ? '<nav class="blog-trail" aria-label="Fil d’Ariane"><a href="/ressources">Ressources gratuites</a><span aria-current="page">Calculateur de tarifs</span></nav>' : ''}
     <h1>${escapeHtml(page.title)}</h1>
     ${page.sectionLabel ? `<p class="blog-category">${escapeHtml(page.sectionLabel)}</p>` : ''}
     ${page.introduction ? `<div class="blog-intro">${page.introduction.map(block => renderBlock(block,page.path)).join('')}</div>` : `<p class="blog-intro">${escapeHtml(page.description)}</p>`}
     ${renderCover(page.cover)}
-    ${page.toolScript === '/assets/resources/doula-revenue.js' ? renderDoulaRevenue() : page.toolScript ? '<div id="outil"></div>' : ''}
+    ${page.toolScript === '/assets/resources/doula-revenue.js' ? renderDoulaRevenue() : page.toolScript === '/assets/resources/doula-tarifs.js' ? renderDoulaTarifs() : page.toolScript ? '<div id="outil"></div>' : ''}
     ${renderSections(articleSections(page.sections), page.path)}
     ${page.toolScript === '/assets/resources/doula-revenue.js' ? renderRevenueReferences(!page.introduction) : ''}
     ${page.sections.some(section => section.blocks.some(block => block.type === 'cta' && block.destination === page.audience)) ? '' : renderCTA(page.kind === 'metier' || page.kind === 'annuaire' ? 'families' :
       page.kind === 'logiciel' || page.kind === 'fonctionnalite' ? 'professionals' : page.audience)}
     ${renderLinks('À découvrir aussi', resolveLinks(page.relatedPages, page.path))}
   </article>` }]),
-  ...activeCollections.map(collection => [collection.path, { ...collection, collection: true, body:
+  ...activeCollections.map(collection => [collection.path, { ...collection, collection: true, body: collection.path === '/ressources' ? renderResources(collection.entries) :
     `<div class="resources-hero"><h1>${escapeHtml(collection.title)}</h1><p class="blog-intro">${escapeHtml(collection.description)}</p></div>
     <ul class="resources-cards">${collection.entries.map(page => `<li><h2>${escapeHtml(page.title)}</h2>
       <p>${escapeHtml(page.description)}</p><a class="button" href="${page.path}">Ouvrir ${escapeHtml(page.title.toLowerCase())}</a></li>`).join('')}</ul>` }]),
@@ -476,8 +543,8 @@ export function editorialResponse(request, pathname, setSchema) {
     return new Response(null, { status: 308, headers: { Location: canonicalPath } });
   }
   const canonical = origin + canonicalPath;
-  const seo = metadata.render({ canonical, title: canonicalPath === '/blog' ? 'Blog périnatalité et parentalité' : editorialTitle(page), description: editorialDescription(page),
-    image: page.cover?.path, imageAlt: page.cover?.alt, imageWidth: page.cover?.width, imageHeight: page.cover?.height, type: page.slug ? 'article' : page.authorProfile ? 'profile' : 'website' });
+  const seo = metadata.render({ canonical, title: editorialTitle(page), description: editorialDescription(page),
+    image: page.cover?.path ?? page.card?.image, imageAlt: page.cover?.alt ?? (page.card?.image ? 'Aperçu de '+page.title : undefined), imageWidth: page.cover?.width ?? (page.card?.image ? 1440 : undefined), imageHeight: page.cover?.height ?? (page.card?.image ? 960 : undefined), type: page.slug ? 'article' : page.authorProfile ? 'profile' : 'website' });
   if (request.method === 'GET' && page.slug) setSchema?.(() => structuredData.articleNodes(canonical, page));
   if (request.method === 'GET' && (page.kind || page.articles || page.collection)) {
     setSchema?.(() => structuredData.editorialPageNodes(canonical, page));
@@ -490,6 +557,7 @@ export function editorialResponse(request, pathname, setSchema) {
   <meta name="viewport" content="width=device-width, initial-scale=1">
   ${seo}
   <link rel="icon" type="image/png" sizes="64x64" href="/assets/landing/optimized/favicon-transparent-64.5140cc647e86.png">
+  ${page.collection || page.articles ? '<link rel="preload" href="/assets/landing/optimized/SourceSans3-Variable-latin.28d048489901.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/assets/landing/optimized/NaiteaTitres-Semibold-latin.cae47e0310a1.woff2" as="font" type="font/woff2" crossorigin>' : ''}
   <link rel="stylesheet" href="/assets/landing/landing.css">
   <link rel="stylesheet" href="${page.layout === 'commercial' ? '/assets/landing/commercial.css' : '/assets/blog.css'}">
   ${page.kind === 'ressource' || canonicalPath === '/ressources' ? '<link rel="stylesheet" href="/assets/resources/doula-revenue.css">' : ''}
@@ -503,7 +571,7 @@ export function editorialResponse(request, pathname, setSchema) {
     </a>
     <a class="${page.layout === 'commercial' ? 'text-link' : 'blog-home'}" href="/">Découvrir Naïtea</a>
   </div></header>
-  <main id="contenu" class="${page.layout === 'commercial' ? 'commercial-main' : 'blog-main wrap'}" tabindex="-1">${page.layout === 'commercial' ? '' : collectionNavigation(canonicalPath)}${page.body}</main>
+  <main id="contenu" class="${page.layout === 'commercial' ? 'commercial-main' : page.collection || page.articles ? 'blog-main mag-main wrap' : 'blog-main article-main wrap'}" tabindex="-1">${page.body}${page.layout === 'commercial' ? '' : collectionNavigation(canonicalPath)}</main>
 </body>
 </html>`, { headers: { 'Content-Type': 'text/html; charset=utf-8' } });
 }
