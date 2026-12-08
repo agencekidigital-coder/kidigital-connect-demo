@@ -243,7 +243,13 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
 <link rel="stylesheet" href="/assets/billing-demo.css">
 <script src="/assets/berceau-workspace.js"></script>
 <script src="/assets/review-assistant.js"></script>
-<script src="/assets/platform-tools.js"></script>
+<script src="/assets/brand-tools.js"></script><script src="/assets/brand-workspace.js"></script><script src="/assets/gift-template.js"></script>
+<script src="/assets/photo-catalog.js"></script>
+<script src="/assets/gift-studio.js"></script>
+<script src="/assets/gift-canvas-controls.js"></script><script src="/assets/gift-studio-editor.js"></script>
+<link rel="stylesheet" href="/assets/gift-template.css">
+<link rel="stylesheet" href="/assets/gift-studio.css">
+<script src="/assets/platform-tools.js"></script><script src="/assets/gift-publication.js"></script>
 <script src="/assets/image-cropper.js"></script>
 <link rel="stylesheet" href="/assets/image-cropper.css">
 <script src="/assets/platform-ui.js"></script>
@@ -281,7 +287,7 @@ const giftPreviewHash = Array.from(location.hash).reduce((h, c) => Math.imul(h ^
 const naiteaStorageKey = giftPreviewMode ? 'naitea-gift-preview-' + giftPreviewHash : 'kidigital-connect-v1';
 let state;try{const raw=localStorage.getItem(naiteaStorageKey);berceauExistingWorkspace=!!raw;state=raw?{...structuredClone(defaults),...JSON.parse(raw)}:structuredClone(defaults)}catch(e){state=JSON.parse(JSON.stringify(defaults))}
 let naiteaStorageWarning=false;
-const save=()=>{try{localStorage.setItem(naiteaStorageKey,JSON.stringify(state));return true}catch(e){if(!naiteaStorageWarning){naiteaStorageWarning=true;queueMicrotask(()=>toast('Enregistrement local impossible : télécharge ton visuel avant de fermer cet onglet.'))}return false}};
+const save=()=>{try{if(globalThis.NaiteaBrandTools&&state.brand)state.brand.fontAssets=NaiteaBrandTools.assets(state.brand,state.v9?.customFonts||[]);localStorage.setItem(naiteaStorageKey,JSON.stringify(state));if(globalThis.NaiteaBrandTools)globalThis.dispatchEvent(new CustomEvent('naitea:brand-save'));return true}catch(e){if(!naiteaStorageWarning){naiteaStorageWarning=true;queueMicrotask(()=>toast('Enregistrement local impossible : télécharge ton visuel avant de fermer cet onglet.'))}return false}};
 let page='dashboard',mode='pro',eventTab='upcoming',familyQuery='',parentFilter='Tous',parentSearch='',commChannel='instagram',commEvent='e1',editorDraft='',modalName='',panelEvent=null;
 
 const brandDefaults={third:'#dcebe4',titleFont:'Playfair Display',bodyFont:'Nunito',name:'Le Cocon de Camille',accent:'#8f79bc',secondary:'#f4c7d6',text:'#402f57',font:'rounded',logo:'',photo:''};
@@ -727,7 +733,7 @@ const v7Demos=[{id:'stock-1',name:'Parent & bébé · Cocon',data:v7Art('cocon',
 let v7MediaTab='kidigital',v7Category='Toutes',v7AgendaFormat='post',v7AgendaMonth=(upcoming()[0]?.date||daysFromNow(0)).slice(0,7),v7AgendaTitle='Les rendez-vous du mois',v7AgendaNote='Des moments doux à partager ensemble',v7AgendaStyle='rose',v7CommunityFilter='Tous';
 function v7MediaList(){return [...v7Demos,...state.v7Stock]}
 function v7MediaCard(m,shared){return `<div class="card v7-media-card"><img src="${esc(m.data)}" alt="${esc(m.name)}"><div class="v7-media-pad"><strong>${esc(m.name)}</strong><p class="fine">${esc(m.category||'Photos')} · ${esc(m.license||'Droits à vérifier')}</p><div class="v7-actions"><button class="btn secondary tiny" data-v7="use-stock" data-id="${esc(m.id)}">Utiliser dans le studio</button>${shared?`<button class="btn secondary tiny" data-v7="remove-stock" data-id="${esc(m.id)}">Retirer</button>`:''}</div></div></div>`}
-function v7Phototheque(){let list=v7MediaList().filter(m=>v7Category==='Toutes'||m.category===v7Category);return `${pagehead('Ressources visuelles','Photothèque Naïtéa 🌷','Une sélection mise à disposition par Naïtéa, distincte des photos privées des accompagnantes.',`<button class="btn secondary" data-nav="medias">Voir mes photos personnelles</button>`)}<div class="v7-panel card"><h3>Ajouter des visuels à la photothèque (mode administratrice · démo)</h3><p class="subtitle">Dépose uniquement des images pour lesquelles tu as le droit de les redistribuer aux utilisatrices. Cette démo partage les photos dans ton navigateur seulement, pas entre plusieurs comptes.</p><div class="v7-form-row"><label class="btn">+ Ajouter des photos<input id="v7StockUpload" type="file" accept="image/png,image/jpeg,image/webp" multiple hidden></label><div class="field"><label>Catégorie des nouveaux visuels</label><select id="v7StockCategory">${['Maman & bébé','Portage','Ateliers','Allaitement','Grossesse','Post-partum','Autre'].map(c=>`<option>${c}</option>`).join('')}</select></div><div class="field"><label>Licence / autorisation</label><select id="v7StockLicense"><option>Création personnelle · redistribution autorisée</option><option>Licence commerciale avec redistribution autorisée</option><option>Autorisation écrite du titulaire des droits</option></select></div></div></div><div class="pilltabs" style="margin:20px 0">${['Toutes','Maman & bébé','Portage','Ateliers','Allaitement','Grossesse','Post-partum','Autre'].map(c=>`<button data-v7="category" data-val="${c}" class="${v7Category===c?'active':''}">${c}</button>`).join('')}</div><div class="v7-media-grid">${list.map(m=>v7MediaCard(m,!m.id.startsWith('stock-'))).join('')||'<p>Aucune image dans cette catégorie.</p>'}</div>`}
+function v7Phototheque(){let list=v7MediaList().filter(m=>v7Category==='Toutes'||m.category===v7Category);return `${pagehead('Ressources visuelles','Photothèque Naïtéa 🌷','Une sélection mise à disposition par Naïtéa, distincte des photos privées des accompagnantes.',`<button class="btn secondary" data-nav="medias">Voir mes photos personnelles</button>`)}<div class="v7-panel card"><h3>Ajouter des visuels à la photothèque (mode administratrice · démo)</h3><p class="subtitle">Dépose uniquement des images pour lesquelles tu as le droit de les redistribuer aux utilisatrices. Cette démo partage les photos dans ton navigateur seulement, pas entre plusieurs comptes.</p><div class="v7-form-row"><label class="btn">+ Ajouter des photos<input id="v7StockUpload" type="file" accept="image/png,image/jpeg,image/webp" multiple hidden></label><div class="field"><label>Catégorie des nouveaux visuels</label><select id="v7StockCategory">${['Maman & bébé','Portage','Ateliers','Allaitement','Grossesse','Post-partum','Autre'].map(c=>`<option>${c}</option>`).join('')}</select></div><div class="field"><label>Licence / autorisation</label><select id="v7StockLicense"><option>Création personnelle · redistribution autorisée</option><option>Licence commerciale avec redistribution autorisée</option><option>Autorisation écrite du titulaire des droits</option></select></div></div></div><div class="pilltabs" style="margin:20px 0">${[...new Set(['Toutes',...NaiteaPhotos.map(p=>p.category),'Maman & bébé','Portage','Ateliers','Allaitement','Grossesse','Post-partum','Autre'])].map(c=>`<button data-v7="category" data-val="${c}" class="${v7Category===c?'active':''}">${c}</button>`).join('')}</div><div class="v7-media-grid">${list.map(m=>v7MediaCard(m,!m.id.startsWith('stock-'))).join('')||'<p>Aucune image dans cette catégorie.</p>'}</div>`}
 function v7MonthEvents(){return state.events.filter(e=>e.date?.slice(0,7)===v7AgendaMonth).sort((a,b)=>a.date.localeCompare(b.date)||a.time.localeCompare(b.time))}
 function v7MonthName(){return new Intl.DateTimeFormat('fr-FR',{month:'long',year:'numeric'}).format(new Date(v7AgendaMonth+'-02T12:00:00'))}
 function v7Agenda(){let ev=v7MonthEvents();return `${pagehead('Studio créatif','Agenda du mois & flyers 🗓️','Transforme tes ateliers en une publication ou un flyer A4, avec les dates reprises automatiquement.',`<button class="btn secondary" data-nav="ateliers">Gérer mes ateliers</button>`)}<div class="v7-agenda-layout"><div class="card"><h3>Personnaliser mon agenda</h3><div class="field"><label>Mois</label><input id="v7Month" type="month" value="${esc(v7AgendaMonth)}"></div><div class="field"><label>Titre du visuel</label><input id="v7AgendaTitle" value="${esc(v7AgendaTitle)}"></div><div class="field"><label>Petite phrase</label><textarea id="v7AgendaNote" rows="2">${esc(v7AgendaNote)}</textarea></div><div class="field"><label>Format</label><div class="v7-choices">${[['post','Post Instagram'],['story','Story'],['flyer','Flyer A4']].map(([k,l])=>`<button class="${v7AgendaFormat===k?'chosen':''}" data-v7="agenda-format" data-val="${k}">${l}</button>`).join('')}</div></div><div class="field"><label>Ambiance</label><div class="v7-choices">${[['rose','Vieux rose'],['sauge','Sauge'],['prune','Prune']].map(([k,l])=>`<button class="${v7AgendaStyle===k?'chosen':''}" data-v7="agenda-style" data-val="${k}">${l}</button>`).join('')}</div></div><p class="fine">${ev.length} atelier${ev.length>1?'s':''} trouvé${ev.length>1?'s':''} en ${v7MonthName()}. ${ev.length>8?'Le visuel affiche les 8 premiers.':''}</p><button class="btn full" data-v7="download-agenda">${ic('download','s')} Télécharger ${v7AgendaFormat==='flyer'?'le flyer PNG A4':'le visuel PNG'}</button><button class="btn secondary full" style="margin-top:9px" data-v7="agenda-caption">Préparer la légende de l’agenda</button></div><div class="card v7-preview-wrap"><canvas id="v7AgendaCanvas" width="700" height="700" aria-label="Aperçu de l’agenda du mois"></canvas><p class="fine">Les publications et flyers sont générés localement. Aucun envoi automatique vers Instagram ou Facebook.</p></div></div>`}
@@ -2472,9 +2478,8 @@ state.v7Stock = state.v7Stock.filter(
     !String(m.data).startsWith("data:image/svg") && !m.id.startsWith("stock-"),
 );
 v7MediaList = function () {
-  return [...state.v7Stock, ...state.media].filter(
-    (m) => !String(m.data).startsWith("data:image/svg"),
-  );
+  const seen=new Set();
+  return [...NaiteaPhotos.map(p=>({id:'stock-naitea-'+p.id,name:p.name,data:p.src,category:p.category,license:'Photo illustrative sous licence · Naïtea'})),...state.v7Stock,...state.media].filter(m=>{if(String(m.data).startsWith('data:image/svg')||seen.has(m.data))return false;seen.add(m.data);return true;});
 };
 const v9DesignerTemplate = v8DesignTemplate;
 v8DesignTemplate = function (kind) {
@@ -3921,7 +3926,7 @@ marque = function () {
     <section class="card"><h3>Couleurs</h3><div class="grid2">${v5ColorField("accent", "Principale")}${v5ColorField("secondary", "Secondaire")}${v5ColorField("third", "Fond")}${v5ColorField("text", "Texte")}</div><div class="v10-brand-swatches">${["accent", "secondary", "third", "text"].map(k => `<span style="background:${esc(b[k])}"></span>`).join("")}</div></section>
     <section class="card"><h3>Polices</h3>${v10FontControl(b.titleFont, "titleFont", "Titres")}${v10FontControl(b.bodyFont, "bodyFont", "Textes")}<div class="v10-font-sample"><strong style="font-family:${esc(JSON.stringify(b.titleFont || "Lora"))}">${esc(b.name || "Ma marque")}</strong><p style="font-family:${esc(JSON.stringify(b.bodyFont || "DM Sans"))}">Ateliers et accompagnements pour les familles.</p></div><p class="fine">Le catalogue complet et tes polices importées sont disponibles dans le sélecteur.</p><label class="btn secondary full">Importer une police libre<input id="v10BrandFontUpload" type="file" accept=".ttf,.otf,.woff,.woff2" hidden></label></section>
     <section class="card v10-brand-pictograms"><div class="v8-toolbar"><h3>Pictogrammes</h3><label class="btn secondary">Ajouter des pictogrammes<input id="v10BrandPictograms" type="file" accept="image/png,image/webp,image/jpeg" multiple hidden></label></div><div class="v10-pictograms">${b.pictograms.map(p => `<article><div class="v10-checkerboard"><img src="${esc(p.src)}" alt="${esc(p.name)}"></div><span>${esc(p.name)}</span><div class="v8-toolbar"><button type="button" class="btn secondary small" data-v10="insert-picto" data-id="${esc(p.id)}">Insérer dans le studio</button><button type="button" class="btn ghost small" data-v10="remove-picto" data-id="${esc(p.id)}" aria-label="Supprimer ${esc(p.name)}">${ic("trash", "s")}</button></div></article>`).join("") || '<p class="fine">Ajoute tes pictogrammes pour les réutiliser dans les créations.</p>'}</div></section>
-    </div><p class="v9-privacy">Les fichiers de ta charte restent dans ce navigateur de démonstration. Les nouveaux modèles utilisent ces couleurs et polices ; les créations déjà enregistrées sont conservées.</p></section>`;
+    </div><p class="v9-privacy">Ta charte est réutilisée dans le studio de communication et les nouveaux bons cadeaux. Pour une carte existante, « Appliquer ma charte » conserve sa composition.</p></section>`;
 };
 async function v10ImportBrandFont(file) {
   if (!file || file.size > 2_000_000 || !/\.(woff2?|ttf|otf)$/i.test(file.name)) throw Error("Choisis une police de moins de 2 Mo.");
@@ -4859,6 +4864,9 @@ render = function () {
     document.getElementById("app").innerHTML = billingDemo.page();
   } else billingRenderBase();
 };
+NaiteaBrandTools.assets(state.brand,state.v9.customFonts);
+state.brand.fontAssets=NaiteaBrandTools.assets(state.brand,state.v9.customFonts);
+
 const platform = NaiteaPlatform.create({
   nextDate: id => v9NextAvailable(id), slots: (id, date) => v8Slots(id, date),
   getState: () => state, esc, ic, save, toast, uid, money, demo: v8Demo,
@@ -4871,6 +4879,7 @@ const platform = NaiteaPlatform.create({
     v10GoogleError = ''; save();
   },
   currentBooking: () => ({ offerId: v8BookingOffer, date: v8BookingDate, time: v8BookingSlot }),
+  onAuthChange: callback => berceauAuthClient?.auth.onAuthStateChange(callback)?.data?.subscription,
   getAccessToken: async () => { if (!berceauAuthClient) return ''; const { data } = await berceauAuthClient.auth.getSession(); return data.session?.access_token || ''; },
 });
 const platformEventFormBase = v5EventForm;

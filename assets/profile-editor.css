@@ -21,3 +21,5 @@
 .naitea-profile-conflict{margin:24px 0;overflow-wrap:anywhere}
 .naitea-profile-conflict button{margin:8px 12px 8px 0}
 @media(max-width:1100px){.naitea-profile-workspace-grid{grid-template-columns:minmax(0,1fr)}.naitea-profile-live{position:static}}
+.naitea-profile-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:22px 0 28px;border-bottom:1px solid #e7d6c8;padding-bottom:15px}.naitea-profile-workspace .naitea-profile-tabs button{font-size:16px;background:#fffaf3!important;color:#590425!important}.naitea-profile-workspace .naitea-profile-tabs button[aria-pressed=true]{background:#ede0d9!important;border-color:#b78f9a!important;color:#590425!important}.naitea-profile-workspace [hidden]{display:none!important}.naitea-profile-brand,.naitea-profile-import{min-width:0}.naitea-profile-brand .v10-brand-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.naitea-profile-brand input{max-width:100%}.naitea-profile-workspace-grid:has(.naitea-profile-live[hidden]){grid-template-columns:1fr}
+@media(max-width:700px){.naitea-profile-tabs button{padding:10px;font-size:14px;flex:1 1 43%}.naitea-profile-brand .v10-brand-grid{grid-template-columns:1fr}}

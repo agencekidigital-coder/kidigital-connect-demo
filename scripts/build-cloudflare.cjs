@@ -45,7 +45,7 @@ function build() {
     fs.copyFileSync(path.join(ROOT,'node_modules','xlsx',src),path.join(vendor,dest));files.push('assets/vendor/'+dest);
   }
   const extra = '<link rel="stylesheet" href="/assets/cohort-access.css"><script src="/assets/cohort-access.js" defer></script><link rel="stylesheet" href="/assets/beta-guide.css"><script src="/assets/beta-guide.js"></script><link rel="stylesheet" href="/assets/beta-preview.css"><link rel="stylesheet" href="/assets/pro-workspace.css"><link rel="stylesheet" href="/assets/pro-finance.css"><script src="/assets/beta-setup.js" defer></script><script src="/assets/beta-preview.js" defer></script><link rel="stylesheet" href="/assets/profile-editor.css"><link rel="stylesheet" href="/assets/offer-description.css"><script src="/assets/offer-description.js"></script><script src="/assets/professional-page.js"></script><script src="/assets/profile-editor.js"></script><script src="/assets/profile-workspace.js"></script><script src="/assets/workspace-panels.js"></script><script src="/assets/workshop-drafting.js"></script><script src="/assets/pro-workshops.js"></script><script src="/assets/family-import.js"></script><script src="/assets/family-billing-address.js"></script><script src="/assets/pro-families.js"></script><link rel="stylesheet" href="/assets/whatsapp.css"><script src="/assets/whatsapp.js"></script><script src="/assets/pro-appointments.js"></script><script src="/assets/pro-services.js"></script><script src="/assets/pro-notifications.js"></script><script src="/assets/pro-manual-receipts.js"></script><link rel="stylesheet" href="/assets/pro-invoices.css"><script src="/assets/billing-tax-references.js"></script><script src="/assets/invoice-automation.js"></script><script src="/assets/pro-invoices.js"></script><script src="/assets/finance-period.js"></script><script src="/assets/pro-finance.js"></script>';
-  for (const file of ['confidentialite-rgpd.html','mes-donnees.html','connexion.html', 'bienvenue.html', 'compte.html', 'parametres-facturation.html', 'parametres-reservations.html', 'parametres-agenda.html', 'mes-ateliers.html', 'invitation.html', 'administration.html', 'apercu-familles.html']) {
+  for (const file of ['bon-cadeau.html','confidentialite-rgpd.html','mes-donnees.html','connexion.html', 'bienvenue.html', 'compte.html', 'parametres-facturation.html', 'parametres-reservations.html', 'parametres-agenda.html', 'mes-ateliers.html', 'invitation.html', 'administration.html', 'apercu-familles.html']) {
     let html = fs.readFileSync(path.join(ROOT, file), 'utf8');
     if(file==='connexion.html')html=html.replace('</head>','<script src="/assets/beta-setup.js" defer></script></head>');
     if(['bienvenue.html','compte.html','mes-ateliers.html'].includes(file))html=html.replace('</head>','<link rel="stylesheet" href="/assets/cohort-access.css"><script src="/assets/cohort-access.js" defer></script><link rel="stylesheet" href="/assets/beta-preview.css"><script src="/assets/beta-setup.js" defer></script></head>');
@@ -64,8 +64,10 @@ function build() {
   const workspacePanels=NaiteaWorkspacePanels.install({showModal,closeModal});
   if(workspacePanels){showModal=workspacePanels.show;closeModal=workspacePanels.close;}
   const privateWorkshopRender = render;
+  const privateBrand=NaiteaBrandWorkspace.create({getState:()=>state,save,resetHistory:()=>{v10BrandHistory=[];},render:()=>dispatchEvent(new CustomEvent('naitea:brand-loaded')),restoreFont:f=>{if(!state.v9.customFonts.some(x=>x.family===f.family))state.v9.customFonts.push({family:f.family,data:f.src});if(!v9Catalog.some(x=>x.family===f.family))v9Catalog.push({family:f.family,weights:[400]});}});
   const privateWorkshops = NaiteaProWorkshops.create({
     tools: NaiteaPlatformTools, getClient: () => berceauAuthClient,
+    getState:()=>state,save, brand:privateBrand, brandPage:()=>marque(),importPage:()=>siteImporter.screen(),
     isPage: () => mode === 'pro' && !v8Shared && !platform.giftShopMode() && ['ateliers','dashboard','personnaliser','profil'].includes(page),
     page: () => page, calendarState: () => ({date:v8CalDate,view:v8CalView}),
     render: () => render(), formHtml: e => platform.eventForm(platformEventFormBase(e),e),
@@ -74,6 +76,7 @@ function build() {
   });
   const privateFamilies = NaiteaProFamilies.create({getClient: () => berceauAuthClient, isPage: () => mode === 'pro' && !v8Shared && !platform.giftShopMode() && page === 'familles',openBooking: (f,id) => privateWorkshops.openFamilyBooking(f,id)});
   const privateServices = NaiteaProServices.create({getClient: () => berceauAuthClient, isPage: () => mode === 'pro' && !v8Shared && !platform.giftShopMode() && ['offers','rendezvous'].includes(page),page: () => page,go: to => navigate(to),formHtml: offer => v6OfferForm(offer),createWorkshop:()=>privateWorkshops.createWorkshop(),openWorkshop:id=>privateWorkshops.openWorkshop(id)});
+  siteImporter.setWriter((offers,ids)=>privateServices.importReviewed(offers,ids));
   const privateNotifications = NaiteaProNotifications.create({
     getClient: () => berceauAuthClient,
     isWorkspace: () => mode === 'pro' && !v8Shared && !platform.giftShopMode(),
