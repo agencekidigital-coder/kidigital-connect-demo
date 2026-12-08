@@ -555,3 +555,17 @@ test('gift model links use a dedicated script-only local page that is embeddable
  const head=await request('/bon-cadeau.html',{},'HEAD');assert.equal(head.status,200);assert.equal(await head.text(),'');assert.equal((await request('/bon-cadeau.html',{},'POST')).status,405);
  const pro=await request('/pro');assert.match(pro.headers.get('Content-Security-Policy'),/frame-ancestors 'self'/);
 });
+
+// The production Worker must dispatch writes to the authenticated handler, not its static GET/HEAD guard.
+test('gift model publication POST reaches authentication and payload guards while setup and static writes stay closed',async()=>{
+ const env={NAITEA_AUTH_ENABLED:'true',NAITEA_COHORT_ACCESS_ENABLED:'true',NAITEA_GIFT_MODELS_ENABLED:'true',SUPABASE_URL:'https://exampleproject.supabase.co',SUPABASE_PUBLISHABLE_KEY:'sb_publishable_'+'p'.repeat(30)};
+ assert.deepEqual(await(await request('/api/gift-models',{})).json(),{available:false});
+ assert.equal((await request('/api/gift-models',{},'POST')).status,423);
+ assert.deepEqual(await(await request('/api/gift-models',env)).json(),{available:true});
+ const anonymous=await request('/api/gift-models',env,'POST');assert.equal(anonymous.status,401);assert.equal((await anonymous.json()).code,'AUTH_REQUIRED');
+ const send=(origin,body)=>worker.fetch(new Request('https://naitea-beta.example/api/gift-models',{method:'POST',headers:{Origin:origin,Authorization:'Bearer a.a.a','Content-Type':'application/json'},body:JSON.stringify(body)}),environment(env),{waitUntil(){}});
+ const foreign=await send('https://other.example',{});assert.equal(foreign.status,403);assert.equal((await foreign.json()).code,'INVALID_REQUEST');
+ const malformed=await send('https://naitea-beta.example',{action:'publish',document:{},revision:null});assert.equal(malformed.status,400);assert.equal((await malformed.json()).code,'GIFT_INVALID');
+ const setup=await request('/api/gift-models',{...env,NAITEA_BETA_SETUP_ONLY:'true'},'POST');assert.equal(setup.status,423);assert.equal((await setup.json()).code,'BETA_PREPARATION_ONLY');
+ assert.equal((await request('/pro',env,'POST')).status,405);
+});
