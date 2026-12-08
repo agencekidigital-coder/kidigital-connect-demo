@@ -42,3 +42,18 @@
   .revenue-results dl div { padding-block: 3pt; }
   .blog-article:has(.revenue-tool) > section:not(.revenue-tool), .blog-article:has(.revenue-tool) > .blog-cta { display: none; }
 }
+
+.tariff-fields{min-width:0;display:grid;gap:16px;align-content:start}
+.tariff-tool fieldset>p{font-size:.9rem;margin:0 0 .7rem}
+.tariff-primary dd{font-size:clamp(1.4rem,4vw,2.4rem)}
+.tariff-timebar{height:15px;display:flex;border-radius:8px;overflow:hidden;background:#e8ccd5}
+.tariff-timebar span{min-width:0;flex-basis:0}
+.tariff-timebar span:nth-child(1),.tariff-legend li:nth-child(1) .tariff-dot{background:#832650}
+.tariff-timebar span:nth-child(2),.tariff-legend li:nth-child(2) .tariff-dot{background:#c66a4d}
+.tariff-timebar span:nth-child(3),.tariff-legend li:nth-child(3) .tariff-dot{background:#ab5c93}
+.tariff-legend{list-style:none;padding:0;margin:.6rem 0}
+.tariff-legend li{display:flex;align-items:center;gap:.45rem}
+.tariff-legend strong{margin-inline-start:auto}
+.tariff-dot{width:.65rem;height:.65rem;border-radius:50%;flex:none}
+.tariff-print-date{display:none}
+@media print{.tariff-print-date{display:block}.tariff-fields{display:block}.tariff-fields fieldset{break-inside:avoid}.tariff-tool fieldset{margin-bottom:8px}.tariff-timebar{print-color-adjust:exact}}

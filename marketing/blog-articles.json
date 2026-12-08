@@ -783,6 +783,12 @@
           },
           [
             "Ton objectif n'est pas simplement de remplir ton agenda, mais de construire une activité viable dans la durée."
+          ],
+          [
+            {
+              "anchor": "Apprends à fixer tes tarifs de doula.",
+              "url": "/blog/comment-fixer-ses-tarifs-doula"
+            }
           ]
         ]
       },
@@ -1243,6 +1249,12 @@
           ],
           [
             "Ton tarif doit tenir compte de la durée réelle de ton intervention, du temps de préparation, des déplacements et des éventuels frais de matériel."
+          ],
+          [
+            {
+              "anchor": "Calcule le tarif minimum de tes accompagnements.",
+              "url": "/ressources/calculateur-tarifs-doula"
+            }
           ]
         ]
       },
@@ -1737,5 +1749,810 @@
         }
       ]
     }
+  },
+  {
+    "slug": "comment-fixer-ses-tarifs-doula",
+    "title": "Comment fixer ses tarifs quand on est doula en 2027 ? Le guide pour vivre de ton activité",
+    "description": "Une méthode pas à pas pour chiffrer tes charges, valoriser ton temps de travail et fixer le prix de tes accompagnements.",
+    "seoTitle": "Comment fixer ses tarifs quand on est doula en 2027 ?",
+    "seoDescription": "Quels tarifs pratiquer en tant que doula ? Calcule le prix de tes accompagnements, anticipe tes charges et découvre notre calculateur gratuit.",
+    "category": "entreprendre",
+    "authorId": "laureen-deman",
+    "date": "2026-12-08",
+    "published": true,
+    "cover": {
+      "path": "/assets/blog/comment-fixer-ses-tarifs-doula/entrepreneuse-carnet-ordinateur-1200.webp",
+      "width": 1200,
+      "height": 675,
+      "alt": "Une femme à lunettes travaille avec un carnet devant un ordinateur portable.",
+      "credit": {
+        "name": "Andrea Piacquadio",
+        "source": "https://www.pexels.com/photo/3784295/",
+        "license": "https://www.pexels.com/license/"
+      },
+      "variants": [
+        {
+          "path": "/assets/blog/comment-fixer-ses-tarifs-doula/entrepreneuse-carnet-ordinateur-400.webp",
+          "width": 400
+        },
+        {
+          "path": "/assets/blog/comment-fixer-ses-tarifs-doula/entrepreneuse-carnet-ordinateur-768.webp",
+          "width": 768
+        }
+      ]
+    },
+    "sections": [
+      {
+        "heading": null,
+        "blocks": [
+          [
+            "Tu as suivi ta formation, imaginé tes accompagnements, créé ton identité visuelle… Mais au moment de fixer tes tarifs, c'est le grand flou."
+          ],
+          [
+            "Est-ce que 60 € pour un accompagnement, c'est trop cher ? Est-ce que les familles seront prêtes à payer 80 € ? Comment proposer des tarifs accessibles sans mettre en difficulté ton activité ?"
+          ],
+          [
+            "Lorsqu'on exerce un métier de cœur comme celui de doula, parler d'argent n'est pas toujours évident. Pourtant, prendre soin des familles ne devrait pas se faire au détriment de ton propre équilibre financier."
+          ],
+          [
+            "Dans ce guide, découvre comment construire une grille tarifaire cohérente, prendre en compte tes charges et définir des prix qui te permettront de développer une activité pérenne."
+          ]
+        ]
+      },
+      {
+        "heading": "Quel est le tarif d'une doula en France ?",
+        "blocks": [
+          [
+            "Il n'existe pas de grille tarifaire officielle commune à toutes les doulas. Chaque professionnelle détermine ses tarifs selon ses prestations, son expérience, sa localisation et son modèle économique."
+          ],
+          [
+            "L'association Doulas de France donne un repère de 40 à 100 € par rencontre. Il s'agit d'une indication, et non d'un tarif recommandé ou d'une moyenne nationale officielle."
+          ],
+          [
+            "Le prix varie notamment selon :"
+          ],
+          {
+            "items": [
+              [
+                "La durée de l'accompagnement."
+              ],
+              [
+                "L'expérience et les formations de la professionnelle."
+              ],
+              [
+                "Les déplacements nécessaires."
+              ],
+              [
+                "Le matériel utilisé."
+              ],
+              [
+                "La localisation géographique."
+              ],
+              [
+                "Le suivi proposé entre les rendez-vous."
+              ],
+              [
+                "Le format individuel ou collectif."
+              ]
+            ]
+          },
+          [
+            "Voici quelques exemples fictifs de tarifs pour illustrer différentes offres."
+          ],
+          {
+            "columns": [
+              "Prestation",
+              "Exemple de tarif"
+            ],
+            "rows": [
+              [
+                "Accompagnement prénatal individuel",
+                "75 €"
+              ],
+              [
+                "Accompagnement postnatal à domicile",
+                "85 €"
+              ],
+              [
+                "Accompagnement en visioconférence",
+                "55 €"
+              ],
+              [
+                "Atelier collectif autour de la parentalité",
+                "25 € par personne"
+              ],
+              [
+                "Cercle de futures mamans",
+                "20 € par personne"
+              ],
+              [
+                "Parcours de quatre accompagnements",
+                "300 €"
+              ]
+            ]
+          },
+          [
+            "Ces exemples ne constituent pas une étude de marché. Tes propres tarifs devront tenir compte de tes charges, de ton temps de travail et des familles que tu souhaites accompagner."
+          ]
+        ]
+      },
+      {
+        "heading": "1. Définis le revenu dont tu as besoin",
+        "blocks": [
+          [
+            "Avant de regarder les prix pratiqués par les autres doulas, commence par te poser une question essentielle : combien souhaites-tu gagner chaque mois ?"
+          ],
+          [
+            "Peut-être souhaites-tu développer une activité complémentaire. Peut-être souhaites-tu en vivre à temps plein."
+          ],
+          [
+            "Tes objectifs peuvent être très différents :"
+          ],
+          {
+            "items": [
+              [
+                "500 € par mois en complément d'une autre activité."
+              ],
+              [
+                "1 500 € par mois pour développer ton indépendance financière."
+              ],
+              [
+                "2 000 € par mois pour vivre pleinement de ton métier."
+              ]
+            ]
+          },
+          [
+            "Attention : ton chiffre d'affaires ne correspond pas à ton revenu disponible."
+          ],
+          [
+            "Une partie de tes recettes servira à régler tes cotisations sociales, tes frais professionnels et les autres dépenses nécessaires au fonctionnement de ton entreprise."
+          ],
+          [
+            "Si tu ne sais pas encore quel chiffre d'affaires viser, utilise notre simulateur gratuit de revenus pour doula."
+          ],
+          {
+            "type": "cta",
+            "path": "/ressources/calculateur-tarifs-doula",
+            "label": "Calculer mon tarif minimum"
+          }
+        ]
+      },
+      {
+        "heading": "2. Identifie toutes tes charges professionnelles",
+        "blocks": [
+          {
+            "type": "image",
+            "image": {
+              "path": "/assets/blog/logiciel-gestion-perinatalite-definition/suivi-activite-tableau-et-carnet-1200.webp",
+              "width": 1200,
+              "height": 675,
+              "alt": "Une main écrit à côté d’un ordinateur et de graphiques imprimés.",
+              "credit": {
+                "name": "Lukas Blazek",
+                "source": "https://www.pexels.com/photo/669615/",
+                "license": "https://www.pexels.com/license/"
+              },
+              "variants": [
+                {
+                  "path": "/assets/blog/logiciel-gestion-perinatalite-definition/suivi-activite-tableau-et-carnet-400.webp",
+                  "width": 400
+                },
+                {
+                  "path": "/assets/blog/logiciel-gestion-perinatalite-definition/suivi-activite-tableau-et-carnet-768.webp",
+                  "width": 768
+                }
+              ]
+            }
+          },
+          [
+            "Quand on débute, on pense souvent aux dépenses les plus visibles. Pourtant, de nombreux petits frais peuvent rapidement s'accumuler."
+          ]
+        ]
+      },
+      {
+        "heading": "Les charges fixes",
+        "level": 3,
+        "blocks": [
+          [
+            "Ce sont les dépenses que tu dois prévoir même lorsque ton agenda n'est pas rempli :"
+          ],
+          {
+            "items": [
+              [
+                "Assurance responsabilité civile professionnelle."
+              ],
+              [
+                "Location d'un cabinet."
+              ],
+              [
+                "Abonnement téléphonique et internet professionnel."
+              ],
+              [
+                "Site internet et nom de domaine."
+              ],
+              [
+                "Logiciels de gestion."
+              ],
+              [
+                "Communication et publicité."
+              ],
+              [
+                "Formations continues et supervision."
+              ],
+              [
+                "Cotisation foncière des entreprises, lorsqu'elle est due."
+              ]
+            ]
+          }
+        ]
+      },
+      {
+        "heading": "Les charges variables",
+        "level": 3,
+        "blocks": [
+          [
+            "Elles évoluent selon le nombre et la nature de tes accompagnements :"
+          ],
+          {
+            "items": [
+              [
+                "Carburant et déplacements."
+              ],
+              [
+                "Stationnement."
+              ],
+              [
+                "Matériel consommable."
+              ],
+              [
+                "Supports remis aux familles."
+              ],
+              [
+                "Location ponctuelle d'une salle."
+              ],
+              [
+                "Frais liés aux moyens de paiement."
+              ]
+            ]
+          },
+          [
+            "Il est important de les identifier pour éviter qu'une prestation apparemment rentable ne te coûte finalement plus cher que prévu."
+          ]
+        ]
+      },
+      {
+        "heading": "3. Anticipe tes cotisations sociales",
+        "blocks": [
+          [
+            "Si tu exerces sous le régime de la micro-entreprise, tes cotisations sociales sont généralement calculées sur ton chiffre d'affaires encaissé."
+          ],
+          [
+            "En 2026, pour une activité libérale non réglementée relevant du micro-BNC, les taux de référence sont :"
+          ],
+          {
+            "columns": [
+              "Prélèvement",
+              "Taux de référence 2026"
+            ],
+            "rows": [
+              [
+                "Cotisations sociales",
+                "25,6 %"
+              ],
+              [
+                "Contribution à la formation professionnelle",
+                "0,2 %"
+              ],
+              [
+                "Total retenu dans notre exemple",
+                "25,8 %"
+              ]
+            ]
+          },
+          [
+            "Ainsi, sur un accompagnement facturé 100 € hors TVA, il te reste environ 74,20 € après ces prélèvements, avant tes autres dépenses et ton impôt sur le revenu."
+          ],
+          [
+            "Ces taux doivent être adaptés à ta situation et vérifiés pour l'année 2027, notamment si tu bénéficies d'un dispositif comme l'ACRE ou si ton activité relève d'une autre catégorie."
+          ],
+          [
+            "Contrairement à certains autres régimes, tu ne déduis pas tes dépenses professionnelles réelles de ton chiffre d'affaires pour calculer tes cotisations micro-sociales."
+          ]
+        ]
+      },
+      {
+        "heading": "4. Ne facture pas uniquement le temps passé avec les familles",
+        "blocks": [
+          [
+            "C'est l'une des erreurs les plus fréquentes lorsqu'on fixe ses tarifs."
+          ],
+          [
+            "Un accompagnement de 1 h 30 ne représente pas nécessairement 1 h 30 de travail."
+          ],
+          [
+            "Prenons l'exemple d'un rendez-vous à domicile."
+          ],
+          {
+            "columns": [
+              "Temps consacré",
+              "Durée"
+            ],
+            "rows": [
+              [
+                "Accompagnement de la famille",
+                "1 h 30"
+              ],
+              [
+                "Déplacements aller-retour",
+                "30 min"
+              ],
+              [
+                "Préparation et suivi",
+                "15 min"
+              ],
+              [
+                "Temps de travail réel",
+                "2 h 15"
+              ]
+            ]
+          },
+          [
+            "Si tu factures cette prestation 60 €, il te reste 44,52 € après les prélèvements estimés à 25,8 %."
+          ],
+          [
+            "Avec 5 € de frais directs supplémentaires, il te reste 39,52 €, soit environ 17,56 € par heure réellement consacrée à cette prestation."
+          ],
+          [
+            "Et ce montant ne tient pas encore compte de tes charges fixes ni de ton impôt."
+          ],
+          [
+            "C'est pourquoi chaque tarif doit intégrer l'ensemble du temps nécessaire à l'accompagnement."
+          ]
+        ]
+      },
+      {
+        "heading": "5. Calcule ton tarif horaire minimum",
+        "blocks": [
+          [
+            "Pour construire une activité viable, tu dois déterminer le chiffre d'affaires nécessaire pour couvrir tes dépenses et atteindre ton objectif de revenu."
+          ]
+        ]
+      },
+      {
+        "heading": "Un exemple concret",
+        "level": 3,
+        "blocks": [
+          [
+            "Imaginons une doula qui souhaite :"
+          ],
+          {
+            "items": [
+              [
+                "Disposer de 1 500 € par mois avant impôt."
+              ],
+              [
+                "Couvrir 200 € de charges fixes mensuelles."
+              ],
+              [
+                "Travailler 30 heures par semaine."
+              ],
+              [
+                "Travailler 46 semaines dans l'année."
+              ],
+              [
+                "Consacrer 70 % de son temps à des prestations effectivement vendues et aux tâches qui leur sont directement associées."
+              ]
+            ]
+          },
+          [
+            "Le reste de son temps est consacré à sa communication, à sa comptabilité, à sa formation et au développement de son entreprise."
+          ],
+          [
+            "Avec un taux de prélèvements estimé à 25,8 %, son objectif de chiffre d'affaires annuel hors frais directs supplémentaires est d'environ 27 493 €."
+          ],
+          [
+            "Elle dispose de 966 heures annuelles consacrées aux prestations vendues et aux tâches associées."
+          ],
+          [
+            "Son taux horaire minimum estimé est donc de 28,46 € hors TVA, avant prise en compte des frais directs supplémentaires."
+          ],
+          [
+            "Pour un accompagnement représentant 2 h 15 de travail et 5 € de frais directs, le tarif minimum estimé atteint environ 70,78 €."
+          ],
+          [
+            "Elle pourrait par exemple choisir un tarif commercial de 75 €, sous réserve de son positionnement et de ses autres contraintes."
+          ],
+          [
+            "Ce calcul repose sur un volume d'activité réellement atteint. Il ne garantit pas la rentabilité si les réservations sont moins nombreuses que prévu."
+          ]
+        ]
+      },
+      {
+        "heading": "Calcule gratuitement tes propres tarifs",
+        "level": 3,
+        "blocks": [
+          [
+            "Chaque doula a une situation différente. C'est pourquoi Naïtéa a imaginé un calculateur gratuit qui prend en compte tes objectifs, tes charges et le temps réellement consacré à tes accompagnements."
+          ],
+          {
+            "type": "cta",
+            "path": "/ressources/calculateur-tarifs-doula",
+            "label": "Calculer mon tarif minimum"
+          }
+        ]
+      },
+      {
+        "heading": "6. Construis des offres adaptées aux familles",
+        "blocks": [
+          [
+            "Tu n'es pas obligée de proposer uniquement des rendez-vous à l'unité."
+          ],
+          [
+            "Diversifier tes formats peut te permettre de répondre à différents besoins, tout en construisant un modèle économique plus équilibré."
+          ]
+        ]
+      },
+      {
+        "heading": "Les accompagnements individuels",
+        "level": 3,
+        "blocks": [
+          {
+            "type": "image",
+            "image": {
+              "path": "/assets/blog/combien-gagne-une-doula/echange-avec-future-maman-1200.webp",
+              "width": 1200,
+              "height": 675,
+              "alt": "Une femme enceinte est assise, une main sur le ventre, face à une personne qui tient une tablette.",
+              "credit": {
+                "name": "MART PRODUCTION",
+                "source": "https://www.pexels.com/photo/7088487/",
+                "license": "https://www.pexels.com/license/"
+              },
+              "variants": [
+                {
+                  "path": "/assets/blog/combien-gagne-une-doula/echange-avec-future-maman-400.webp",
+                  "width": 400
+                },
+                {
+                  "path": "/assets/blog/combien-gagne-une-doula/echange-avec-future-maman-768.webp",
+                  "width": 768
+                }
+              ],
+              "caption": "Photographie d’illustration."
+            }
+          },
+          [
+            "Ils permettent de proposer un temps d'écoute et de soutien non médical personnalisé."
+          ],
+          [
+            "Tu peux adapter tes tarifs en fonction de la durée, du lieu et du contenu de la prestation."
+          ]
+        ]
+      },
+      {
+        "heading": "Les parcours d'accompagnement",
+        "level": 3,
+        "blocks": [
+          [
+            "Un parcours de plusieurs rendez-vous offre davantage de continuité aux familles."
+          ],
+          [
+            "Avant d'accorder une réduction sur un forfait, vérifie que le montant total couvre bien ton temps de travail, les déplacements et les éventuels échanges entre les séances."
+          ]
+        ]
+      },
+      {
+        "heading": "Les ateliers collectifs",
+        "level": 3,
+        "blocks": [
+          {
+            "type": "image",
+            "image": {
+              "path": "/assets/blog/comment-devenir-doula/apprentissage-en-groupe-1200.webp",
+              "width": 1200,
+              "height": 675,
+              "alt": "Un groupe d’adultes discute autour d’un ordinateur pendant une séance de travail.",
+              "credit": {
+                "name": "Fox",
+                "source": "https://www.pexels.com/photo/1595391/",
+                "license": "https://www.pexels.com/license/"
+              },
+              "variants": [
+                {
+                  "path": "/assets/blog/comment-devenir-doula/apprentissage-en-groupe-400.webp",
+                  "width": 400
+                },
+                {
+                  "path": "/assets/blog/comment-devenir-doula/apprentissage-en-groupe-768.webp",
+                  "width": 768
+                }
+              ]
+            }
+          },
+          [
+            "Les ateliers permettent de partager un moment avec plusieurs familles."
+          ],
+          [
+            "Par exemple, un atelier réunissant six participantes à 25 € génère 150 € de chiffre d'affaires. Il faut ensuite déduire les cotisations, la location éventuelle de la salle, le matériel et tenir compte du temps de préparation."
+          ]
+        ]
+      },
+      {
+        "heading": "Les accompagnements à distance",
+        "level": 3,
+        "blocks": [
+          [
+            "La visioconférence peut réduire les déplacements, mais elle mobilise toujours ton temps, tes compétences et ta disponibilité."
+          ],
+          [
+            "Elle ne doit donc pas être automatiquement proposée à un tarif très inférieur à celui d'un accompagnement en présentiel."
+          ]
+        ]
+      },
+      {
+        "heading": "7. Ne copie pas simplement les tarifs de tes concurrentes",
+        "blocks": [
+          [
+            "Observer les offres autour de toi est utile pour comprendre le marché."
+          ],
+          [
+            "Mais une professionnelle qui facture 50 € peut avoir des charges, une organisation et des objectifs très différents des tiens."
+          ],
+          [
+            "Plutôt que de chercher à être la moins chère, demande-toi :"
+          ],
+          {
+            "items": [
+              [
+                "Qu'est-ce qui rend mon accompagnement différent ?"
+              ],
+              [
+                "À quelles familles s'adresse-t-il ?"
+              ],
+              [
+                "Que comprend réellement ma prestation ?"
+              ],
+              [
+                "Combien de temps puis-je consacrer à chaque famille ?"
+              ],
+              [
+                "Mes tarifs me permettent-ils de poursuivre mon activité dans de bonnes conditions ?"
+              ]
+            ]
+          },
+          [
+            "Ton positionnement doit être cohérent avec la valeur de ton accompagnement et la réalité économique de ton entreprise."
+          ]
+        ]
+      },
+      {
+        "heading": "8. Comment proposer des tarifs accessibles sans te sous-payer ?",
+        "blocks": [
+          [
+            "L'accessibilité financière peut être une valeur importante dans ton métier."
+          ],
+          [
+            "Mais proposer systématiquement des prix trop bas risque de fragiliser ton activité."
+          ],
+          [
+            "Tu peux envisager d'autres solutions :"
+          ],
+          {
+            "items": [
+              [
+                "Proposer quelques créneaux à tarif solidaire."
+              ],
+              [
+                "Organiser des ateliers collectifs."
+              ],
+              [
+                "Proposer des facilités de paiement adaptées."
+              ],
+              [
+                "Créer plusieurs formats d'accompagnement."
+              ],
+              [
+                "Développer des partenariats associatifs."
+              ]
+            ]
+          },
+          [
+            "L'essentiel est d'intégrer ces choix dans ton modèle économique."
+          ],
+          [
+            "Un tarif solidaire choisi et anticipé n'a pas le même impact qu'une réduction systématique accordée par peur d'être trop chère."
+          ]
+        ]
+      },
+      {
+        "heading": "9. Communique clairement sur tes tarifs",
+        "blocks": [
+          [
+            "Les familles doivent pouvoir comprendre ce qu'elles réservent, à quel prix et dans quelles conditions."
+          ],
+          [
+            "Présente clairement :"
+          ],
+          {
+            "items": [
+              [
+                "Le prix total à payer, toutes taxes comprises."
+              ],
+              [
+                "La durée de l'accompagnement."
+              ],
+              [
+                "Le contenu de la prestation."
+              ],
+              [
+                "Les modalités de déplacement."
+              ],
+              [
+                "Les éventuels frais supplémentaires."
+              ],
+              [
+                "Les conditions de réservation et d'annulation."
+              ]
+            ]
+          },
+          [
+            "Si tu deviens redevable de la TVA, pense à revoir tes calculs et tes tarifs affichés. Les seuils de TVA et ceux du régime de la micro-entreprise sont distincts."
+          ],
+          [
+            "Une offre claire permet aux familles de prendre leur décision en toute connaissance de cause et contribue à instaurer une relation de confiance."
+          ]
+        ]
+      },
+      {
+        "heading": "10. Réévalue régulièrement tes tarifs",
+        "blocks": [
+          [
+            "Tes tarifs de lancement ne doivent pas nécessairement rester les mêmes pendant toute ta carrière."
+          ],
+          [
+            "Ton expérience évolue. Tes charges augmentent ou diminuent. Tu développes de nouvelles compétences. Ton agenda se remplit progressivement."
+          ],
+          [
+            "Prends le temps de faire régulièrement le point sur :"
+          ],
+          {
+            "items": [
+              [
+                "Ton chiffre d'affaires."
+              ],
+              [
+                "Ton revenu disponible."
+              ],
+              [
+                "Ton temps de travail réel."
+              ],
+              [
+                "Le taux de remplissage de tes accompagnements."
+              ],
+              [
+                "L'évolution de tes dépenses."
+              ],
+              [
+                "Ton équilibre entre vie professionnelle et personnelle."
+              ]
+            ]
+          },
+          [
+            "Un tarif adapté aujourd'hui ne le sera pas forcément dans deux ans."
+          ]
+        ]
+      },
+      {
+        "heading": "Et si tu simplifiais la gestion de ton activité de doula ?",
+        "blocks": [
+          [
+            "Fixer ses tarifs, organiser ses rendez-vous, gérer les inscriptions, communiquer auprès des familles… Être doula, c'est aussi être entrepreneuse."
+          ],
+          [
+            "C'est précisément pour accompagner les professionnelles de la périnatalité et de la parentalité que j'ai imaginé Naïtéa."
+          ],
+          [
+            "Un espace pensé pour simplifier progressivement ton quotidien professionnel, centraliser ton organisation et développer ta visibilité."
+          ],
+          [
+            "Naïtéa est actuellement en phase de bêta sur invitation. Tu peux rejoindre la liste d'attente pour être informée de son ouverture officielle."
+          ],
+          {
+            "type": "cta",
+            "destination": "professionals",
+            "label": "Rejoindre l’aventure Naïtéa"
+          }
+        ]
+      },
+      {
+        "heading": "Questions fréquentes sur les tarifs des doulas",
+        "blocks": [
+          {
+            "type": "faq",
+            "entries": [
+              {
+                "question": "Combien coûte un accompagnement avec une doula ?",
+                "answer": [
+                  "Les tarifs varient selon les professionnelles et les prestations. L'association Doulas de France donne un repère de 40 à 100 € par rencontre."
+                ]
+              },
+              {
+                "question": "Quel tarif pratiquer lorsqu'on débute comme doula ?",
+                "answer": [
+                  "Il n'existe pas de tarif universel pour une doula débutante. Calcule d'abord le coût réel de tes prestations, puis adapte ton prix à ton offre et à ton marché."
+                ]
+              },
+              {
+                "question": "Une doula peut-elle vivre de son activité ?",
+                "answer": [
+                  "Oui, cela est possible, mais les revenus dépendent notamment du nombre de familles accompagnées, des tarifs, des charges et du temps consacré à l'activité. Aucun niveau de revenu n'est garanti."
+                ]
+              },
+              {
+                "question": "Faut-il inclure les déplacements dans ses tarifs ?",
+                "answer": [
+                  "Tu peux les inclure ou les facturer séparément. Dans tous les cas, prends en compte leur coût et leur durée dans ton calcul, et informe les familles avant leur réservation."
+                ]
+              },
+              {
+                "question": "Comment calculer le tarif d'un forfait ?",
+                "answer": [
+                  "Additionne le temps de travail et les frais nécessaires à l'ensemble des accompagnements inclus. Vérifie ensuite que le prix total couvre tes prélèvements et contribue suffisamment à tes objectifs financiers."
+                ]
+              },
+              {
+                "question": "Est-ce que je dois augmenter mes tarifs chaque année ?",
+                "answer": [
+                  "Ce n'est pas une obligation générale. Il est cependant utile de les réévaluer régulièrement en fonction de tes charges, de ton expérience et de l'évolution de ton activité, en respectant les engagements déjà pris auprès des familles."
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "heading": "À propos des estimations",
+        "blocks": [
+          [
+            "Les exemples de calcul sont pédagogiques et indicatifs. Ils ne constituent pas un conseil fiscal ou comptable personnalisé."
+          ]
+        ]
+      }
+    ],
+    "sources": [
+      {
+        "title": "Doulas de France — Questions fréquentes ",
+        "url": "https://doulas.info/une-doula-cest-quoi/questions-frequentes/"
+      },
+      {
+        "title": "Service Public Entreprendre — Cotisations sociales d'un micro-entrepreneur ",
+        "url": "https://entreprendre.service-public.gouv.fr/vosdroits/F36232"
+      },
+      {
+        "title": "Service Public Entreprendre — Contribution à la formation professionnelle ",
+        "url": "https://entreprendre.service-public.gouv.fr/vosdroits/F23459"
+      },
+      {
+        "title": "Service Public Entreprendre — Franchise en base de TVA ",
+        "url": "https://entreprendre.service-public.gouv.fr/vosdroits/F21746"
+      },
+      {
+        "title": "Ministère de l'Économie — Information sur les prix ",
+        "url": "https://www.economie.gouv.fr/dgccrf/les-fiches-pratiques/linformation-sur-les-prix"
+      },
+      {
+        "title": "Service Public Entreprendre — seuils micro et franchise en base de TVA",
+        "url": "https://entreprendre.service-public.gouv.fr/actualites/A18813"
+      }
+    ],
+    "relatedArticles": [
+      "comment-devenir-doula",
+      "combien-gagne-une-doula"
+    ],
+    "relatedPages": [
+      "/ressources/calculateur-tarifs-doula",
+      "/ressources/simulateur-revenus-doula",
+      "/logiciel-doula"
+    ]
   }
 ]

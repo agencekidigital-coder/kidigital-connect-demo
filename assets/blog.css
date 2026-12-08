@@ -210,3 +210,55 @@
   background: var(--paper);
 }
 .blog-intro p + p { margin-top: 12px; }
+
+.mag-header{padding-bottom:12px}
+.mag-header h1{margin:.2rem 0 .65rem}
+.mag-header p{margin:.35rem 0}
+.mag-eyebrow,.mag-type{color:#7e3553;font-size:.81rem;font-weight:750;letter-spacing:.045em}
+.mag-nav{margin:8px 0 30px}
+.mag-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:26px;list-style:none;padding:0;margin:0 0 36px}
+.mag-card{min-width:0;background:#fff9f3;border-radius:20px;overflow:hidden;display:flex;flex-direction:column}
+.mag-media{position:relative;background:#f4e3db}
+.mag-picture{display:block;position:relative;overflow:hidden;aspect-ratio:3/2}
+.mag-picture img{display:block;width:100%;height:100%;object-fit:cover;transition:transform .22s ease}
+.mag-picture:hover img{transform:scale(1.025)}
+.mag-pill{position:absolute;top:14px;left:14px;padding:6px 11px;background:#fff9f3;color:#672344;border-radius:999px;font-weight:750;font-size:.75rem;text-transform:uppercase;text-decoration:none}
+.mag-card-body{display:flex;flex:1;flex-direction:column;padding:17px 18px 22px}
+.mag-card-body time{font-size:.82rem;color:#704759}
+.mag-card-body h2,.mag-card-body h3{margin:.4rem 0 .55rem;font-size:1.26rem;line-height:1.23}
+.mag-card-body h2 a,.mag-card-body h3 a{color:inherit;text-decoration:none}
+.mag-card-body h2 a:hover,.mag-card-body h3 a:hover{text-decoration:underline}
+.mag-card-body p{margin:0 0 .8rem;font-size:.94rem}
+.mag-link{margin-top:auto;color:#7e254e;font-weight:750;text-underline-offset:.2em}
+.mag-group{scroll-margin-top:100px}
+.mag-group>h2{font-size:1.35rem}
+.mag-picture:focus-visible{outline-offset:-5px}
+.mag-card a:focus-visible,.mag-nav a:focus-visible,.mag-pagination a:focus-visible{outline:3px solid #6d2347}
+.tariff-callout img{display:block;max-width:min(100%,450px);height:auto;margin:0 0 1rem;border-radius:14px}
+@media(max-width:899px){.mag-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:599px){.mag-grid{grid-template-columns:1fr;gap:20px}}
+@media(prefers-reduced-motion:reduce){.mag-picture img{transition:none}.mag-picture:hover img{transform:none}}
+.mag-main{width:min(1120px,calc(100% - 40px));padding-block:clamp(21px,4vw,48px) 65px}
+.mag-main .mag-card time{margin-top:0;font-size:.81rem}
+.mag-main .mag-header p:not(.mag-eyebrow){font-size:1.07rem}
+.mag-main .mag-card-body p:not(.mag-type){max-width:48ch}
+@media(max-width:599px){.mag-main{width:calc(100% - 32px)}}
+
+/* Let editorial headlines and introductions use the available width. */
+.mag-main,.article-main { padding-top:clamp(16px,2.4vw,32px); }
+.mag-main .mag-header h1,.article-main .blog-article>h1 {
+  font-size:clamp(29px,3.8vw,46px);
+  line-height:1.13;
+  text-wrap:wrap;
+  overflow-wrap:break-word;
+}
+.mag-main .mag-nav { margin-block:10px 24px; }
+.article-main { width:min(1120px,calc(100% - 40px)); }
+.article-main .blog-article > :not(h1,.blog-trail,.mag-related) { max-width:760px; }
+.article-main .blog-trail { margin-bottom:12px; }
+.article-main .blog-image-cover { margin-top:16px; }
+.mag-related .mag-grid>li { margin-top:0; }
+.mag-related .mag-card-body p { margin-top:0; }
+.mag-related .mag-card-body h3 { font-size:1.2rem; }
+.tariff-callout img { max-width:min(100%,540px); }
+@media(max-width:599px){.article-main{width:calc(100% - 32px)}}
