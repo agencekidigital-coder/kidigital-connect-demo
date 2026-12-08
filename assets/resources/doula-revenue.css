@@ -57,3 +57,60 @@
 .tariff-dot{width:.65rem;height:.65rem;border-radius:50%;flex:none}
 .tariff-print-date{display:none}
 @media print{.tariff-print-date{display:block}.tariff-fields{display:block}.tariff-fields fieldset{break-inside:avoid}.tariff-tool fieldset{margin-bottom:8px}.tariff-timebar{print-color-adjust:exact}}
+
+.tariff-mobile-summary { display: none; }
+
+@media screen {
+  .blog-main:has(.tariff-tool) { width: min(1280px, calc(100% - clamp(40px, 10vw, 160px))); }
+  .article-main .blog-article > .tariff-tool { max-width: none; }
+  .tariff-tool .revenue-layout { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+  .tariff-tool .revenue-results { scroll-margin-top: 24px; }
+}
+
+@media screen and (min-width: 860px) {
+  .tariff-tool .revenue-layout {
+    --tariff-panel-height: clamp(280px, calc(100vh - 144px), 620px);
+    --tariff-panel-height: clamp(280px, calc(100dvh - 144px), 620px);
+  }
+  .tariff-fields,
+  .tariff-tool .revenue-results {
+    box-sizing: border-box;
+    height: var(--tariff-panel-height);
+    overflow: auto;
+    scrollbar-gutter: stable;
+  }
+  .tariff-fields {
+    padding: clamp(12px, 1.6vw, 20px);
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    background: var(--paper);
+  }
+  .tariff-fields fieldset { background: var(--cream); }
+}
+
+@media screen and (min-width: 1100px) {
+  .tariff-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; }
+  .tariff-fields > button { justify-self: start; }
+}
+
+@media screen and (max-width: 859px) {
+  .tariff-tool .revenue-layout { grid-template-columns: minmax(0,1fr); }
+  .tariff-mobile-summary {
+    position: sticky;
+    bottom: 0;
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 12px calc(8px + env(safe-area-inset-bottom, 0px));
+    border: 1px solid var(--line);
+    border-radius: 12px 12px 0 0;
+    background: var(--paper);
+    box-shadow: 0 -3px 14px #59042519;
+  }
+  .tariff-mobile-summary dl { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0; }
+  .tariff-mobile-summary dt { font-size: .79rem; }
+  .tariff-mobile-summary dd { margin: 0; font-size: 1.05rem; font-weight: 700; }
+  .tariff-mobile-summary a { flex: none; font-size: .9rem; text-decoration: underline; }
+}
