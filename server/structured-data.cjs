@@ -200,9 +200,19 @@ function articleNodes(url, article) {
 }
 
 function editorialPageNodes(url, page) {
+  const calculator = page.toolScript === '/assets/resources/doula-tarifs.js';
   return [{ '@type': page.articles || page.collection || page.kind === 'annuaire' ? 'CollectionPage' : 'WebPage',
     '@id': url + '#page', url, name: page.title, description: page.intro ?? page.description,
-    inLanguage: 'fr-FR', isPartOf: homeId('website'), primaryImageOfPage: localURL(page.cover?.path) }];
+    inLanguage: 'fr-FR', isPartOf: homeId('website'), primaryImageOfPage: localURL(page.cover?.path ?? page.card?.image),
+    ...(calculator ? { mainEntity: { '@id': url+'#calculateur' }, breadcrumb: { '@id': url+'#breadcrumb' } } : {})
+  }, ...(calculator ? [
+    { '@type':'WebApplication','@id':url+'#calculateur',url,name:page.title,applicationCategory:'FinanceApplication',
+      operatingSystem:'Navigateur web',isAccessibleForFree:true,offers:{'@type':'Offer',price:0,priceCurrency:'EUR'} },
+    { '@type':'BreadcrumbList','@id':url+'#breadcrumb',itemListElement:[
+      {'@type':'ListItem',position:1,name:'Ressources gratuites',item:ORIGIN+'/ressources'},
+      {'@type':'ListItem',position:2,name:page.title,item:url},
+    ] },
+  ] : [])];
 }
 
 module.exports = { homeGraph, serialize, script, profileNodes, workshopNodes, appointmentNodes, articleNodes, authorPageNodes, editorialPageNodes };
