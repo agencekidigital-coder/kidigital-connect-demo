@@ -59,3 +59,23 @@ test('refund notifications verify their signature, account, original payment and
  const request=async()=>{const raw=JSON.stringify(event),time=Math.floor(Date.now()/1000),key=await crypto.subtle.importKey('raw',new TextEncoder().encode(env.NAITEA_STRIPE_TEST_WEBHOOK_SECRET),{name:'HMAC',hash:'SHA-256'},false,['sign']),sig=Buffer.from(await crypto.subtle.sign('HMAC',key,new TextEncoder().encode(time+'.'+raw))).toString('hex');return new Request(origin+'/api/family-payment-test-webhook',{method:'POST',headers:{'stripe-signature':'t='+time+',v1='+sig},body:raw});};
  assert.equal((await h(await request(),env)).status,200);assert.equal(calls.filter(x=>x.p_action==='refund_event').length,1);amount=1;assert.equal((await h(await request(),env)).status,503);assert.equal(calls.filter(x=>x.p_action==='refund_event').length,1);
 });
+
+test('connection failures identify the exact stage and safe Stripe reference without exposing provider bodies or creating another account',async()=>{
+ for(const [status,code] of [[401,'STRIPE_KEY_INVALID'],[403,'STRIPE_PERMISSIONS'],[409,'STRIPE_REQUEST_CONFLICT'],[400,'STRIPE_CONNECTION_UNAVAILABLE']]){
+  const calls=[];
+  const handler=createFamilyPaymentTestHandler({fetchImpl:async(url,o)=>{const u=new URL(url);calls.push({path:u.pathname,body:o.body});if(u.pathname==='/auth/v1/user')return Response.json({id:owner});if(u.pathname==='/rest/v1/rpc/naitea_payment_test_workspace')return Response.json({owner,account:null,services:[],trials:[]});assert.equal(u.pathname,'/v2/core/accounts');assert.equal(o.headers['Idempotency-Key'],'naitea-test-connect-v2-'+owner);return Response.json({error:{type:'invalid_request_error',message:'PRIVATE_provider_body '+env.NAITEA_STRIPE_TEST_SECRET_KEY}},{status,headers:{'Request-Id':'req_ConnectionTest'}});}});
+  const response=await handler(req({action:'connect'}),env),result=await response.json();assert.equal(response.status,503);assert.equal(result.code,code);assert.deepEqual(result.diagnostic,{stage:'STRIPE_CREATE',stripe_status:status,stripe_request_id:'req_ConnectionTest'});assert(!/PRIVATE|rk_test_|sk_test_|acct_|Bearer/.test(JSON.stringify(result)));assert.equal(calls.filter(c=>c.path==='/v2/core/accounts').length,1);assert(!calls.some(c=>c.path.includes('naitea_payment_test_worker')));
+ }
+});
+
+test('a failed account binding reports storage rather than an earlier successful Stripe response and never starts another create',async()=>{
+ const calls=[];
+ const handler=createFamilyPaymentTestHandler({fetchImpl:async(url,o)=>{const path=new URL(url).pathname;calls.push(path);if(path==='/auth/v1/user')return Response.json({id:owner});if(path==='/rest/v1/rpc/naitea_payment_test_workspace')return Response.json({owner,account:null,services:[],trials:[]});if(path==='/v2/core/accounts')return Response.json(account(),{status:201,headers:{'Request-Id':'req_CreateSuccess'}});if(path==='/rest/v1/rpc/naitea_payment_test_worker')return Response.json({message:'PRIVATE_database_details'},{status:403});throw Error('Unexpected follow-up');}});
+ const response=await handler(req({action:'connect'}),env),result=await response.json();assert.equal(response.status,503);assert.equal(result.code,'STRIPE_CONNECTION_UNAVAILABLE');assert.deepEqual(result.diagnostic,{stage:'ACCOUNT_BIND'});assert(!JSON.stringify(result).includes('PRIVATE'));assert.equal(calls.filter(p=>p==='/v2/core/accounts').length,1);
+});
+
+test('non-JSON Stripe errors retain bounded diagnostics while invalid request references and unauthenticated callers reveal nothing extra',async()=>{
+ const handler=createFamilyPaymentTestHandler({fetchImpl:async(url)=>{const path=new URL(url).pathname;return path==='/auth/v1/user'?Response.json({id:owner}):path==='/rest/v1/rpc/naitea_payment_test_workspace'?Response.json({owner,account:null,services:[],trials:[]}):new Response('PRIVATE upstream document',{status:401,headers:{'Request-Id':'https://private.example/secret'}});}});
+ let response=await handler(req({action:'connect'}),env),result=await response.json();assert.equal(result.code,'STRIPE_KEY_INVALID');assert.deepEqual(result.diagnostic,{stage:'STRIPE_CREATE',stripe_status:401});assert(!/PRIVATE|private\.example/.test(JSON.stringify(result)));
+ response=await handler(req({action:'connect'},{Authorization:''}),env);result=await response.json();assert.equal(response.status,401);assert.equal(result.diagnostic,undefined);
+});
