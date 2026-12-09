@@ -1,6 +1,7 @@
 import {refreshCalendarForOwner} from './google-calendar.mjs';
 import publicConfig from './public-config.cjs';
 import {checkoutEnabled} from './workshop-checkout.mjs';
+import {familyCheckoutEnabled} from './family-checkout.mjs';
 import {preparationOnly} from './beta-preparation.mjs';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const EXTRA = ['category','duration_label','timezone_name','modality','venue_name','venue_street','venue_postal_code','venue_city','video_platform','target_audiences','child_age_min','child_age_max','child_age_unit'];
@@ -140,7 +141,15 @@ export function createWorkshopsHandler({fetchImpl=globalThis.fetch}={}) {
         endpoint.searchParams.set('id','eq.'+input.id);
         endpoint.searchParams.set('archived_at','is.null');
         endpoint.searchParams.set('status',transition?(input.status==='draft'?'eq.published':'eq.draft'):'in.(draft,published)');
-        if(transition&&input.status==='published')endpoint.searchParams.set('payment_mode',checkoutEnabled(env)&&env.NAITEA_BOOKING_ORIGIN===url.origin?'in.(onsite,free,online,choice,deposit)':'in.(onsite,free)');
+        if(transition&&input.status==='published'){
+          let paidPublication=checkoutEnabled(env)&&env.NAITEA_BOOKING_ORIGIN===url.origin;
+          if(!paidPublication&&familyCheckoutEnabled(env)&&env.NAITEA_BOOKING_ORIGIN===url.origin){
+            const access=await requestProvider(config.url+'/rest/v1/rpc/naitea_family_checkout_workspace',{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:'{}'});
+            if(access.ok){const model=await bounded(access.body,262144);paidPublication=model?.owner===owner&&model.enabled===true;}
+            else access.body?.cancel().catch(()=>{});
+          }
+          endpoint.searchParams.set('payment_mode',paidPublication?'in.(onsite,free,online,choice,deposit)':'in.(onsite,free)');
+        }
       }
       const read=method==='GET'||archive;
       const response=await requestProvider(endpoint.href,{method:read?'GET':method,headers:read?headers:{...headers,'Content-Type':'application/json',Prefer:'return=representation'},...(payload?{body:JSON.stringify(payload)}:{})});

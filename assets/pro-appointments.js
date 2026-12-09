@@ -128,6 +128,7 @@ card.append(text('p',a.family_name||'Famille'),text('p',optionLabel(a)),text('p'
       const manual=Number.isSafeInteger(a.manual_paid_cents)?a.manual_paid_cents:0,total=Number.isSafeInteger(a.quoted_total_cents)?a.quoted_total_cents:a.price_cents;
       const remaining=Number.isSafeInteger(a.remaining_due_cents)?a.remaining_due_cents:a.payment_status==='paid'?a.balance_due_cents:total;
       if(a.payment_status==='paid')card.append(text('p',(a.amount_paid_cents<total?'Acompte payé (test) : ':'Payé en ligne (test) : ')+money(a.amount_paid_cents)+(a.amount_paid_cents<total?' · Reste sur place : '+money(remaining):'')));
+      if(d.familyCheckout&&['pending','paid'].includes(a.payment_status)){const link=text('a','Suivre, annuler ou rembourser ce paiement de test');link.href='/paiements-test#familyCheckoutSection';link.className='btn secondary';card.append(text('p','Réservation de test — aucun argent réel débité.'),link);}
       if(manual>0)card.append(text('p','Déclaré sur place (test) : '+money(manual)),text('p','Reste à recevoir : '+money(remaining)));
       if(a.status==='confirmed'&&a.booking_source==='online'&&a.payment_status==='not_applicable'&&a.price_cents>0&&manual===0)card.append(text('p','Règlement sur place · '+money(total)+' (non vérifié en ligne)'));
       if(!d.familyBeta&&a.status==='pending'&&a.payment_status==='pending'){
