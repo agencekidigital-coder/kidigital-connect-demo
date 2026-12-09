@@ -36,6 +36,8 @@ La première professionnelle configure elle-même Stripe depuis la page. Le cont
 
 Les emails sont désactivés par défaut pour chaque essai. Cocher « M’envoyer la confirmation de test » autorise un envoi unique à l’adresse de compte vérifiée, avec la clé de déduplication du fournisseur. Une réponse incertaine ne provoque aucun nouvel envoi automatique. Le solde d’un acompte reste théorique : ce lot n’encaisse pas son complément.
 
+Un échec de connexion indique désormais l’étape atteinte (accès, création Stripe, enregistrement ou ouverture de l’inscription), le statut HTTP Stripe et une référence `req_…` strictement validée lorsqu’ils existent. Les messages 401 et 403 distinguent une clé refusée d’autorisations insuffisantes ; aucun corps de réponse fournisseur, clé ou identifiant de compte n’est renvoyé. Un échec de stockage efface le diagnostic de l’appel Stripe précédent pour ne pas lui attribuer cette erreur. Le bouton de configuration ne relance jamais une autre création automatiquement et conserve la clé d’idempotence existante. La capacité publique `available` confirme uniquement la présence d’une configuration au format attendu, pas l’acceptation effective de la clé par Stripe.
+
 Le connecteur Stripe accessible dans cette session ne dispose pas des droits pour relire le compte professionnel déjà associé au prototype. Cette limitation ne justifie ni remplacement ni nouvelle association automatique. La vérification réelle passe par la connexion de la fondatrice et le parcours de test autorisé.
 
 ## Retrait sans suppression

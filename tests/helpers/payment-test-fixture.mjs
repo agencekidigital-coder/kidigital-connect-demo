@@ -8,7 +8,7 @@ export async function fixture(){
  const env={NAITEA_AUTH_ENABLED:'true',NAITEA_COHORT_ACCESS_ENABLED:'true',NAITEA_FAMILY_STRIPE_TEST_ENABLED:'true',NAITEA_FAMILY_BOOKINGS_ENABLED:'true',SUPABASE_URL:'https://synthetic-payments.supabase.co',SUPABASE_PUBLISHABLE_KEY:'sb_publishable_'+'p'.repeat(30),NAITEA_BOOKING_SUPABASE_SECRET:'sb_secret_'+'s'.repeat(30),NAITEA_BOOKING_ORIGIN:BASE,NAITEA_STRIPE_TEST_SECRET_KEY:'rk_test_'+'s'.repeat(30),NAITEA_STRIPE_TEST_WEBHOOK_SECRET:'whsec_'+'s'.repeat(30),NAITEA_BOOKING_BREVO_KEY:'synthetic-mail-provider',NAITEA_BOOKING_SENDER:'contact@naitea.fr'};
  for(const id of [A,B]){await db.query('insert into auth.users(id,email,email_confirmed_at) values($1,$2,now())',[id,id===A?'pro@example.test':'other@example.test']);await db.query('insert into auth.sessions(id,user_id) values($1,$2)',[sid(id),id]);await db.query("insert into public.naitea_profiles(id,business_name) values($1,'Professionnelle fictive')",[id]);await db.query("insert into naitea_access_private.members(professional_id,status) values($1,'active')",[id]);await db.query('insert into naitea_payment_test_private.testers(professional_id) values($1)',[id]);}
  await db.query("insert into public.naitea_services(id,professional_id,title,description,duration_minutes,price_cents,status,modality,location) values($1,$2,'Accompagnement de test','Description publique',60,9000,'draft','video','Visio')",[SERVICE,A]);await db.exec('update naitea_payment_test_private.settings set enabled=true');
- const state={failBindOnce:false,holdRead:null,mailUncertain:false};
+ const state={failBindOnce:false,holdRead:null,mailUncertain:false,denyAccountCreateOnce:false};
  const value=async(tx,sql,args)=>(await tx.query(sql,args)).rows[0].r;
  const accountObject=(id)=>({id,livemode:false,dashboard:'full',defaults:{responsibilities:{fees_collector:'stripe',losses_collector:'stripe'}},configuration:{merchant:{capabilities:{card_payments:{status:accounts.get(id).active?'active':'pending'}}}}});
  const fetchImpl=async(url,o={})=>{
@@ -26,7 +26,7 @@ export async function fixture(){
   const params=o.headers['Content-Type']==='application/json'?JSON.parse(o.body||'null'):o.body instanceof URLSearchParams?o.body:null,key=o.headers['Idempotency-Key'];
   if(key&&idempotency.has(key))return Response.json(idempotency.get(key));
   const account=o.headers['Stripe-Account'];let result;
-  if(u.pathname==='/v2/core/accounts'&&o.method==='POST'){const id='acct_Test'+(accounts.size+1);accounts.set(id,{active:false});result=accountObject(id);}
+  if(u.pathname==='/v2/core/accounts'&&o.method==='POST'){if(state.denyAccountCreateOnce){state.denyAccountCreateOnce=false;return Response.json({error:{type:'authentication_error',message:'PRIVATE synthetic Stripe failure'}},{status:401,headers:{'Request-Id':'req_BrowserCreateTest'}});}const id='acct_Test'+(accounts.size+1);accounts.set(id,{active:false});result=accountObject(id);}
   else if(u.pathname.startsWith('/v2/core/accounts/')){const id=u.pathname.split('/').pop();if(!accounts.has(id))throw Error('Unknown Stripe account');return Response.json(accountObject(id));}
   else if(u.pathname==='/v2/core/account_links'){if(!accounts.has(params.account))throw Error('Wrong account');return Response.json({url:'https://accounts.stripe.com/test-onboarding/'+params.account});}
   else if(u.pathname==='/v1/checkout/sessions'&&o.method==='POST'){
