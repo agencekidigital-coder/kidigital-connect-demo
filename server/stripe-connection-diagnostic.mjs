@@ -43,7 +43,16 @@ export function redactStripeConnectionMessage(value,secrets=[]){
  return text?text.slice(0,600):null;
 }
 export function stripeConnectionError(value,secrets=[]){
- const e=value?.error,code=[e?.code,e?.type,value?.code,value?.type].find(v=>typeof v==='string'&&codes.has(v))||null;
+ const e=value?.error,raw=e?.message??value?.message;let code=[e?.code,e?.type,value?.code,value?.type].find(v=>typeof v==='string'&&codes.has(v))||null;
+ const accountsV2Disabled=typeof raw==='string'&&/^Accounts v2 is not enabled for your sandbox merchant\b/.test(raw);
+ if(!code&&accountsV2Disabled)code='accounts_v2_access_blocked';
  const p=typeof e?.param==='string'?e.param.replace(/\[([^\]]+)\]/g,'.$1'):null;
- return{code,parameter:parameters.has(p)?p:null,message:redactStripeConnectionMessage(e?.message??value?.message,secrets),reason:reasons[code]||null};
+ let message=redactStripeConnectionMessage(raw,secrets);
+ if(accountsV2Disabled){
+  const links=[];
+  for(const candidate of raw.match(/https:\/\/[^\s"'<>`]+/g)||[]){try{const u=new URL(candidate.replace(/[),.;]+$/,''));if(u.origin!=='https://dashboard.stripe.com'||u.username||u.password||!/^(?:\/acct_[A-Za-z0-9]+)?\/(?:test\/)?(?:settings\/[A-Za-z0-9/_-]+|connect(?:\/overview)?|register\/connect|(?:billing\/)?accounts[-_]v2)\/?$/.test(u.pathname)||/(?:sk|rk|pk)_(?:test|live)_|sb_secret_|whsec_|eyJ/.test(u.pathname))continue;const link=u.origin+u.pathname;if(!links.includes(link))links.push(link);}catch{}}
+  const merchant=raw.match(/^Accounts v2 is not enabled for your sandbox merchant (acct_[A-Za-z0-9]{1,100})(?:\W|$)/)?.[1];
+  const suffix=(merchant?' Compte Stripe concerné : '+merchant+'.':'')+(links.length?' Réglages Stripe : '+links.slice(0,2).join(' '):'');if(suffix&&suffix.length<500)message=(message||'').slice(0,600-suffix.length)+suffix;
+ }
+ return{code,parameter:parameters.has(p)?p:null,message,reason:reasons[code]||null};
 }
