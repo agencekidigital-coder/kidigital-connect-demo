@@ -1,7 +1,8 @@
 import {stripeSandboxConfig,STRIPE_SANDBOX_VERSION} from './stripe-sandbox-config.mjs';
 import {verifyStripeSignature,paymentOutcome} from './workshop-checkout.mjs';
-import {bytes,esc} from './public-workshop.mjs';
+import {bytes} from './public-workshop.mjs';
 import {stripeConnectionError,redactStripeConnectionMessage} from './stripe-connection-diagnostic.mjs';
+import {sendPaymentTrialEmail} from './payment-trial-email.mjs';
 const UUID=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i,ACCOUNT=/^acct_[A-Za-z0-9]+$/,SESSION=/^cs_test_[A-Za-z0-9_]+$/,PI=/^pi_[A-Za-z0-9]+$/,REFUND=/^re_[A-Za-z0-9]+$/;
 const KIND='naitea_family_trial_v1';
 const plain=v=>v&&typeof v==='object'&&!Array.isArray(v);
@@ -33,22 +34,14 @@ function clients(c,fetchImpl,trace={}){
   if(!r.ok){const detail=stripeConnectionError(value,[c.key,c.service,c.webhook,c.brevo]);trace.stripeCode=detail.code;trace.stripeParameter=detail.parameter;trace.stripeMessage=detail.message;trace.stripeReason=detail.reason;}
   if(!r.ok)throw Object.assign(Error('Stripe unavailable'),{code:r.status===401?'STRIPE_KEY_INVALID':r.status===403?'STRIPE_PERMISSIONS':r.status===409?'STRIPE_REQUEST_CONFLICT':'UNAVAILABLE',definiteRejection:[400,401,403,404].includes(r.status)&&['invalid_request_error','authentication_error','permission_error'].includes(value?.error?.type)});return value;
  };
- return{rpc,worker,stripe,connectionDiagnostic};
+ const mailResult=(owner,id,result)=>rpc('naitea_payment_test_mail_result',{p_owner:owner,p_id:id,p_state:result.state,p_diagnostic:result.diagnostic});
+ return{rpc,worker,stripe,connectionDiagnostic,fetchImpl,mailResult};
 }
 async function sendConfirmation(c,client,row){
  if(!row.send_email||row.mail_state!=='waiting')return row;
  let claim;try{claim=await client.worker('mail_claim',row.professional_id,row.id);}catch{return row;}if(!claim)return row;validTrial(claim,row.professional_id);
- let state='uncertain';
- try{
-  if(typeof c.brevo!=='string'||c.brevo.length<10||!/^[^\s@]+@naitea\.fr$/.test(c.sender||''))state='failed';
-  else{
-   const money=n=>new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}).format(n/100),date=new Intl.DateTimeFormat('fr-FR',{dateStyle:'long',timeStyle:'short',timeZone:'Europe/Paris'}).format(new Date(row.starts_at));
-   const text='Votre rendez-vous de test est confirmé.\n'+row.title+'\nCréneau fictif : '+date+'\nPaiement de test : '+money(row.amount_cents)+'\nSolde théorique : '+money(row.total_cents-row.amount_cents)+'\nAucun argent réel débité, aucun rendez-vous ajouté à votre agenda.';
-   const response=await client.fetchImpl('https://api.brevo.com/v3/smtp/email',{method:'POST',redirect:'manual',signal:AbortSignal.timeout(10000),headers:{'api-key':c.brevo,'Content-Type':'application/json'},body:JSON.stringify({sender:{name:'Naïtea',email:c.sender},to:[{email:claim.recipient}],headers:{idempotencyKey:claim.mail_id},subject:'Naïtea — confirmation de votre rendez-vous de test',textContent:text,htmlContent:'<!doctype html><html lang="fr"><body style="background:#fef8ed;color:#590425;font-family:Arial,sans-serif"><main style="max-width:620px;margin:32px auto;padding:24px"><h1>Votre rendez-vous de test est confirmé</h1><p>'+esc(text).replace(/\n/g,'<br>')+'</p><p><a href="'+c.origin+'/paiements-test">Suivre mon essai</a> · <a href="'+c.origin+'/confidentialite">Confidentialité</a></p></main></body></html>'})});
-   if(response.ok)state='accepted';else if(response.status===400){const detail=JSON.parse(new TextDecoder().decode(await bytes(response,16384)));state=detail?.code==='duplicate_parameter'?'accepted':'failed';}else if([401,403,404,422].includes(response.status))state='failed';response.body?.cancel().catch(()=>{});
-  }
- }catch{}
- try{return await client.worker('mail_result',row.professional_id,row.id,{status:state});}catch{return {...row,mail_state:'uncertain'};}
+ const result=await sendPaymentTrialEmail(c,claim,client.fetchImpl);
+ try{return validTrial(await client.mailResult(row.professional_id,row.id,result),row.professional_id);}catch{return {...claim,mail_state:'uncertain'};}
 }
 async function settle(c,client,row,s,outcome){
  if(!validSession(s,row)||s.id!==row.session_id&&row.session_id!==null)throw Error('Payment mismatch');
@@ -111,7 +104,7 @@ export function createFamilyPaymentTestHandler({fetchImpl=globalThis.fetch,now=D
    const keys={connect:['action'],create:['action','serviceId','scenario','startsAt','requestId','sendEmail'],refresh:['action','trialId'],expire:['action','trialId'],refund:['action','trialId']};
    if(!plain(input)||!Object.hasOwn(keys,input.action)||!exact(input,keys[input.action])||input.trialId&&!UUID.test(input.trialId)||input.action==='create'&&(!UUID.test(input.serviceId||'')||!UUID.test(input.requestId||'')||!['full','deposit'].includes(input.scenario)||typeof input.sendEmail!=='boolean'||typeof input.startsAt!=='string'||!Number.isFinite(Date.parse(input.startsAt))))return fail(400,'INVALID_REQUEST');
   }}catch{return fail(400,'INVALID_REQUEST');}
-  const client=clients(c,fetchImpl,trace);client.fetchImpl=fetchImpl;let verifiedOwner=null;
+  const client=clients(c,fetchImpl,trace);let verifiedOwner=null;
   try{
    const verified=await fetchImpl(c.url+'/auth/v1/user',{method:'GET',redirect:'manual',signal:AbortSignal.timeout(10000),headers:{apikey:c.publishableKey,Authorization:auth}});
    if(!verified.ok){verified.body?.cancel().catch(()=>{});return fail(401,'AUTH_REQUIRED');}
@@ -166,7 +159,7 @@ export function createFamilyPaymentTestWebhook({fetchImpl=globalThis.fetch,now=D
   }
   if(!['checkout.session.completed','checkout.session.async_payment_succeeded','checkout.session.async_payment_failed','checkout.session.expired'].includes(event.type)||s?.metadata?.naitea_kind!==KIND)return respond(200,{received:true,ignored:true});
   if(!UUID.test(s.metadata.naitea_trial_id||'')||!SESSION.test(s.id||''))return respond(400,{error:'INVALID_EVENT'});
-  const client=clients(c,fetchImpl);client.fetchImpl=fetchImpl;
+  const client=clients(c,fetchImpl);
   try{const row=await client.worker('event_get',null,s.metadata.naitea_trial_id,{account:event.account});if(!row)return respond(200,{received:true,ignored:true});validTrial(row);
    const actual=await client.stripe('/v1/checkout/sessions/'+s.id,{account:event.account});if(actual.id!==s.id||!validSession(actual,row)||row.session_id&&row.session_id!==actual.id)throw Error('Payment mismatch');const outcome=paymentOutcome(event.type,actual);if(outcome)await settle(c,client,row,actual,outcome);return respond(200,{received:true,pending:!outcome});
   }catch{return respond(503,{error:'PAYMENT_TEST_UNAVAILABLE'});}
