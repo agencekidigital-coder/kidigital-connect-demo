@@ -10,6 +10,7 @@
   ],
   "rewrites": [
     {"source":"/paiements-test","destination":"/paiements-test.html"},
+    {"source":"/reservation/paiement-famille","destination":"/api/family-checkout-return"},
     { "source": "/pro", "destination": "/index.html" },
     { "source": "/pro/", "destination": "/index.html" },
     { "source": "/familles", "destination": "/index.html" },

@@ -106,7 +106,7 @@ export function createProfessionalFamilyHandler({fetchImpl=globalThis.fetch}={})
   if(booking?.mode==='family'&&booking.origin===url.origin){
    const links=await familyRPC(booking,fetchImpl)('naitea_family_booking_links',{p_slug:model.profile.workshop_catalog_slug});
    if(links&&validFamilyPolicy(links.policy)&&links.policy.profile_path==='/professionnelle/'+model.profile.workshop_catalog_slug&&Array.isArray(links.services)&&Array.isArray(links.workshops)){
-    const allowed=(kind,item)=>links[kind].find(x=>x.id===item.id&&typeof x.path==='string'&&(kind==='services'?/^(?:\/accompagnement\/[a-f0-9-]{36}|\/accompagnement-[a-z0-9]+(?:-[a-z0-9]+)*)$/:/^\/atelier\/[a-z0-9]+(?:-[a-z0-9]+)*\/reserver$/).test(x.path));
+    const allowed=(kind,item)=>links[kind].find(x=>x.id===item.id&&(!x.test_payment||env.NAITEA_FAMILY_CHECKOUT_TEST_ENABLED==='true')&&typeof x.path==='string'&&(kind==='services'?/^(?:\/accompagnement\/[a-f0-9-]{36}|\/accompagnement-[a-z0-9]+(?:-[a-z0-9]+)*)$/:/^\/atelier\/[a-z0-9]+(?:-[a-z0-9]+)*\/reserver$/).test(x.path));
     model.booking_open=true;model.booking_notice_path=links.policy.notice_path;
     for(const kind of ['services','workshops'])model[kind]=model[kind].map(item=>({...item,booking_path:allowed(kind,item)?.path||''}));
    }

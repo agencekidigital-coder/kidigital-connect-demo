@@ -1,4 +1,5 @@
 import {createFamilyPaymentTestHandler,createFamilyPaymentTestWebhook} from '../server/family-payment-test.mjs';
+import {createFamilyCheckoutReturnHandler,createFamilyCheckoutOwnerHandler,familyCheckoutEnabled} from '../server/family-checkout.mjs';
 import {stripeSandboxConfig} from '../server/stripe-sandbox-config.mjs';
 import {createGiftModelsHandler,giftModelsConfigured} from '../server/gift-models.mjs';
 import {createPrivacyDocumentHandler} from '../server/privacy-documents.mjs';
@@ -94,6 +95,8 @@ const cancellationHandler = createCancellationHandler();
 const stripeTestHandler = createStripeTestHandler();
 const familyPaymentTestHandler=createFamilyPaymentTestHandler();
 const familyPaymentTestWebhook=createFamilyPaymentTestWebhook();
+const familyCheckoutReturnHandler=createFamilyCheckoutReturnHandler();
+const familyCheckoutOwnerHandler=createFamilyCheckoutOwnerHandler();
 
 function guard(response, request, { embed = false, auth = false, account = false, indexable = false, followOnly = false } = {}) {
   const headers = new Headers(response.headers);
@@ -132,7 +135,7 @@ function guard(response, request, { embed = false, auth = false, account = false
     if(appointmentPath||/^\/atelier\/[a-z0-9-]{1,180}\/reserver$/.test(new URL(request.url).pathname))headers.set('Content-Security-Policy',headers.get('Content-Security-Policy').replace("form-action 'self'","form-action 'self' https://checkout.stripe.com"));
     headers.set('X-Frame-Options','DENY');headers.set('Referrer-Policy','strict-origin');
   }
-  if(['/reservation/paiement','/reservation/rendez-vous-paiement'].includes(new URL(request.url).pathname)){headers.set('Referrer-Policy','strict-origin');headers.set('X-Frame-Options','DENY');headers.set('Content-Security-Policy',"default-src 'none'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; style-src 'self'; font-src 'self'; img-src 'self'");}
+  if(['/reservation/paiement','/reservation/rendez-vous-paiement','/reservation/paiement-famille'].includes(new URL(request.url).pathname)){headers.set('Referrer-Policy','strict-origin');headers.set('X-Frame-Options','DENY');headers.set('Content-Security-Policy',"default-src 'none'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'self' https://checkout.stripe.com; style-src 'self'; font-src 'self'; img-src 'self'");}
   if (['/administration','/administration.html','/invitation','/invitation.html'].includes(new URL(request.url).pathname)) {headers.set('Referrer-Policy','no-referrer');headers.set('Content-Security-Policy',"default-src 'none'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://*.supabase.co");}
   if(['/confidentialite-rgpd','/mes-donnees'].includes(new URL(request.url).pathname)){headers.set('Referrer-Policy','no-referrer');headers.set('X-Frame-Options','DENY');headers.set('Content-Security-Policy',"default-src 'none'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' https://cdn.jsdelivr.net https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self' https://*.supabase.co https://challenges.cloudflare.com");}
   if(new URL(request.url).pathname.startsWith('/documents/'))headers.set('Content-Security-Policy',"default-src 'none'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'none'; style-src 'self'; font-src 'self'; img-src 'self'");
@@ -265,7 +268,9 @@ async function route(request, env, ctx, pathname, setSchema) {
     return new Response(null, { status: 302, headers: { Location: '/#liste-attente', 'Cache-Control': 'no-store' } });
   }
   if (preparationOnly(env) && preparationBlocked(pathname, url.searchParams)) return preparationResponse(pathname);
-  if(familyModeRequested(env)&&pathname!=='/bon-cadeau.html'&&legacyFamilyEntryBlocked(pathname,url.searchParams))return preparationResponse(pathname);
+  const familyQuery=new URLSearchParams(url.searchParams);
+  if(['GET','HEAD'].includes(request.method)&&familyQuery.get('embed')==='1'&&/^(?:\/accompagnement\/[a-f0-9-]{36}|\/accompagnement-[a-z0-9]+(?:-[a-z0-9]+)*|\/ateliers?\/[a-z0-9]+(?:-[a-z0-9]+)*)$/.test(pathname))familyQuery.delete('embed');
+  if(familyModeRequested(env)&&pathname!=='/bon-cadeau.html'&&legacyFamilyEntryBlocked(pathname,familyQuery))return preparationResponse(pathname);
   if (/^\/(?:confidentialite|informations-legales)(?:\/|\.html)?$/.test(pathname)) return legalResponse(request,{familyOpen:bookingConfig(env)?.mode==='family',landingTracking:landingTrackingEnabled(new URL('/',request.url),env)});
   if(pathname==='/conditions-beta-familles'||/^\/professionnelle\/[a-z0-9-]+\/confidentialite$/.test(pathname))return familyNoticeHandler(request,env);
   if(pathname==='/api/family-booking-settings')return familyBookingSettingsHandler(request,env);
@@ -279,6 +284,8 @@ async function route(request, env, ctx, pathname, setSchema) {
   if(pathname==='/api/family-preview'||pathname.startsWith('/professionnelle/'))return professionalFamilyHandler(request,env,setSchema);
   if (['/api/access','/api/admin','/api/admin/support'].includes(pathname)) return accessHandler(request,env);
   if(pathname==='/api/family-payment-test')return familyPaymentTestHandler(request,env);
+  if(pathname==='/api/family-booking-payments')return familyCheckoutOwnerHandler(request,env);
+  if(pathname==='/reservation/paiement-famille')return familyCheckoutReturnHandler(request,env);
   if(pathname==='/api/family-payment-test-webhook'||pathname==='/api/stripe-test-webhook'&&stripeSandboxConfig(env))return familyPaymentTestWebhook(request,env);
   if (pathname === '/api/stripe-test-connect') return stripeTestHandler(request,env);
   if(['/api/google-calendar','/api/google-calendar/callback'].includes(pathname))return googleCalendarHandler(request,env);
@@ -318,7 +325,7 @@ async function route(request, env, ctx, pathname, setSchema) {
   if (pathname === '/api/deployment') {
     const persistence = env.NAITEA_AUTH_ENABLED === 'true' && env.NAITEA_WORKSHOPS_ENABLED === 'true' && !!publicConfig.readPublicConfig(env);
     const familyBeta=bookingConfig(env)?.mode==='family'&&url.origin===bookingConfig(env).origin;
-    return json({ ...capabilities, familyStripeTest:!!stripeSandboxConfig(env),giftModelPublication:giftModelsConfigured(env), privacyWorkspace:privacyEnabled(env), privacyProfessionalPreparation:!privacyEnabled(env)&&privacyProfessionalPreparationEnabled(env), privacyAdministration:privacyEnabled(env)||privacyAdminPreparationEnabled(env), remoteAI:workshopAIConfigured(env)||serviceAIConfigured(env),workshopDescriptionAI:workshopAIConfigured(env),serviceDescriptionAI:serviceAIConfigured(env),googleCalendarConfigured:calendarConfigured(env),commit:buildInfo.commit, businessData:persistence?'account-business-data':'fictional-browser-only', preparationOnly: preparationOnly(env), professionalSetup: preparationOnly(env) && persistence && accessEnabled(env), servicePersistence: persistence, publicProfilePersistence: persistence, familyProfile:familyProfileEnabled(env), familyProfileReadOnly:familyProfileEnabled(env)&&!familyBeta, familyBookingSetup:familyBookingSetupEnabled(env),familyBeta, publicFamilyProfileConfigured:publicFamilyProfileConfigured(env), professionalDataExport:accountExportEnabled(env), privacyNoticeVersion:PRIVACY_VERSION, billingProfileSetup:billingSetupEnabled(env),
+    return json({ ...capabilities, familyStripeTest:!!stripeSandboxConfig(env),familyCheckoutTest:familyCheckoutEnabled(env),giftModelPublication:giftModelsConfigured(env), privacyWorkspace:privacyEnabled(env), privacyProfessionalPreparation:!privacyEnabled(env)&&privacyProfessionalPreparationEnabled(env), privacyAdministration:privacyEnabled(env)||privacyAdminPreparationEnabled(env), remoteAI:workshopAIConfigured(env)||serviceAIConfigured(env),workshopDescriptionAI:workshopAIConfigured(env),serviceDescriptionAI:serviceAIConfigured(env),googleCalendarConfigured:calendarConfigured(env),commit:buildInfo.commit, businessData:persistence?'account-business-data':'fictional-browser-only', preparationOnly: preparationOnly(env), professionalSetup: preparationOnly(env) && persistence && accessEnabled(env), servicePersistence: persistence, publicProfilePersistence: persistence, familyProfile:familyProfileEnabled(env), familyProfileReadOnly:familyProfileEnabled(env)&&!familyBeta, familyBookingSetup:familyBookingSetupEnabled(env),familyBeta, publicFamilyProfileConfigured:publicFamilyProfileConfigured(env), professionalDataExport:accountExportEnabled(env), privacyNoticeVersion:PRIVACY_VERSION, billingProfileSetup:billingSetupEnabled(env),
       cohortAccess:accessEnabled(env), testInvoicesAvailable:checkoutEnabled(env)&&url.origin===bookingConfig(env)?.origin, testInvoicesConfigured:testInvoicesEnabled(env)&&url.origin===bookingConfig(env)?.origin, manualReceiptsConfigured:manualReceiptsEnabled(env)&&url.origin===bookingConfig(env)?.origin, workshopCheckoutConfigured:checkoutEnabled(env)&&url.origin===bookingConfig(env)?.origin, realBookings: !!bookingConfig(env) && url.origin===bookingConfig(env).origin, workshopPublication: (!preparationOnly(env)||familyProfileEnabled(env)) && env.NAITEA_PUBLICATION_ENABLED === 'true' && persistence, workshopPersistence: persistence, accountProfile: env.NAITEA_AUTH_ENABLED === 'true' && env.NAITEA_PROFILE_ENABLED === 'true' && !!publicConfig.readPublicConfig(env) });
   }
   if (pathname === '/api/public-config') {

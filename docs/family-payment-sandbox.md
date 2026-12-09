@@ -10,6 +10,8 @@ Le retour navigateur lit l’état conservé ; le webhook signé ou une vérific
 
 Avant le lancement réel : raccordement au parcours public de réservation et gestion atomique des créneaux, réception des webhooks et rapprochement, gestion des remboursements et litiges, validation du compte pour cartes et versements, informations contractuelles de paiement. Prévoir les composants Stripe account_onboarding, notification_banner et account_management lorsque l’inscription intégrée est retenue ; le premier lot utilise l’inscription hébergée et une alerte de configuration avec lien de reprise.
 
+Le [deuxième lot](family-booking-checkout-test.md) raccorde maintenant les formulaires habituels des accompagnements et ateliers à Stripe **en mode test**. Il utilise de vraies disponibilités avec des réservations explicitement marquées comme tests ; le premier parcours fictif reste indépendant. Les paiements réels et les abonnements Naïtea restent fermés.
+
 L’outil externe de planification Stripe a refusé la transmission d’un message contenant des détails internes d’architecture, de sécurité et de calendrier. Aucun contournement : implémentation à partir des sources locales et des références Stripe disponibles.
 
 ## Activation contrôlée
