@@ -1,6 +1,7 @@
 import {stripeSandboxConfig,STRIPE_SANDBOX_VERSION} from './stripe-sandbox-config.mjs';
 import {verifyStripeSignature,paymentOutcome} from './workshop-checkout.mjs';
 import {bytes,esc} from './public-workshop.mjs';
+import {stripeConnectionError,redactStripeConnectionMessage} from './stripe-connection-diagnostic.mjs';
 const UUID=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i,ACCOUNT=/^acct_[A-Za-z0-9]+$/,SESSION=/^cs_test_[A-Za-z0-9_]+$/,PI=/^pi_[A-Za-z0-9]+$/,REFUND=/^re_[A-Za-z0-9]+$/;
 const KIND='naitea_family_trial_v1';
 const plain=v=>v&&typeof v==='object'&&!Array.isArray(v);
@@ -19,16 +20,20 @@ export function familyTrialCheckoutParams(r,origin){
 }
 function clients(c,fetchImpl,trace={}){
  const read=async r=>{const value=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await bytes(r,524288)));if(!r.ok){const code=Object.hasOwn(errors,value?.message)?value.message:'UNAVAILABLE';throw Object.assign(Error(code),{code});}return value;};
- const rpc=(name,args,bearer)=>{trace.stage=name==='naitea_payment_test_workspace'?'WORKSPACE_READ':args.p_action==='account_bind'?'ACCOUNT_BIND':'TRIAL_STORAGE';trace.stripeStatus=null;trace.stripeRequestId=null;return fetchImpl(c.url+'/rest/v1/rpc/'+name,{method:'POST',redirect:'manual',signal:AbortSignal.timeout(15000),headers:{apikey:bearer?c.publishableKey:c.service,...(bearer?{Authorization:'Bearer '+bearer}:{}),'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify(args)}).then(read);};
+ const sendRPC=(name,args,bearer,timeout=15000)=>fetchImpl(c.url+'/rest/v1/rpc/'+name,{method:'POST',redirect:'manual',signal:AbortSignal.timeout(timeout),headers:{apikey:bearer?c.publishableKey:c.service,...(bearer?{Authorization:'Bearer '+bearer}:{}),'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify(args)}).then(read);
+ const resetStripeTrace=()=>{trace.stripeStatus=null;trace.stripeRequestId=null;trace.stripeCode=null;trace.stripeParameter=null;trace.stripeMessage=null;trace.stripeReason=null;};
+ const rpc=(name,args,bearer)=>{trace.stage=name==='naitea_payment_test_workspace'?'WORKSPACE_READ':args.p_action==='account_bind'?'ACCOUNT_BIND':'TRIAL_STORAGE';resetStripeTrace();return sendRPC(name,args,bearer);};
+ const connectionDiagnostic=async(owner,connected=false)=>{try{return await sendRPC('naitea_payment_test_connection_diagnostic',{p_owner:owner,p_input:{stage:connected?'CONNECTED':trace.stage,status:connected?null:trace.stripeStatus??null,code:connected?null:trace.stripeCode??null,parameter:connected?null:trace.stripeParameter??null,message:connected?null:trace.stripeMessage??null,requestId:connected?null:trace.stripeRequestId??null}},undefined,3000);}catch{return false;}};
  const worker=(action,owner,id,input={})=>rpc('naitea_payment_test_worker',{p_action:action,p_owner:owner,p_id:id,p_input:input});
  const stripe=async(path,{params,json,idempotency,account}={})=>{
-  trace.stage=path==='/v2/core/accounts'?'STRIPE_CREATE':path.startsWith('/v2/core/accounts/')?'STRIPE_STATUS':path==='/v2/core/account_links'?'STRIPE_ONBOARDING':'STRIPE_PAYMENT';trace.stripeStatus=null;trace.stripeRequestId=null;
+  trace.stage=path==='/v2/core/accounts'?'STRIPE_CREATE':path.startsWith('/v2/core/accounts/')?'STRIPE_STATUS':path==='/v2/core/account_links'?'STRIPE_ONBOARDING':'STRIPE_PAYMENT';resetStripeTrace();
   const r=await fetchImpl('https://api.stripe.com'+path,{method:params||json?'POST':'GET',redirect:'manual',signal:AbortSignal.timeout(15000),headers:{Authorization:'Bearer '+c.key,'Stripe-Version':STRIPE_SANDBOX_VERSION,Accept:'application/json',...(account?{'Stripe-Account':account}:{}),...(idempotency?{'Idempotency-Key':idempotency}:{}),...(params||json?{'Content-Type':json?'application/json':'application/x-www-form-urlencoded'}:{})},...(params||json?{body:json?JSON.stringify(json):params}:{})});
   trace.stripeStatus=r.status;const reference=r.headers.get('request-id');if(/^req_[A-Za-z0-9]{1,100}$/.test(reference||''))trace.stripeRequestId=reference;
-  let value;try{value=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await bytes(r,524288)));}catch{throw Object.assign(Error('Invalid Stripe response'),{code:r.status===401?'STRIPE_KEY_INVALID':r.status===403?'STRIPE_PERMISSIONS':'UNAVAILABLE'});}
+  let value,body;try{body=new TextDecoder('utf-8',{fatal:true}).decode(await bytes(r,524288));value=JSON.parse(body);}catch{if(!r.ok)trace.stripeMessage=redactStripeConnectionMessage(body,[c.key,c.service,c.webhook,c.brevo]);throw Object.assign(Error('Invalid Stripe response'),{code:r.status===401?'STRIPE_KEY_INVALID':r.status===403?'STRIPE_PERMISSIONS':'UNAVAILABLE'});}
+  if(!r.ok){const detail=stripeConnectionError(value,[c.key,c.service,c.webhook,c.brevo]);trace.stripeCode=detail.code;trace.stripeParameter=detail.parameter;trace.stripeMessage=detail.message;trace.stripeReason=detail.reason;}
   if(!r.ok)throw Object.assign(Error('Stripe unavailable'),{code:r.status===401?'STRIPE_KEY_INVALID':r.status===403?'STRIPE_PERMISSIONS':r.status===409?'STRIPE_REQUEST_CONFLICT':'UNAVAILABLE',definiteRejection:[400,401,403,404].includes(r.status)&&['invalid_request_error','authentication_error','permission_error'].includes(value?.error?.type)});return value;
  };
- return{rpc,worker,stripe};
+ return{rpc,worker,stripe,connectionDiagnostic};
 }
 async function sendConfirmation(c,client,row){
  if(!row.send_email||row.mail_state!=='waiting')return row;
@@ -94,7 +99,7 @@ export function createFamilyPaymentTestHandler({fetchImpl=globalThis.fetch,now=D
   const url=new URL(request.url),c=stripeSandboxConfig(env),auth=request.headers.get('authorization')||'';
   const respond=(status,value)=>Response.json(value,{status,headers:{'Cache-Control':'private, no-store','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff'}});
   const trace={stage:'AUTH',authorized:false,stripeStatus:null,stripeRequestId:null};
-  const fail=(status,code)=>respond(status,{code,error:errors[code]||errors.UNAVAILABLE,...(trace.authorized&&status>=500?{diagnostic:{stage:trace.stage,...(Number.isInteger(trace.stripeStatus)?{stripe_status:trace.stripeStatus}:{}),...(trace.stripeRequestId?{stripe_request_id:trace.stripeRequestId}:{})}}:{})});
+  const fail=(status,code)=>respond(status,{code,error:code==='STRIPE_CONNECTION_UNAVAILABLE'&&trace.stripeReason?trace.stripeReason:errors[code]||errors.UNAVAILABLE,...(trace.authorized&&status>=500?{diagnostic:{stage:trace.stage,...(Number.isInteger(trace.stripeStatus)?{stripe_status:trace.stripeStatus}:{}),...(trace.stripeRequestId?{stripe_request_id:trace.stripeRequestId}:{}),...(trace.stripeCode?{stripe_error_code:trace.stripeCode}:{}),...(trace.stripeParameter?{stripe_parameter:trace.stripeParameter}:{})}}:{})});
   if(!c)return request.method==='GET'&&!auth?respond(200,{available:false}):fail(423,'PAYMENT_TEST_DISABLED');
   if(url.origin!==c.origin||url.search||!['GET','POST'].includes(request.method)||request.headers.get('sec-fetch-site')==='cross-site')return fail(400,'INVALID_REQUEST');
   if(request.method==='GET'&&!auth)return respond(200,{available:true});
@@ -106,12 +111,12 @@ export function createFamilyPaymentTestHandler({fetchImpl=globalThis.fetch,now=D
    const keys={connect:['action'],create:['action','serviceId','scenario','startsAt','requestId','sendEmail'],refresh:['action','trialId'],expire:['action','trialId'],refund:['action','trialId']};
    if(!plain(input)||!Object.hasOwn(keys,input.action)||!exact(input,keys[input.action])||input.trialId&&!UUID.test(input.trialId)||input.action==='create'&&(!UUID.test(input.serviceId||'')||!UUID.test(input.requestId||'')||!['full','deposit'].includes(input.scenario)||typeof input.sendEmail!=='boolean'||typeof input.startsAt!=='string'||!Number.isFinite(Date.parse(input.startsAt))))return fail(400,'INVALID_REQUEST');
   }}catch{return fail(400,'INVALID_REQUEST');}
-  const client=clients(c,fetchImpl,trace);client.fetchImpl=fetchImpl;
+  const client=clients(c,fetchImpl,trace);client.fetchImpl=fetchImpl;let verifiedOwner=null;
   try{
    const verified=await fetchImpl(c.url+'/auth/v1/user',{method:'GET',redirect:'manual',signal:AbortSignal.timeout(10000),headers:{apikey:c.publishableKey,Authorization:auth}});
    if(!verified.ok){verified.body?.cancel().catch(()=>{});return fail(401,'AUTH_REQUIRED');}
    const user=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await bytes(verified,65536)));if(!UUID.test(user?.id||'')||user.is_anonymous===true)return fail(401,'AUTH_REQUIRED');
-   trace.authorized=true;
+   trace.authorized=true;verifiedOwner=user.id;
    const workspace=await client.rpc('naitea_payment_test_workspace',{p_action:'read',p_input:{}},auth.slice(7));
    if(workspace?.owner!==user.id||!Array.isArray(workspace.services)||!Array.isArray(workspace.trials)||workspace.account!==null&&!ACCOUNT.test(workspace.account||''))throw Error('Workspace mismatch');
    const ready=workspace.account?await accountStatus(client,workspace.account):false;
@@ -121,9 +126,9 @@ export function createFamilyPaymentTestHandler({fetchImpl=globalThis.fetch,now=D
     return respond(200,{owner:user.id,status:workspace.account?ready?'ready':'incomplete':'not_connected',webhookReady:!!c.webhook,emailReady:typeof c.brevo==='string'&&c.brevo.length>=10&&/^[^\s@]+@naitea\.fr$/.test(c.sender||''),services,trials});
    }
    if(input.action==='connect'){
-    if(ready)return respond(200,{status:'ready'});let account=workspace.account;
-    if(!account){const a=await client.stripe('/v2/core/accounts',{idempotency:'naitea-test-connect-v2-'+user.id,json:{identity:{country:'FR'},dashboard:'full',configuration:{merchant:{capabilities:{card_payments:{requested:true}}}},defaults:{currency:'eur',responsibilities:{fees_collector:'stripe',losses_collector:'stripe'}},include:['configuration.merchant','defaults']}});if(!ACCOUNT.test(a?.id||'')||a.livemode!==false)throw Error('Account mismatch');const saved=await client.worker('account_bind',user.id,null,{account:a.id});if(saved?.account!==a.id)throw Error('Account binding failed');account=a.id;if(await accountStatus(client,account))return respond(200,{status:'ready'});}
-    const back=c.origin+'/paiements-test',link=await client.stripe('/v2/core/account_links',{json:{account,use_case:{type:'account_onboarding',account_onboarding:{collection_options:{fields:'eventually_due'},refresh_url:back,return_url:back}}}}),target=new URL(link.url);if(!['https://connect.stripe.com','https://accounts.stripe.com'].includes(target.origin)||target.username||target.password)throw Error('Invalid onboarding URL');return respond(200,{status:'incomplete',url:target.href});
+    if(ready){await client.connectionDiagnostic(user.id,true);return respond(200,{status:'ready'});}let account=workspace.account;
+    if(!account){const a=await client.stripe('/v2/core/accounts',{idempotency:'naitea-test-connect-v2-'+user.id,json:{identity:{country:'FR'},dashboard:'full',configuration:{merchant:{capabilities:{card_payments:{requested:true}}}},defaults:{currency:'eur',responsibilities:{fees_collector:'stripe',losses_collector:'stripe'}},include:['configuration.merchant','defaults']}});if(!ACCOUNT.test(a?.id||'')||a.livemode!==false)throw Error('Account mismatch');const saved=await client.worker('account_bind',user.id,null,{account:a.id});if(saved?.account!==a.id)throw Error('Account binding failed');account=a.id;if(await accountStatus(client,account)){await client.connectionDiagnostic(user.id,true);return respond(200,{status:'ready'});}}
+    const back=c.origin+'/paiements-test',link=await client.stripe('/v2/core/account_links',{json:{account,use_case:{type:'account_onboarding',account_onboarding:{collection_options:{fields:'eventually_due'},refresh_url:back,return_url:back}}}}),target=new URL(link.url);if(!['https://connect.stripe.com','https://accounts.stripe.com'].includes(target.origin)||target.username||target.password)throw Error('Invalid onboarding URL');await client.connectionDiagnostic(user.id,true);return respond(200,{status:'incomplete',url:target.href});
    }
    if(!c.webhook)return fail(423,'WEBHOOK_REQUIRED');
    if(input.action==='create'){
@@ -145,7 +150,7 @@ export function createFamilyPaymentTestHandler({fetchImpl=globalThis.fetch,now=D
     return respond(200,{trial:publicTrial(row)});
    }
    const current=await recover(c,client,row,{expire:input.action==='expire',now:now()});return respond(200,{trial:publicTrial(current.row),...(current.url&&input.action!=='expire'?{url:current.url}:{})});
-  }catch(e){let code=Object.hasOwn(errors,e.code)?e.code:'UNAVAILABLE';if(code==='UNAVAILABLE'&&input.action==='connect')code='STRIPE_CONNECTION_UNAVAILABLE';return fail(code==='AUTH_REQUIRED'?401:code==='PAYMENT_TEST_FORBIDDEN'?403:code==='INVALID_REQUEST'?400:['UNAVAILABLE','STRIPE_CONNECTION_UNAVAILABLE','STRIPE_KEY_INVALID','STRIPE_PERMISSIONS','STRIPE_REQUEST_CONFLICT'].includes(code)?503:409,code);}
+  }catch(e){if(input.action==='connect'&&verifiedOwner&&['STRIPE_CREATE','STRIPE_STATUS','STRIPE_ONBOARDING'].includes(trace.stage))await client.connectionDiagnostic(verifiedOwner);let code=Object.hasOwn(errors,e.code)?e.code:'UNAVAILABLE';if(code==='UNAVAILABLE'&&input.action==='connect')code='STRIPE_CONNECTION_UNAVAILABLE';return fail(code==='AUTH_REQUIRED'?401:code==='PAYMENT_TEST_FORBIDDEN'?403:code==='INVALID_REQUEST'?400:['UNAVAILABLE','STRIPE_CONNECTION_UNAVAILABLE','STRIPE_KEY_INVALID','STRIPE_PERMISSIONS','STRIPE_REQUEST_CONFLICT'].includes(code)?503:409,code);}
  };
 }
 export function createFamilyPaymentTestWebhook({fetchImpl=globalThis.fetch,now=Date.now}={}){
