@@ -48,6 +48,14 @@ Le refus réel « Accounts v2 is not enabled for your sandbox merchant » est re
 
 Le connecteur Stripe accessible dans cette session ne dispose pas des droits pour relire le compte professionnel déjà associé au prototype. Cette limitation ne justifie ni remplacement ni nouvelle association automatique. La vérification réelle passe par la connexion de la fondatrice et le parcours de test autorisé.
 
+## Emails de paiement et de remboursement
+
+Les deux parcours de test réutilisent désormais l’habillage de `server/workshop-email.mjs` : logo, pictogramme, carte, récapitulatif et bouton, avec une présentation adaptée au mobile. Le transport Brevo validé, l’adresse Auth confirmée et les clés de déduplication sont conservés. Une confirmation déjà envoyée n’est pas renvoyée lors du changement de modèle.
+
+La migration additive `20261210123041_payment_refund_email.sql` ajoute un état d’email distinct pour les remboursements des essais fictifs. L’action de remboursement dans Naïtea demande cet email ; il est envoyé uniquement après vérification serveur du remboursement intégral réussi sur le bon compte Stripe. Un remboursement encore en cours conserve l’email en attente. L’incertitude d’envoi ne réinitialise pas cet état et ne déclenche aucun deuxième envoi automatique. Le résultat de l’email ne modifie pas le résultat financier du remboursement.
+
+Les anciens essais remboursés restent sans envoi automatique. Depuis leur carte, « Recevoir la confirmation du remboursement » relit le remboursement existant puis demande un envoi unique à l’adresse de connexion confirmée. Cette action ne crée aucun remboursement et ne permet de choisir ni destinataire ni contenu. L’API n’expose que l’état d’envoi ; identifiant de déduplication et diagnostic restent privés. Les emails du parcours habituel continuent à confirmer aussi l’annulation de la réservation et la libération de la disponibilité.
+
 ## Retrait sans suppression
 
 Désactiver `NAITEA_FAMILY_STRIPE_TEST_ENABLED`, puis `update naitea_payment_test_private.settings set enabled=false where singleton;`. Aucun compte Stripe ni rendez-vous n’est supprimé. Pour retirer un accès individuel : `update naitea_payment_test_private.testers set enabled=false where professional_id=…;`. Les états déjà confirmés restent dans le registre privé. Un événement de règlement vérifié est conservé même si l’adhésion est ensuite suspendue ; la suspension empêche de démarrer ou consulter de nouveaux essais.

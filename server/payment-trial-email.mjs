@@ -1,4 +1,5 @@
-import {bytes,esc} from './public-workshop.mjs';
+import {bytes} from './public-workshop.mjs';
+import {paymentTestEmail} from './workshop-email.mjs';
 import {redactStripeConnectionMessage} from './stripe-connection-diagnostic.mjs';
 
 // One provider attempt, following the same JSON transport as the verified
@@ -9,11 +10,7 @@ export async function sendPaymentTrialEmail(config,trial,fetchImpl){
  if(typeof config.brevo!=='string'||config.brevo.length<10||!/^[^\s@]+@naitea\.fr$/i.test(config.sender||''))return{state:'failed',diagnostic:diagnostic('CONFIG','MAIL_CONFIG_INVALID')};
  let body,headers;
  try{
-  const money=new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}),date=new Intl.DateTimeFormat('fr-FR',{dateStyle:'long',timeStyle:'short',timeZone:'Europe/Paris'}).format(new Date(trial.starts_at));
-  const cancelled=config.booking&&config.event==='cancelled',heading=config.booking?(cancelled?'Votre réservation de test est annulée':'Votre réservation de test est confirmée'):'Votre rendez-vous de test est confirmé';
-  const text=heading+'.\n'+trial.title+'\n'+(config.booking?'Date du test : ':'Créneau fictif : ')+date+'\nPaiement de test : '+money.format(trial.amount_cents/100)+'\nSolde théorique : '+money.format(cancelled?0:(trial.total_cents-trial.amount_cents)/100)+'\n'+(config.booking?(cancelled?'Le paiement de test a été remboursé. Le créneau ou les places ont été libérés.':'Cette réservation de test apparaît dans l’agenda de la professionnelle. Aucun argent réel débité.'):'Aucun argent réel débité, aucun rendez-vous ajouté à votre agenda.');
-  const html='<!doctype html><html lang="fr"><head><meta charset="utf-8"></head><body style="background:#fef8ed;color:#590425;font-family:Arial,sans-serif"><main style="max-width:620px;margin:32px auto;padding:24px"><h1>'+esc(heading)+'</h1><p>'+esc(text).replace(/\n/g,'<br>')+'</p><p><a href="'+config.origin+'/paiements-test">Suivre mes tests</a> · <a href="'+config.origin+'/confidentialite">Confidentialité</a></p></main></body></html>';
-  body=JSON.stringify({sender:{name:'Naïtea',email:config.sender},to:[{email:trial.recipient}],headers:{idempotencyKey:trial.mail_id},subject:config.booking?'Naïtea — '+(cancelled?'annulation':'confirmation')+' de votre réservation de test':'Naïtea — confirmation de votre rendez-vous de test',textContent:text,htmlContent:html.replace(/[^\x00-\x7F]/gu,c=>'&#'+c.codePointAt(0)+';')});
+  body=JSON.stringify({sender:{name:'Naïtea',email:config.sender},to:[{email:trial.recipient}],headers:{idempotencyKey:trial.mail_id},...paymentTestEmail(trial,{booking:config.booking,event:config.event,origin:config.origin})});
   headers=new Headers({'api-key':config.brevo,'Content-Type':'application/json',Accept:'application/json'});
  }catch(error){return{state:'failed',diagnostic:diagnostic('PREPARATION','MAIL_PREPARATION_FAILED',null,error?.message)};}
  let response;
