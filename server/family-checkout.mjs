@@ -45,7 +45,7 @@ function page(status,title,message,body=''){
 function backLink(r){return /^\/(?:accompagnement\/[a-f0-9-]{36}|atelier\/[a-z0-9-]+\/reserver)$/.test(r.path||'')?'<p><a class="btn secondary" href="'+esc(r.path)+'">Revenir à l’offre</a></p>':'';}
 const follow=token=>'<p><a class="btn" href="'+FAMILY_CHECKOUT_RETURN+'?t='+token+'">Suivre ce paiement</a></p>';
 async function mail(c,db,fetchImpl,row,event='confirmed'){
- if(event==='confirmed'&&(row.state!=='paid'||row.review_required||row.mail_state!=='waiting')||event==='cancelled'&&(row.refund_status!=='succeeded'||row.cancellation_mail_state!=='waiting'))return row;
+ if(event==='confirmed'&&(row.state!=='paid'||row.refund_status==='succeeded'||row.review_required||row.mail_state!=='waiting')||event==='cancelled'&&(row.refund_status!=='succeeded'||row.cancellation_mail_state!=='waiting'))return row;
  let claim;try{claim=await worker(db,'mail_claim',row,{event});}catch{return row;}if(!claim)return row;validRow(claim,row.professional_id);
  const result=await sendPaymentTrialEmail({...c,booking:true,event},{...claim,mail_id:event==='cancelled'?claim.cancellation_mail_id:claim.mail_id},fetchImpl);
  try{return validRow(await worker(db,'mail_result',claim,{event,state:result.state,diagnostic:result.diagnostic}),row.professional_id);}catch{return {...claim,[event==='cancelled'?'cancellation_mail_state':'mail_state']:'uncertain'};}

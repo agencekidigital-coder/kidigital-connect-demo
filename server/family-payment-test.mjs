@@ -10,7 +10,7 @@ const plain=v=>v&&typeof v==='object'&&!Array.isArray(v);
 const exact=(v,keys)=>plain(v)&&Object.keys(v).length===keys.length&&keys.every(k=>Object.hasOwn(v,k));
 const errors={AUTH_REQUIRED:'Reconnectez-vous à Naïtea.',PAYMENT_TEST_FORBIDDEN:'Le parcours de test n’est pas encore ouvert pour ce compte.',PAYMENT_TEST_DISABLED:'Le parcours Stripe de test est désactivé.',STRIPE_NOT_CONNECTED:'Connectez votre compte Stripe de test.',INVALID_REQUEST:'Vérifiez les informations de l’essai.',PAYMENT_TEST_SERVICE:'Choisissez un accompagnement de votre compte dont le tarif permet ce test.',PAYMENT_TEST_DATE:'Choisissez un créneau fictif entre une heure et 90 jours à partir de maintenant.',PAYMENT_TEST_PENDING:'Un essai reste en attente. Vérifiez-le ou annulez-le avant d’en créer un autre.',PAYMENT_TEST_LIMIT:'La limite de dix essais quotidiens est atteinte.',PAYMENT_TEST_CHANGED:'Cet essai a changé. Actualisez son état.',PAYMENT_TEST_MISMATCH:'Le paiement reçu doit être vérifié.',WEBHOOK_REQUIRED:'Le retour de paiement Stripe doit être configuré avant de lancer un essai.',STRIPE_INCOMPLETE:'Terminez la configuration du compte Stripe de test.',UNAVAILABLE:'Le service ne peut pas confirmer cette opération. Vérifiez l’essai avant de recommencer.'};
 Object.assign(errors,{STRIPE_CONNECTION_UNAVAILABLE:'La connexion au compte Stripe ne peut pas être finalisée pour le moment.',STRIPE_KEY_INVALID:'Stripe refuse la clé de test configurée par Naïtea. Vérifiez cette clé dans Cloudflare.',STRIPE_PERMISSIONS:'La clé Stripe de test ne permet pas cette opération. Vérifiez ses autorisations dans Stripe.',STRIPE_REQUEST_CONFLICT:'Stripe signale un conflit sur la demande de connexion. Conservez la référence affichée pour vérification.'});
-const publicTrial=r=>({id:r.id,title:r.title,starts_at:r.starts_at,duration_minutes:r.duration_minutes,total_cents:r.total_cents,amount_cents:r.amount_cents,scenario:r.scenario,state:r.state,refund_status:r.refund_status,mail_state:r.mail_state,expires_at:r.expires_at});
+const publicTrial=r=>({id:r.id,title:r.title,starts_at:r.starts_at,duration_minutes:r.duration_minutes,total_cents:r.total_cents,amount_cents:r.amount_cents,scenario:r.scenario,state:r.state,refund_status:r.refund_status,mail_state:r.mail_state,refund_mail_state:r.refund_mail_state||'not_requested',expires_at:r.expires_at});
 function validTrial(r,owner){
  if(!plain(r)||!UUID.test(r.id||'')||!UUID.test(r.professional_id||'')||owner&&r.professional_id!==owner||!ACCOUNT.test(r.stripe_account||'')||r.session_id!==null&&!SESSION.test(r.session_id||'')||!['prepared','creating','pending','paid','expired','failed'].includes(r.state)||r.state==='paid'&&!PI.test(r.payment_intent||'')||!Number.isSafeInteger(r.total_cents)||!Number.isSafeInteger(r.amount_cents)||r.amount_cents<50||r.amount_cents>r.total_cents||r.total_cents>10000000||!Number.isFinite(Date.parse(r.created_at))||!Number.isFinite(Date.parse(r.expires_at))||typeof r.recipient!=='string'||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(r.recipient)||typeof r.send_email!=='boolean')throw Error('Invalid trial');return r;
 }
@@ -36,13 +36,20 @@ function clients(c,fetchImpl,trace={}){
   if(!r.ok)throw Object.assign(Error('Stripe unavailable'),{code:r.status===401?'STRIPE_KEY_INVALID':r.status===403?'STRIPE_PERMISSIONS':r.status===409?'STRIPE_REQUEST_CONFLICT':'UNAVAILABLE',definiteRejection:[400,401,403,404].includes(r.status)&&['invalid_request_error','authentication_error','permission_error'].includes(value?.error?.type)});return value;
  };
  const mailResult=(owner,id,result)=>rpc('naitea_payment_test_mail_result',{p_owner:owner,p_id:id,p_state:result.state,p_diagnostic:result.diagnostic});
- return{rpc,worker,stripe,connectionDiagnostic,fetchImpl,mailResult};
+ const refundMail=(action,row,input={})=>rpc('naitea_payment_test_refund_mail',{p_action:action,p_owner:row.professional_id,p_id:row.id,p_input:input});
+ return{rpc,worker,stripe,connectionDiagnostic,fetchImpl,mailResult,refundMail};
 }
 async function sendConfirmation(c,client,row){
- if(!row.send_email||row.mail_state!=='waiting')return row;
+ if(!row.send_email||row.mail_state!=='waiting'||row.refund_status==='succeeded')return row;
  let claim;try{claim=await client.worker('mail_claim',row.professional_id,row.id);}catch{return row;}if(!claim)return row;validTrial(claim,row.professional_id);
  const result=await sendPaymentTrialEmail(c,claim,client.fetchImpl);
  try{return validTrial(await client.mailResult(row.professional_id,row.id,result),row.professional_id);}catch{return {...claim,mail_state:'uncertain'};}
+}
+async function sendRefundConfirmation(c,client,row){
+ if(row.refund_status!=='succeeded'||row.refund_mail_state!=='waiting')return row;
+ let claim;try{claim=await client.refundMail('claim',row);}catch{return row;}if(!claim||claim.refund_mail_state!=='sending'||!UUID.test(claim.refund_mail_id||''))return row;validTrial(claim,row.professional_id);
+ const result=await sendPaymentTrialEmail({...c,event:'refunded'},{...claim,mail_id:claim.refund_mail_id},client.fetchImpl);
+ try{return validTrial(await client.refundMail('result',claim,{state:result.state,diagnostic:result.diagnostic}),row.professional_id);}catch{return{...claim,refund_mail_state:'uncertain'};}
 }
 async function settle(c,client,row,s,outcome){
  if(!validSession(s,row)||s.id!==row.session_id&&row.session_id!==null)throw Error('Payment mismatch');
@@ -57,7 +64,7 @@ async function accountStatus(client,id){
 }
 async function recover(c,client,row,{expire=false,now=Date.now()}={}){
  if(['paid','expired','failed'].includes(row.state)){
-  if(row.refund_id&&row.refund_status==='pending')row=await refreshRefund(client,row);
+  if(row.refund_id&&(row.refund_status==='pending'||row.refund_mail_state==='waiting'))row=await refreshRefund(c,client,row);
   return {row:await sendConfirmation(c,client,row)};
  }
  if(row.state==='prepared'){
@@ -81,12 +88,14 @@ async function recover(c,client,row,{expire=false,now=Date.now()}={}){
  const url=s.status==='open'&&s.payment_status==='unpaid'?checkoutURL(s.url):null;return{row,url};
 }
 function checkoutURL(value){const url=new URL(value);if(url.origin!=='https://checkout.stripe.com'||url.username||url.password)throw Error('Invalid checkout URL');return url.href;}
-async function refreshRefund(client,row){
- const r=await client.stripe('/v1/refunds/'+row.refund_id,{account:row.stripe_account});return saveRefund(client,row,r);
+async function refreshRefund(c,client,row,requestMail=false){
+ const r=await client.stripe('/v1/refunds/'+row.refund_id,{account:row.stripe_account});return saveRefund(c,client,row,r,false,requestMail);
 }
-async function saveRefund(client,row,r,event=false){
+async function saveRefund(c,client,row,r,event=false,requestMail=false){
  if(!REFUND.test(r?.id||'')||r.payment_intent!==row.payment_intent||r.amount!==row.amount_cents||r.currency!=='eur'||!['pending','succeeded','failed','canceled'].includes(r.status)||row.refund_id&&row.refund_id!==r.id)throw Error('Refund mismatch');
- return validTrial(await client.worker(event?'refund_event':'refund',event?null:row.professional_id,row.id,{refund:r.id,status:r.status,...(event?{account:row.stripe_account}:{})}),row.professional_id);
+ let saved=validTrial(await client.worker(event?'refund_event':'refund',event?null:row.professional_id,row.id,{refund:r.id,status:r.status,...(event?{account:row.stripe_account}:{})}),row.professional_id);
+ if(requestMail&&['pending','succeeded'].includes(r.status))try{saved=validTrial(await client.refundMail('request',saved),row.professional_id);}catch{return saved;}
+ return r.status==='succeeded'?sendRefundConfirmation(c,client,saved):saved;
 }
 export function createFamilyPaymentTestHandler({fetchImpl=globalThis.fetch,now=Date.now}={}){
  return async(request,env={})=>{
@@ -102,7 +111,7 @@ export function createFamilyPaymentTestHandler({fetchImpl=globalThis.fetch,now=D
   let input={action:'read'};
   try{if(request.method==='POST'){
    input=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await bytes(request,2048)));
-   const keys={connect:['action'],create:['action','serviceId','scenario','startsAt','requestId','sendEmail'],refresh:['action','trialId'],expire:['action','trialId'],refund:['action','trialId']};
+   const keys={connect:['action'],create:['action','serviceId','scenario','startsAt','requestId','sendEmail'],refresh:['action','trialId'],expire:['action','trialId'],refund:['action','trialId'],refund_email:['action','trialId']};
    if(!plain(input)||!Object.hasOwn(keys,input.action)||!exact(input,keys[input.action])||input.trialId&&!UUID.test(input.trialId)||input.action==='create'&&(!UUID.test(input.serviceId||'')||!UUID.test(input.requestId||'')||!['full','deposit'].includes(input.scenario)||typeof input.sendEmail!=='boolean'||typeof input.startsAt!=='string'||!Number.isFinite(Date.parse(input.startsAt))))return fail(400,'INVALID_REQUEST');
   }}catch{return fail(400,'INVALID_REQUEST');}
   const client=clients(c,fetchImpl,trace);let verifiedOwner=null;
@@ -135,11 +144,16 @@ export function createFamilyPaymentTestHandler({fetchImpl=globalThis.fetch,now=D
     if(!validSession(s,row)||s.status!=='open')throw Error('Session mismatch');const target=checkoutURL(s.url);row=validTrial(await client.worker('bind',user.id,row.id,{session:s.id}),user.id);return respond(200,{trial:publicTrial(row),url:target});
    }
    let row=validTrial(await client.worker('get',user.id,input.trialId),user.id);if(row.stripe_account!==workspace.account)throw Error('Trial account changed');
+   if(input.action==='refund_email'){
+    if(row.state!=='paid'||row.refund_status!=='succeeded'||!REFUND.test(row.refund_id||''))return fail(409,'PAYMENT_TEST_CHANGED');
+    const refund=await client.stripe('/v1/refunds/'+row.refund_id,{account:row.stripe_account});if(refund?.status!=='succeeded')return fail(409,'PAYMENT_TEST_CHANGED');
+    row=await saveRefund(c,client,row,refund,false,true);return respond(200,{trial:publicTrial(row)});
+   }
    if(input.action==='refund'){
     if(row.state!=='paid'||!PI.test(row.payment_intent||''))return fail(409,'PAYMENT_TEST_CHANGED');
-    if(row.refund_id)row=await refreshRefund(client,row);else{
+    if(row.refund_id)row=await refreshRefund(c,client,row,true);else{
      const session=await client.stripe('/v1/checkout/sessions/'+row.session_id,{account:row.stripe_account});if(!validSession(session,row)||session.id!==row.session_id||session.payment_status!=='paid'||session.payment_intent!==row.payment_intent)throw Error('Payment mismatch');
-     row=await saveRefund(client,row,await client.stripe('/v1/refunds',{account:row.stripe_account,params:new URLSearchParams({payment_intent:row.payment_intent,amount:String(row.amount_cents),'metadata[naitea_trial_id]':row.id}),idempotency:'naitea-family-trial-refund-'+row.id}));
+     row=await saveRefund(c,client,row,await client.stripe('/v1/refunds',{account:row.stripe_account,params:new URLSearchParams({payment_intent:row.payment_intent,amount:String(row.amount_cents),'metadata[naitea_trial_id]':row.id}),idempotency:'naitea-family-trial-refund-'+row.id}),false,true);
     }
     return respond(200,{trial:publicTrial(row)});
    }
@@ -157,7 +171,7 @@ export function createFamilyPaymentTestWebhook({fetchImpl=globalThis.fetch,now=D
   if(['refund.created','refund.updated','refund.failed'].includes(event.type)){
    if(!UUID.test(s?.metadata?.naitea_trial_id||'')||!REFUND.test(s?.id||''))return respond(200,{received:true,ignored:true});
    const client=clients(c,fetchImpl);
-   try{const row=await client.worker('event_get',null,s.metadata.naitea_trial_id,{account:event.account});if(!row)return respond(200,{received:true,ignored:true});validTrial(row);if(row.state!=='paid')throw Error('Trial not paid');const actual=await client.stripe('/v1/refunds/'+s.id,{account:event.account});if(actual.id!==s.id)throw Error('Refund mismatch');await saveRefund(client,row,actual,true);return respond(200,{received:true});}catch{return respond(503,{error:'PAYMENT_TEST_UNAVAILABLE'});}
+   try{const row=await client.worker('event_get',null,s.metadata.naitea_trial_id,{account:event.account});if(!row)return respond(200,{received:true,ignored:true});validTrial(row);if(row.state!=='paid')throw Error('Trial not paid');const actual=await client.stripe('/v1/refunds/'+s.id,{account:event.account});if(actual.id!==s.id)throw Error('Refund mismatch');await saveRefund(c,client,row,actual,true);return respond(200,{received:true});}catch{return respond(503,{error:'PAYMENT_TEST_UNAVAILABLE'});}
   }
   if(!['checkout.session.completed','checkout.session.async_payment_succeeded','checkout.session.async_payment_failed','checkout.session.expired'].includes(event.type)||s?.metadata?.naitea_kind!==KIND)return respond(200,{received:true,ignored:true});
   if(!UUID.test(s.metadata.naitea_trial_id||'')||!SESSION.test(s.id||''))return respond(400,{error:'INVALID_EVENT'});
