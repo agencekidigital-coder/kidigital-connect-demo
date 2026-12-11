@@ -362,7 +362,7 @@ async function route(request, env, ctx, pathname, setSchema) {
   }
   if(pathname==='/bon-cadeau.html'){
     const keys=[...url.searchParams.keys()];
-    if(new Set(keys).size!==keys.length||keys.some(k=>!['embed','offre','parcours','suivi'].includes(k))||url.searchParams.has('embed')&&url.searchParams.get('embed')!=='1'||url.searchParams.has('suivi')&&(!/^[a-f0-9]{64}$/.test(url.searchParams.get('suivi'))||keys.length!==1)||url.searchParams.has('parcours')&&url.searchParams.get('parcours')!=='utiliser'||url.searchParams.has('offre')&&!/^[A-Za-z0-9_-]{1,80}$/.test(url.searchParams.get('offre')))return json({error:'Lien de bon cadeau invalide.'},400);
+    if(new Set(keys).size!==keys.length||keys.some(k=>!['embed','offre','parcours','suivi'].includes(k))||url.searchParams.has('embed')&&url.searchParams.get('embed')!=='1'||url.searchParams.has('suivi')&&(!/^[a-f0-9]{64}$/.test(url.searchParams.get('suivi'))||keys.some(k=>!['suivi','parcours'].includes(k)))||url.searchParams.has('parcours')&&url.searchParams.get('parcours')!=='utiliser'||url.searchParams.has('offre')&&!/^[A-Za-z0-9_-]{1,80}$/.test(url.searchParams.get('offre')))return json({error:'Lien de bon cadeau invalide.'},400);
     return asset(env,request,'/bon-cadeau.html');
   }
   const shared = ['vue', 'atelier', 'embed', 'boutique-cadeaux', 'gift-preview'].some(k => url.searchParams.has(k));
