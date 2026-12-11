@@ -7,6 +7,8 @@ import {accountReady} from './family-checkout.mjs';
 import {sendPaymentTrialEmail} from './payment-trial-email.mjs';
 import {bytes} from './public-workshop.mjs';
 import publication from '../assets/gift-publication.js';
+import {giftPurchaseAttachment} from './gift-purchase-document.mjs';
+import {validBuyerAddress} from './test-invoice-model.mjs';
 
 export const GIFT_CHECKOUT_KIND='naitea_gift_purchase_v1';
 export const GIFT_PRIVACY_VERSION='gift-test-2026-12-11';
@@ -36,9 +38,12 @@ export function giftCheckoutParams(r,origin,token){
 const validSession=(s,r)=>s?.livemode===false&&SESSION.test(s.id||'')&&s.mode==='payment'&&s.currency==='eur'&&s.amount_total===r.amount_cents&&s.client_reference_id===r.id&&s.metadata?.naitea_kind===GIFT_CHECKOUT_KIND&&s.metadata?.naitea_gift_purchase_id===r.id;
 async function mail(c,db,fetchImpl,row,event='confirmed'){
  if(event==='confirmed'&&(row.state!=='paid'||row.refund_status!==null||row.mail_state!=='waiting')||event==='refunded'&&(row.refund_status!=='succeeded'||row.refund_mail_state!=='waiting'))return row;
+ // Archive before claiming the email. A storage failure can be checked again
+ // without a provider request; a delivery attempt retains its once-only claim.
+ let purchaseDocument;try{purchaseDocument=await giftPurchaseAttachment(db,row,event);}catch{return row;}
  let claim;try{claim=await worker(db,'mail_claim',row,{event});}catch{return row;}if(!claim)return row;validRow(claim,row.professional_id);
  const token=await giftCheckoutToken(c.webhook,row.model_slug,row.request_id);
- const result=await sendPaymentTrialEmail({...c,gift:true,event},{...claim,tracking_url:returnPath(token,row.model_slug),mail_id:event==='refunded'?claim.refund_mail_id:claim.mail_id},fetchImpl);
+ const result=await sendPaymentTrialEmail({...c,gift:true,event,purchaseDocument},{...claim,tracking_url:returnPath(token,row.model_slug),mail_id:event==='refunded'?claim.refund_mail_id:claim.mail_id},fetchImpl);
  try{return validRow(await worker(db,'mail_result',claim,{event,state:result.state,diagnostic:result.diagnostic}),row.professional_id);}catch{return{...claim,[event==='refunded'?'refund_mail_state':'mail_state']:'uncertain'};}
 }
 async function settle(c,db,fetchImpl,row,s,eventType){
@@ -96,20 +101,21 @@ export function createGiftCheckoutHandler({fetchImpl=globalThis.fetch,now=Date.n
    if(!giftCheckoutEnabled(env))return respond(200,{available:false});
    const context=await db('naitea_gift_checkout_context',{p_slug:slug});if(!context)return respond(200,{available:false});
    if(!UUID.test(context.revision||'')||!publication.valid(context.document))throw Error('Invalid model');
-   return respond(200,{available:true,revision:context.revision,document:context.document,siteKey:c.site,privacy:GIFT_PRIVACY_VERSION});
+   return respond(200,{available:true,revision:context.revision,document:context.document,siteKey:c.site,privacy:GIFT_PRIVACY_VERSION,invoice:context.invoice===true});
   }
   if(request.headers.get('origin')!==url.origin||(request.headers.get('content-type')||'').split(';')[0].trim().toLowerCase()!=='application/json')return fail(403,'INVALID_REQUEST');
-  const input=await read(request,8192);
+  const input=await read(request,8192);if(!plain(input))return fail(400,'INVALID_REQUEST');
   if(token!==null){
    if(slug!==null||!HEX.test(token)||!exact(input,['action'])||!['verify','resume','abandon'].includes(input.action))return fail(400,'INVALID_REQUEST');
    let row=await db('naitea_gift_checkout_lookup',{p_hash:await hash(token)});if(!row)return fail(404,'NOT_FOUND');validRow(row);const doc=row.document;
    const result=await recover(c,env,db,fetchImpl,row,{expire:input.action==='abandon',now:now()});return respond(200,{...publicReceipt(result.row,doc),...(input.action==='resume'&&result.url?{url:result.url}:{})});
   }
-  if(slug!==null||!giftCheckoutEnabled(env)||!exact(input,['action','slug','revision','request','email','sender','recipient','message','offer','amount','test','privacy','challenge'])||input.action!=='start'||!UUID.test(input.slug||'')||!UUID.test(input.revision||'')||!UUID.test(input.request||'')||input.offer!==null&&!UUID.test(input.offer||'')||!Number.isSafeInteger(input.amount)||input.amount<500||input.amount>100000||typeof input.email!=='string'||input.email.length>254||!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(input.email)||['sender','recipient'].some(k=>typeof input[k]!=='string'||!input[k].trim()||input[k].length>100||/[\u0000-\u001f\u007f]/.test(input[k]))||typeof input.message!=='string'||input.message.length>400||/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(input.message)||input.test!==true||input.privacy!==GIFT_PRIVACY_VERSION||typeof input.challenge!=='string'||input.challenge.length<1||input.challenge.length>4096)return fail(400,'INVALID_REQUEST');
+  if(slug!==null||!giftCheckoutEnabled(env)||!exact(input,['action','slug','revision','request','email','sender','recipient','message','offer','amount','test','privacy','challenge',...(Object.hasOwn(input,'billing')?['billing']:[])])||Object.hasOwn(input,'billing')&&!validBuyerAddress(input.billing)||input.action!=='start'||!UUID.test(input.slug||'')||!UUID.test(input.revision||'')||!UUID.test(input.request||'')||input.offer!==null&&!UUID.test(input.offer||'')||!Number.isSafeInteger(input.amount)||input.amount<500||input.amount>100000||typeof input.email!=='string'||input.email.length>254||!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(input.email)||['sender','recipient'].some(k=>typeof input[k]!=='string'||!input[k].trim()||input[k].length>100||/[\u0000-\u001f\u007f]/.test(input[k]))||typeof input.message!=='string'||input.message.length>400||/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(input.message)||input.test!==true||input.privacy!==GIFT_PRIVACY_VERSION||typeof input.challenge!=='string'||input.challenge.length<1||input.challenge.length>4096)return fail(400,'INVALID_REQUEST');
   const check=await fetchImpl('https://challenges.cloudflare.com/turnstile/v0/siteverify',{method:'POST',body:new URLSearchParams({secret:c.secret,response:input.challenge}),redirect:'manual',signal:AbortSignal.timeout(10000)});
   if(!check.ok)throw Error('Challenge unavailable');const verified=await read(check,16384);
   if(verified.success!==true||verified.hostname!==url.hostname||verified.action!=='gift_checkout')return fail(403,'INVALID_REQUEST');
   const context=await db('naitea_gift_checkout_context',{p_slug:input.slug});if(!context||context.revision!==input.revision)return fail(409,'CHANGED');
+  if(context.invoice===true&&!validBuyerAddress(input.billing)||context.invoice!==true&&Object.hasOwn(input,'billing'))return fail(409,'CHANGED');
   if(context.recipient!==input.email.trim().toLowerCase())return fail(403,'TEST_EMAIL_REQUIRED');
   if(!UUID.test(context.owner||'')||!ACCOUNT.test(context.account||''))throw Error('Invalid test context');
   await accountReady(env,fetchImpl,context.account);
@@ -145,7 +151,15 @@ export function createGiftCheckoutOwnerHandler({fetchImpl=globalThis.fetch,now=D
    const purchases=[];for(const row of workspace.purchases){if(!UUID.test(row.id||'')||!UUID.test(row.model_slug||'')||!UUID.test(row.request_id||''))throw Error('Invalid workspace');const {request_id,model_slug,...item}=row;purchases.push({...item,path:returnPath(await giftCheckoutToken(c.webhook,model_slug,request_id),model_slug)});}
    return respond(200,{...workspace,purchases,enabled:giftCheckoutEnabled(env)&&workspace.enabled===true});
   }
-  const input=await read(request,2048);if(!exact(input,['id','action'])||!UUID.test(input.id||'')||!['verify','expire','refund'].includes(input.action))return fail(400,'INVALID_REQUEST');
+  const input=await read(request,2048);
+  if(input?.action==='billing'){
+   if(!giftCheckoutEnabled(env))return fail(423,'DISABLED');
+   if(!exact(input,['action','enabled','mode','known'])||typeof input.enabled!=='boolean'||!['single','multiple'].includes(input.mode)||typeof input.known!=='boolean')return fail(400,'INVALID_REQUEST');
+   const response=await fetchImpl(c.url+'/rest/v1/rpc/naitea_gift_checkout_billing',{method:'POST',redirect:'manual',signal:AbortSignal.timeout(12000),headers:{apikey:c.publishableKey,Authorization:bearer,Accept:'application/json','Content-Type':'application/json'},body:JSON.stringify({p_enabled:input.enabled,p_mode:input.mode,p_known:input.known})});
+   if(!response.ok){response.body?.cancel().catch(()=>{});return respond(409,{error:'Complète tes informations de facturation et le traitement fiscal des bons avant d’activer l’envoi.'});}
+   return respond(200,{owner:user.id,billing:await read(response,16384)});
+  }
+  if(!exact(input,['id','action'])||!UUID.test(input.id||'')||!['verify','expire','refund'].includes(input.action))return fail(400,'INVALID_REQUEST');
   const db=familyRPC(c,fetchImpl);let row=await db('naitea_gift_checkout_worker',{p_action:'get',p_owner:user.id,p_id:input.id,p_input:{}});if(!row)return fail(404,'NOT_FOUND');validRow(row,user.id);
   if(input.action==='refund'){
    if(row.state!=='paid'||!PI.test(row.payment_intent||''))return fail(409,'INVALID_REQUEST');

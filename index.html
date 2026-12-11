@@ -4889,6 +4889,7 @@ const platform = NaiteaPlatform.create({
   },
   currentBooking: () => ({ offerId: v8BookingOffer, date: v8BookingDate, time: v8BookingSlot }),
   onAuthChange: callback => berceauAuthClient?.auth.onAuthStateChange(callback)?.data?.subscription,
+  getAccountOwner: async () => { const result=await berceauAuthClient?.auth.getSession(); return result?.data?.session?.user?.id||''; },
   getAccessToken: async () => { if (!berceauAuthClient) return ''; const { data } = await berceauAuthClient.auth.getSession(); return data.session?.access_token || ''; },
 });
 const platformEventFormBase = v5EventForm;

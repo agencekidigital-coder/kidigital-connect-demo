@@ -2,7 +2,7 @@
 
 La présentation et les règles de calcul ont été reprises après la demande de factures structurées. Cette branche reste une démonstration : aucune vente réelle, TVA déclarée, émission fiscale, facturation électronique ou livraison d’email n’est activée.
 
-Le 29 novembre, un [socle connecté de documents de test](test-invoices-beta.md) a été ajouté sur la branche `feature/naitea-workshops-persistence` : identité privée, numérotation transactionnelle, source de paiement vérifiée, PDF et corrections. Il remplace la facturation locale dans l'espace professionnel de l'aperçu autorisé. Les bons cadeaux et l'émission fiscale réelle restent hors de ce raccordement ; le reste de cette note décrit le modèle local d'origine.
+Le 29 novembre, un [socle connecté de documents de test](test-invoices-beta.md) a été ajouté sur la branche `feature/naitea-workshops-persistence` : identité privée, numérotation transactionnelle, source de paiement vérifiée, PDF et corrections. Il remplace la facturation locale dans l'espace professionnel de l'aperçu autorisé. Le 11 décembre, les [documents d’achat des bons cadeaux en test](gift-purchase-documents-test.md) sont raccordés à leur confirmation, sous réserve d’une identité complète et du traitement fiscal choisi par la professionnelle. L’émission fiscale réelle reste fermée ; le reste de cette note décrit le modèle local d’origine.
 
 Évolution du 30 novembre : la mention de franchise devient « TVA non applicable, article 293 B du Code Général des Impôts. ». Les autres références sont proposées avec leurs conditions, et le PDF ajoute la date de paiement sous la date d’émission. Voir [périodes et adresses](billing-periods-addresses-beta.md).
 
