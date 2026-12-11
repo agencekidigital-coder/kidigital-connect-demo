@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {fixture} from './helpers/gift-checkout-fixture.mjs';
 import {A,B,SERVICE,ORIGIN} from './helpers/family-checkout-fixture.mjs';
 import {giftCheckoutEnabled,giftCheckoutParams,GIFT_CHECKOUT_KIND} from '../server/gift-checkout.mjs';
+import giftTools from '../assets/berceau-tools.js';
 async function purchase(f,changes={}){const r=await f.start(f.input(changes));assert.equal(r.status,200,await r.clone().text());const result=await r.json();assert(result.url,result);const session=[...f.sessions.values()].find(s=>s.url===result.url);assert(session);return{...result,session,token:new URL(result.tracking,ORIGIN).searchParams.get('suivi'),id:session.client_reference_id};}
 async function pay(f,p){p.session.status='complete';p.session.payment_status='paid';p.session.payment_intent='pi_'+p.id.replace(/-/g,'');const r=await f.event(p.session);assert.equal(r.status,200,await r.clone().text());}
 test('gift test purchase: server pricing, immutable imported design, one issued code and branded confirmation, then refund and invalidation',async()=>{
@@ -17,6 +18,18 @@ test('gift test purchase: server pricing, immutable imported design, one issued 
   const own=await(await f.ownerRequest()).json();assert.equal(own.owner,A);assert.equal(own.purchases.length,1);assert.equal(new URL(own.purchases[0].path,ORIGIN).searchParams.get('suivi'),p.token);assert(!JSON.stringify(own).includes('return_hash'));
   const refund=await f.ownerRequest('refund',p.id);assert.equal(refund.status,200,await refund.clone().text());const receipt=await(await f.receipt(p.token)).json();assert.equal(receipt.refund,'succeeded');assert.equal(receipt.gift.balanceCents,0);assert.equal(f.refunds.size,1);assert.equal(f.emails.length,2);assert.match(f.emails[1].subject,/remboursement/);
   assert.equal((await f.ownerRequest('refund',p.id)).status,200);assert.equal(f.refunds.size,1);assert.equal(f.emails.length,2);
+ }finally{await f.db.close();}
+});
+test('a paid receipt is usable in the gift simulator, keeps its stored value and stays blocked after refund',async()=>{
+ const f=await fixture();try{
+  const p=await purchase(f);await pay(f,p);const receipt=await(await f.receipt(p.token)).json(),gift=receipt.gift,now=new Date(),item={id:SERVICE,kind:'offer',priceCents:5000};
+  assert.equal(gift.status,'active');assert(Number.isFinite(Date.parse(gift.issuedAt)));assert.deepEqual(gift.transactions,[]);
+  assert.deepEqual(giftTools.quoteGift(gift,item,now),{ok:true,discountCents:5000,dueCents:0,balanceAfterCents:5000});
+  const partial=giftTools.redeemGift(gift,item,'simulated-first',now),spent=giftTools.redeemGift(partial,item,'simulated-second',now);assert.equal(partial.balanceCents,5000);assert.equal(spent.balanceCents,0);assert.match(giftTools.quoteGift(spent,item,now).reason,/utilisé en totalité/);
+  assert.equal((await(await f.receipt(p.token)).json()).gift.balanceCents,10000,'the use step remains a simulation and never changes the stored purchase');assert.equal(f.sessions.size,1);assert.equal(f.emails.length,1);
+  assert.equal((await f.ownerRequest('refund',p.id)).status,200);const refunded=(await(await f.receipt(p.token)).json()).gift;assert.equal(refunded.status,'cancelled');assert.equal(giftTools.quoteGift(refunded,item,now).ok,false);
+  const specific=await purchase(f,{offer:SERVICE,amount:9000});await pay(f,specific);const bound=(await(await f.receipt(specific.token)).json()).gift;
+  assert.equal(giftTools.quoteGift(bound,{...item,priceCents:9000},now).ok,true);assert.match(giftTools.quoteGift(bound,{...item,id:B},now).reason,/réservé à l’accompagnement/);
  }finally{await f.db.close();}
 });
 test('gift retries reuse the exact request, survive an unbound Stripe response and never create a second session',async()=>{
