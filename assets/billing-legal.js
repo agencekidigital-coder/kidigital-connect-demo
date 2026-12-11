@@ -47,6 +47,7 @@
     return { mode, rate: s.vatRate, taxableCents, netCents, vatCents, previouslyTaxedCents, mention: mode === 'single' ? 'Bon à usage unique : TVA déterminée à l’émission. La remise de la prestation couverte ne donne pas lieu à une seconde taxation.' : previouslyTaxedCents ? 'Part déjà couverte par un bon à usage unique : TVA traitée lors de son émission. Seul le complément est taxé ici.' : 'Prestations de services.' , ready: true };
   }
   function documentTitle(doc) {
+    if(doc.giftTest===true)return doc.type==='credit'?'Avoir de bon cadeau de test':doc.legal?.tax?.mode==='single'?'Facture de bon cadeau de test':'Reçu d’achat de bon cadeau de test';
     if(doc.connectedTest===true)return ({invoice:'Facture de test',deposit:'Facture d’acompte de test',complement:'Facture du complément de test',credit:'Avoir de test'})[doc.invoiceLabel]||'Document de test';
     if (doc.type === 'credit') return 'Avoir';
     if (doc.legal?.tax?.previouslyTaxedCents) return doc.legal.tax.taxableCents ? 'Facture du complément' : 'Attestation d’utilisation du bon';
@@ -83,7 +84,7 @@
     const paragraph = (v, size = 10, bold = false, indent = 48, max = 499) => { for (const line of wrap(v, max, size, bold)) { if (y < 110) next(); text(line, indent, y, size, bold); y -= size + 4; } y -= 5; };
     text(s.tradeName || s.name || d.seller.name || 'Professionnelle', 48, y, 19, true, '.35 .016 .145'); y -= 28;
     paragraph(documentTitle(d), 25, true); paragraph(d.number, 11, true); paragraph('Date d’émission : ' + new Date(d.issuedAt).toLocaleDateString('fr-FR', { timeZone: 'Europe/Paris' }));
-    if(d.connectedTest&&l.paidAt)paragraph((d.type==='credit'?'Date du règlement d’origine : ':'Date de paiement : ')+new Date(l.paidAt.length===10?l.paidAt+'T12:00:00Z':l.paidAt).toLocaleDateString('fr-FR',{timeZone:'Europe/Paris'}));
+    if((d.connectedTest||d.giftTest)&&l.paidAt)paragraph((d.type==='credit'?'Date du règlement d’origine : ':'Date de paiement : ')+new Date(l.paidAt.length===10?l.paidAt+'T12:00:00Z':l.paidAt).toLocaleDateString('fr-FR',{timeZone:'Europe/Paris'}));
     rect(48, y - 24, 499, 24); text('DÉMONSTRATION · SANS VALEUR FISCALE', 58, y - 16, 10, true, '.35 .016 .145'); y -= 45;
     const top = y;
     text('ÉMETTRICE', 48, y, 9, true); y -= 19;
@@ -111,7 +112,7 @@
     if (d.originalId) paragraph('Avoir intégral relatif au document ' + d.originalId + '. Aucun remboursement réel.', 9);
     if (s.extra) paragraph(s.extra, 9);
     if (l.missing.length) paragraph('Informations à compléter : ' + l.missing.join(', ') + '.', 9);
-    paragraph('Paiement et envoi simulés. Document réservé aux tests, sans valeur comptable ou fiscale.', 9);
+    paragraph(d.giftTest?'Paiement Stripe de test. Document envoyé par Naïtea, sans valeur comptable ou fiscale.':'Paiement et envoi simulés. Document réservé aux tests, sans valeur comptable ou fiscale.', 9);
     pages.push(stream); return pages;
   }
   return { seller, buyer, validIdentifier, missing, tax, snapshot, hydrate, amount, documentTitle, sellerName, address, preview, streams, FRANCHISE, MULTIPLE };

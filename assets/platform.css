@@ -117,3 +117,11 @@ body .modal input[type=radio],body .modal input[type=checkbox]{width:18px!import
 #naiteaPrivateServiceForm .naitea-service-payment-panel>.field{margin:12px 0 0}
 #naiteaPrivateServiceForm .naitea-service-payment-panel>.field[hidden]{display:none!important}
 @media(max-width:600px){#naiteaPrivateServiceForm .naitea-service-choice-panel{padding:12px 14px}}
+
+/* Connected gift purchases use the same compact cards on desktop and mobile. */
+#naiteaGiftPurchases{margin:20px 0;min-width:0;max-width:100%;overflow-wrap:anywhere}
+#naiteaGiftPurchases :is(select,input:not([type=checkbox])){width:100%;max-width:100%;min-width:0;box-sizing:border-box}
+#naiteaGiftPurchases article{padding:16px 0;border-bottom:1px solid #e9d9ca}
+#naiteaGiftPurchases [data-gift-orders-billing]{margin-top:24px}
+.berceau-gift-metrics>.card{min-width:0;flex-wrap:wrap}
+.berceau-gift-metrics>.card>p:last-child:not(:first-child){flex-basis:100%;margin:0;font-size:.85rem}
