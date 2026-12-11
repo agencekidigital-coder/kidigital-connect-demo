@@ -32,6 +32,7 @@ export async function fixture({database=null}={}){
  const definitions={
   naitea_family_booking_context:['p_kind','p_link'],naitea_family_booking_links:['p_slug'],naitea_family_checkout_context:['p_kind','p_link'],naitea_prepare_family_checkout:['p_kind','p_input'],naitea_family_checkout_worker:['p_action','p_owner','p_id','p_input'],naitea_family_checkout_lookup:['p_hash'],naitea_family_checkout_workspace:[],
   naitea_payment_test_workspace:['p_action','p_input'],naitea_payment_test_worker:['p_action','p_owner','p_id','p_input'],
+  naitea_gift_checkout_context:['p_slug'],naitea_prepare_gift_checkout:['p_input'],naitea_gift_checkout_worker:['p_action','p_owner','p_id','p_input'],naitea_gift_checkout_lookup:['p_hash'],naitea_gift_checkout_workspace:[],
   naitea_resolve_appointment_link:['p_path'],naitea_public_appointment_service:['p_link','p_day'],naitea_public_appointment_month:['p_link','p_month'],naitea_public_workshop_slug:['p_slug'],naitea_available_workshop_seats:['p_id'],
   naitea_book_family_appointment_with_privacy:['p_link','p_rule','p_start','p_modality','p_request','p_email','p_first','p_last','p_phone','p_price','p_duration','p_coparent','p_visit_address','p_policy_version','p_privacy_version'],
   naitea_book_family_workshop_with_privacy:['p_workshop_id','p_parent_email','p_seats','p_request_key','p_hash','p_details','p_policy_version','p_price','p_privacy_version'],naitea_claim_family_mail:['p_owner','p_kind','p_entity'],naitea_record_family_mail:['p_id','p_claim','p_state']
@@ -54,7 +55,7 @@ export async function fixture({database=null}={}){
     });return Response.json(result);
    }catch(error){calls.push({sqlError:name,message:error.message});return Response.json({message:error.message},{status:400});}
   }
-  if(u.hostname==='challenges.cloudflare.com')return Response.json({success:true,hostname:new URL(ORIGIN).hostname,action:new URLSearchParams(options.body).get('response')==='appointment-challenge'?'appointment_booking':'workshop_booking'});
+  if(u.hostname==='challenges.cloudflare.com')return Response.json({success:true,hostname:new URL(ORIGIN).hostname,action:({'appointment-challenge':'appointment_booking','gift-challenge':'gift_checkout'})[new URLSearchParams(options.body).get('response')]||'workshop_booking'});
   if(u.origin==='https://api.brevo.com'){
    const body=JSON.parse(options.body);if(body.to?.length!==1||body.to[0].email!=='pro@example.test'||!body.headers?.idempotencyKey||headers.get('accept')!=='application/json')throw Error('Unsafe test email');emails.push(body);if(state.mailUncertain)throw Error('Synthetic mail uncertainty');return Response.json({messageId:'synthetic-mail'},{status:201});
   }
@@ -67,7 +68,7 @@ export async function fixture({database=null}={}){
   if(u.pathname==='/v1/checkout/sessions'&&options.method==='POST'){
    if(state.rejectCreate){state.rejectCreate=false;return Response.json({error:{type:'invalid_request_error',message:'Synthetic Stripe rejection'}},{status:400});}
    if(account!=='acct_FamilyA'||params.get('customer_email')!=='pro@example.test'||params.has('payment_method_types[0]')||params.has('application_fee_amount'))throw Error('Unsafe direct checkout');
-   const id='cs_test_Family'+(sessions.size+1);result={id,livemode:false,mode:'payment',currency:'eur',amount_total:Number(params.get('line_items[0][price_data][unit_amount]'))*Number(params.get('line_items[0][quantity]')),client_reference_id:params.get('client_reference_id'),metadata:{naitea_kind:params.get('metadata[naitea_kind]'),naitea_family_checkout_id:params.get('metadata[naitea_family_checkout_id]')},status:'open',payment_status:'unpaid',payment_intent:null,url:'https://checkout.stripe.com/c/pay/'+id,_account:account,_back:params.get('success_url'),_cancel:params.get('cancel_url')};sessions.set(id,result);if(key)idempotency.set(key,result);
+   const id='cs_test_Family'+(sessions.size+1);result={id,livemode:false,mode:'payment',currency:'eur',amount_total:Number(params.get('line_items[0][price_data][unit_amount]'))*Number(params.get('line_items[0][quantity]')),client_reference_id:params.get('client_reference_id'),metadata:{naitea_kind:params.get('metadata[naitea_kind]'),naitea_family_checkout_id:params.get('metadata[naitea_family_checkout_id]'),naitea_gift_purchase_id:params.get('metadata[naitea_gift_purchase_id]')},status:'open',payment_status:'unpaid',payment_intent:null,url:'https://checkout.stripe.com/c/pay/'+id,_account:account,_back:params.get('success_url'),_cancel:params.get('cancel_url')};sessions.set(id,result);if(key)idempotency.set(key,result);
    if(state.uncertainCreate){state.uncertainCreate=false;throw Error('Synthetic lost Stripe response');}
   }else if(u.pathname==='/v1/checkout/sessions')return Response.json({data:[...sessions.values()].filter(s=>s._account===account),has_more:state.lookupIncomplete});
   else if(u.pathname.startsWith('/v1/checkout/sessions/')){
@@ -76,7 +77,7 @@ export async function fixture({database=null}={}){
    return Response.json(s);
   }else if(u.pathname==='/v1/refunds'&&options.method==='POST'){
    const s=[...sessions.values()].find(s=>s._account===account&&s.payment_intent===params.get('payment_intent')&&s.payment_status==='paid');if(!s)throw Error('Foreign refund');
-   result={id:'re_Family'+(refunds.size+1),amount:Number(params.get('amount')),currency:'eur',payment_intent:s.payment_intent,status:state.refundPending?'pending':'succeeded',metadata:{naitea_kind:params.get('metadata[naitea_kind]'),naitea_family_checkout_id:params.get('metadata[naitea_family_checkout_id]')}};refunds.set(result.id,result);
+   result={id:'re_Family'+(refunds.size+1),amount:Number(params.get('amount')),currency:'eur',payment_intent:s.payment_intent,status:state.refundPending?'pending':'succeeded',metadata:{naitea_kind:params.get('metadata[naitea_kind]'),naitea_family_checkout_id:params.get('metadata[naitea_family_checkout_id]'),naitea_gift_purchase_id:params.get('metadata[naitea_gift_purchase_id]')}};refunds.set(result.id,result);
   }else if(u.pathname.startsWith('/v1/refunds/'))return Response.json(refunds.get(u.pathname.split('/').at(-1)));
   else throw Error('Unexpected Stripe call '+u.pathname);
   if(key)idempotency.set(key,result);return Response.json(result);

@@ -26,3 +26,5 @@
 
 .berceau-gift-screen{max-width:980px;margin:0 auto;padding:24px;min-height:80vh}.berceau-gift-screen #berceauBuyGift{max-width:760px;margin:24px auto}.berceau-gift-screen>article{max-width:760px;margin:24px auto}.berceau-gift-screen .berceau-gift-choices{flex-wrap:wrap}@media(max-width:600px){.berceau-gift-screen{padding:16px}}
 .berceau-gift-page #berceauGiftSettings :is(input,button){scroll-margin-top:170px;scroll-margin-bottom:110px}
+
+.gift-brand-colors{display:flex;gap:5px;align-items:center;flex-wrap:wrap}.gift-selection-toolbar .gift-brand-swatch{width:26px;height:26px;min-width:26px;padding:0;border:1px solid #aa8793;border-radius:50%;box-shadow:inset 0 0 0 2px #fffdf9}.gift-selection-toolbar .gift-brand-swatch[aria-pressed=true]{outline:2px solid #590425;outline-offset:2px}

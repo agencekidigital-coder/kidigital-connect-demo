@@ -9,6 +9,7 @@ const A='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',sid='aaaaaaaa-2222-4222-8222-aaaa
  try{
   await db.exec(fs.readFileSync(path.join(ROOT,'supabase/migrations/20261207215624_gift_model_publication.sql'),'utf8'));
   await db.exec(fs.readFileSync('supabase/migrations/20261208204503_gift_family_journey.sql','utf8'));
+  await db.exec(fs.readFileSync('supabase/migrations/20261210130639_gift_brand_fonts.sql','utf8'));
   await db.query('insert into auth.users(id,email,email_confirmed_at) values($1,$2,now())',[A,'pro@example.test']);await db.query('insert into auth.sessions(id,user_id) values($1,$2)',[sid,A]);await db.query("insert into public.naitea_profiles(id,business_name) values($1,'Professionnelle fictive')",[A]);await db.query("insert into naitea_access_private.members(professional_id,status) values($1,'active')",[A]);await db.exec('update naitea_gift_private.settings set enabled=true');
   const {createGiftModelsHandler}=await import('../server/gift-models.mjs'),env={NAITEA_AUTH_ENABLED:'true',NAITEA_COHORT_ACCESS_ENABLED:'true',NAITEA_GIFT_MODELS_ENABLED:'true',SUPABASE_URL:'https://synthetic-gifts.supabase.co',SUPABASE_PUBLISHABLE_KEY:'sb_publishable_'+'synthetic-public-'.repeat(3)};
   const handler=createGiftModelsHandler({fetchImpl:async(url,options)=>{

@@ -22,7 +22,7 @@
   const format=S.format(d.format,d.template),paper={id:format.id,width:format.width,height:format.height};
   let final;
   if(d.template==='imported'){
-   const imported=T.normalize(d.imported);if(!imported.image)throw Error('Importe le visuel avant de créer ton lien.');
+   const imported=T.normalize({...d.imported,fonts:d.fonts?.length?d.fonts:d.imported?.fonts});if(!imported.fonts?.length)delete imported.fonts;if(!imported.image)throw Error('Importe le visuel avant de créer ton lien.');
    final={template:'imported',format:paper,imported};
   }else{
    const studio=S.canvas(S.model(d,raw.business||raw.professional));studio.baseTemplate=null;
