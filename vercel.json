@@ -9,6 +9,8 @@
     { "source": "/marketing/landing.html", "destination": "/decouvrir", "permanent": false }
   ],
   "rewrites": [
+    {"source":"/api/gift-payments","destination":"/api/gift-models?gift_route=payment"},
+    {"source":"/api/gift-booking-payments","destination":"/api/gift-models?gift_route=owner"},
     {"source":"/paiements-test","destination":"/paiements-test.html"},
     {"source":"/reservation/paiement-famille","destination":"/api/family-checkout-return"},
     { "source": "/pro", "destination": "/index.html" },
