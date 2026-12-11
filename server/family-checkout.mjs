@@ -20,7 +20,7 @@ function validRow(r,owner=null){
 const worker=(db,action,row,input={},event=false)=>db('naitea_family_checkout_worker',{p_action:action,p_owner:event?null:row.professional_id,p_id:row.id,p_input:input});
 function safeCheckoutURL(value){const u=new URL(value);if(u.origin!=='https://checkout.stripe.com'||u.username||u.password)throw Error('Invalid checkout URL');return u.href;}
 const validSession=(s,r)=>s?.livemode===false&&SESSION.test(s.id||'')&&s.mode==='payment'&&s.currency==='eur'&&s.amount_total===r.amount_cents&&s.client_reference_id===r.id&&s.metadata?.naitea_kind===FAMILY_CHECKOUT_KIND&&s.metadata?.naitea_family_checkout_id===r.id;
-async function accountReady(env,fetchImpl,account){
+export async function accountReady(env,fetchImpl,account){
  const q=new URLSearchParams({'include[0]':'configuration.merchant','include[1]':'defaults'}),a=await stripe(env,fetchImpl,'/v2/core/accounts/'+account+'?'+q);
  if(a?.id!==account||a.livemode!==false||a.dashboard!=='full'||a.defaults?.responsibilities?.fees_collector!=='stripe'||a.defaults?.responsibilities?.losses_collector!=='stripe'||a.configuration?.merchant?.capabilities?.card_payments?.status!=='active')throw Error('Stripe account not ready');
 }

@@ -17,6 +17,14 @@ function environment(extra = {}) {
 }
 const request = (p, env, method = 'GET') => worker.fetch(new Request('https://naitea-beta.example' + p, { method }), environment(env), { waitUntil() {} });
 
+test('gift payment receipts are private and cannot be framed; public templates keep their iframe and test APIs stay closed by default',async()=>{
+ const get=p=>worker.fetch(new Request('https://naitea.fr'+p),environment(),{});
+ const ordinary=await get('/bon-cadeau.html');assert.equal(ordinary.status,200);assert.match(ordinary.headers.get('Content-Security-Policy'),/frame-ancestors https:/);assert.equal(ordinary.headers.get('X-Frame-Options'),null);
+ const receipt=await get('/bon-cadeau.html?suivi='+'a'.repeat(64));assert.equal(receipt.status,200);assert.match(receipt.headers.get('Cache-Control'),/no-store/);assert.match(receipt.headers.get('Content-Security-Policy'),/frame-ancestors 'none'/);assert.match(receipt.headers.get('Content-Security-Policy'),/script-src 'self' https:\/\/challenges.cloudflare.com/);assert.equal(receipt.headers.get('X-Frame-Options'),'DENY');assert.equal(receipt.headers.get('Referrer-Policy'),'no-referrer');assert.doesNotMatch(await receipt.text(),/googletagmanager|clarity\.ms|supabase-js/);
+ for(const path of ['/bon-cadeau.html?suivi=forged','/bon-cadeau.html?suivi='+'a'.repeat(64)+'&embed=1','/bon-cadeau.html?suivi='+'a'.repeat(64)+'&suivi='+'a'.repeat(64)])assert.equal((await get(path)).status,400);
+ for(const path of ['/api/gift-payments','/api/gift-booking-payments']){const r=await get(path);assert.equal(r.status,423);assert.equal((await r.json()).code,'DISABLED');const blocked=await worker.fetch(new Request('https://naitea.fr'+path),environment({NAITEA_BETA_SETUP_ONLY:'true'}),{});assert.equal(blocked.status,423);assert.equal((await blocked.json()).code,'BETA_PREPARATION_ONLY');}
+});
+
 test('only the production marketing landing receives the tracking switch; shared, account and preview pages never do', async () => {
  const env=environment({NAITEA_ENVIRONMENT:'production',NAITEA_LANDING_TRACKING_ENABLED:'true'}),ctx={waitUntil(){}};
  for(const p of ['/','/decouvrir']){const r=await worker.fetch(new Request('https://naitea.fr'+p),env,ctx);assert.equal(r.status,200);assert.match(await r.text(),/name="naitea-landing-tracking" content="enabled"/);assert.match(r.headers.get('Content-Security-Policy'),/connect-src[^;]*clarity/);assert.equal(r.headers.get('Referrer-Policy'),'no-referrer');}

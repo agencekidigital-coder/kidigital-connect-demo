@@ -75,7 +75,7 @@
    const layers=[imageLayer(im.image,{x:ix/10,y:iy/h*100,width:iw/10,height:ih/h*100},'artwork')];
    if(layers[0]){Object.assign(layers[0],{x:ix/10,y:iy/h*100,width:iw/10,height:ih/h*100,fit:'contain',imageWidth:im.width,imageHeight:im.height});}
    for(const v of im.fields)layers.push({...v,type:'field',field:v.id,id:v.id,x:(ix+v.x*iw/100)/10,y:(iy+v.y*ih/100)/h*100,width:v.width*iw/1000,height:v.height*ih/h,fontSize:v.fontSize*iw/1000});
-   return{...f,h,background:'#ffffff',accent:'#590425',motif:'none',layers:layers.filter(Boolean),imported:true,coordinate:{x:ix,y:iy,width:iw,height:ih}};
+   return{...f,h,background:'#ffffff',accent:'#590425',motif:'none',layers:layers.filter(Boolean),fonts:Brand.fonts(d.fonts?.length?d.fonts:im.fonts),imported:true,coordinate:{x:ix,y:iy,width:iw,height:ih}};
   }
   const stored=canvas(d.studio),m=d.template==='custom'||stored.baseTemplate===d.template?stored:seed(d,business);return{...f,h,...m};
  }
@@ -96,7 +96,7 @@
   return'';
  }
  function render(d,gift,label='',editable=false){
-  if(d.template==='imported'&&(!T.normalize(d.imported).image||format(d.format,d.template).id==='original'))return T.render(gift,d.imported,label,editable);
+  if(d.template==='imported'&&(!T.normalize(d.imported).image||format(d.format,d.template).id==='original'))return T.render(gift,{...d.imported,fonts:Brand.fonts(d.fonts?.length?d.fonts:d.imported?.fonts)},label,editable);
   const m=model(d,gift.professional||''),v=values(gift,label),warnings=[],clip='gift-clip-'+(++renderId)+'-';
   const layers=m.layers.map((l,i)=>{
    const b={x:l.x*10,y:l.y*m.h/100,width:l.width*10,height:l.height*m.h/100};
@@ -104,7 +104,7 @@
    let body='';
    if(l.type==='image'){const p=photoBox(l,b);body=`<defs><clipPath id="${clip+i}"><rect x="${b.x}" y="${b.y}" width="${b.width}" height="${b.height}"/></clipPath></defs><image href="${esc(l.src)}" x="${p.x}" y="${p.y}" width="${p.width}" height="${p.height}" preserveAspectRatio="${l.fit==='contain'?'xMidYMid meet':'xMidYMid slice'}" clip-path="url(#${clip+i})"/>`;}
    else if(l.type==='shape'){body=l.shape==='circle'?`<ellipse cx="${b.x+b.width/2}" cy="${b.y+b.height/2}" rx="${b.width/2}" ry="${b.height/2}" fill="${l.color}"/>`:`<rect x="${b.x}" y="${b.y}" width="${b.width}" height="${l.shape==='line'?3:b.height}" rx="8" fill="${l.color}"/>`;}
-   else{const a=T.layout(l,content(l,v),m.h);if(a.overflow)warnings.push(l.type==='field'?T.LABELS[l.field]:'Texte');body=(l.opaque?`<rect x="${b.x}" y="${b.y}" width="${b.width}" height="${b.height}" fill="${l.background}"/>`:'')+`<text x="${a.textX}" y="${a.baseline}" font-family="${esc(fontFamily(l.font,m.fonts))}" font-size="${a.size}" font-weight="${l.bold?'600':'400'}" text-anchor="${a.anchor}" fill="${l.color}">${a.lines.map((s,i)=>`<tspan x="${a.textX}" dy="${i?a.lineHeight:0}">${esc(s)}</tspan>`).join('')}</text>`;}
+   else{const a=T.layout(l,content(l,v),m.h,undefined,m.fonts);if(a.overflow)warnings.push(l.type==='field'?T.LABELS[l.field]:'Texte');body=(l.opaque?`<rect x="${b.x}" y="${b.y}" width="${b.width}" height="${b.height}" fill="${l.background}"/>`:'')+`<text x="${a.textX}" y="${a.baseline}" font-family="${esc(fontFamily(l.font,m.fonts))}" font-size="${a.size}" font-weight="${l.bold?'600':'400'}" text-anchor="${a.anchor}" fill="${l.color}">${a.lines.map((s,i)=>`<tspan x="${a.textX}" dy="${i?a.lineHeight:0}">${esc(s)}</tspan>`).join('')}</text>`;}
    if(editable)body+=`<rect class="gift-layer-outline naitea-gift-field-zone" x="${b.x}" y="${b.y}" width="${b.width}" height="${b.height}" fill="transparent"/>`;
    return`<g${attr}>${body}</g>`;
   }).join('');
@@ -113,17 +113,18 @@
  }
  function privateImages(d){const m=model(d);return m.layers.some(l=>l.type==='image'&&!publicImage(l.src))||(m.fonts||[]).some(f=>f.src.startsWith('data:'));}
  function publicFonts(v){return Brand.fonts(v).filter(f=>!f.src.startsWith('data:'));}
- function fontFamily(role,assets=[]){const f=assets.find(f=>f.role===role);return f?JSON.stringify(f.family)+','+fonts[role]:fonts[role];}
+ function fontFamily(role,assets=[]){return Brand.fontFamily(role,assets);}
  const loadedFonts=new Map();
- async function ensureFonts(d){const m=d.layers?d:model(d);if(typeof FontFace==='undefined')return;await Promise.allSettled((m.fonts||[]).map(async f=>{const key=f.family+'|'+f.src;if(!loadedFonts.has(key))loadedFonts.set(key,(async()=>{const r=await fetch(f.src,{redirect:'error'});if(!r.ok)throw Error('Police indisponible');const b=await r.arrayBuffer();if(b.byteLength>2200000)throw Error('Police trop volumineuse');const face=await new FontFace(f.family,b).load();document.fonts.add(face);})().catch(e=>{loadedFonts.delete(key);throw e;}));return loadedFonts.get(key);}));}
+ async function ensureFonts(d){const m=d.layers?d:model(d);if(typeof FontFace==='undefined')return;await Promise.allSettled((m.fonts||[]).map(async f=>{const key=f.family+'|'+f.src;if(!loadedFonts.has(key))loadedFonts.set(key,(async()=>{let b;if(f.src.startsWith('data:')){const raw=atob(f.src.split(',')[1]);if(raw.length>2200000)throw Error('Police trop volumineuse');b=Uint8Array.from(raw,c=>c.charCodeAt(0)).buffer;}else{const r=await fetch(f.src,{redirect:'error',signal:AbortSignal.timeout(15000)});if(!r.ok)throw Error('Police indisponible');b=await r.arrayBuffer();}if(b.byteLength>2200000)throw Error('Police trop volumineuse');const face=await new FontFace(f.family,b).load();document.fonts.add(face);})().catch(e=>{loadedFonts.delete(key);throw e;}));return loadedFonts.get(key);}));}
  function publicCanvas(v){const c=canvas(v);c.fonts=publicFonts(c.fonts);c.layers=c.layers.filter(l=>l.type!=='image'||publicImage(l.src));return c;}
  function crc(bytes){let c=0xffffffff;for(const b of bytes){c^=b;for(let i=0;i<8;i++)c=c&1?0xedb88320^(c>>>1):c>>>1;}return(c^0xffffffff)>>>0;}
  async function density(blob){
   const bytes=new Uint8Array(await blob.arrayBuffer()),chunk=new Uint8Array(21),v=new DataView(chunk.buffer);v.setUint32(0,9);chunk.set([112,72,89,115],4);v.setUint32(8,11811);v.setUint32(12,11811);chunk[16]=1;v.setUint32(17,crc(chunk.slice(4,17)));return new Blob([bytes.slice(0,33),chunk,bytes.slice(33)],{type:'image/png'});
  }
  async function exportPNG(d,gift,label=''){
-  if(d.template==='imported'&&format(d.format,d.template).id==='original')return T.exportGift(gift,d.imported,label);
-  const m=model(d),v=values(gift,label);await ensureFonts(m);for(const l of m.layers)if(['text','field'].includes(l.type)&&T.layout(l,content(l,v),m.h).overflow)throw Error('Agrandis la zone de texte avant de télécharger.');
+  await ensureFonts(d);
+  if(d.template==='imported'&&format(d.format,d.template).id==='original')return T.exportGift(gift,{...d.imported,fonts:Brand.fonts(d.fonts?.length?d.fonts:d.imported?.fonts)},label);
+  const m=model(d),v=values(gift,label);await ensureFonts(m);for(const l of m.layers)if(['text','field'].includes(l.type)&&T.layout(l,content(l,v),m.h,undefined,m.fonts).overflow)throw Error('Agrandis la zone de texte avant de télécharger.');
   // Rasterize the same inert SVG used by the preview, embedding only validated local image bytes.
   const doc=new DOMParser().parseFromString(render(d,gift,label),'text/html'),svg=doc.querySelector('svg');
   for(const im of svg.querySelectorAll('image')){const src=im.getAttribute('href');if(src.startsWith('/')){if(!publicImage(src)&&!T.safeImage(src))throw Error('Photo non autorisée.');const response=await fetch(src,{redirect:'error'});if(!response.ok)throw Error('Photo indisponible.');const blob=await response.blob();const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(blob);});im.setAttribute('href',data);}}

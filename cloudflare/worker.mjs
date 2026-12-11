@@ -2,6 +2,7 @@ import {createFamilyPaymentTestHandler,createFamilyPaymentTestWebhook} from '../
 import {createFamilyCheckoutReturnHandler,createFamilyCheckoutOwnerHandler,familyCheckoutEnabled} from '../server/family-checkout.mjs';
 import {stripeSandboxConfig} from '../server/stripe-sandbox-config.mjs';
 import {createGiftModelsHandler,giftModelsConfigured} from '../server/gift-models.mjs';
+import {createGiftCheckoutHandler,createGiftCheckoutOwnerHandler,giftCheckoutEnabled} from '../server/gift-checkout.mjs';
 import {createPrivacyDocumentHandler} from '../server/privacy-documents.mjs';
 import {createPrivacyHandler,privacyEnabled,privacyAdminPreparationEnabled,privacyProfessionalPreparationEnabled,scheduledPrivacy} from '../server/privacy-rights.mjs';
 import { directoryPath, directoryResponse } from '../server/public-directory.mjs';
@@ -61,6 +62,8 @@ const JSON_HEADERS = { 'Content-Type': 'application/json; charset=utf-8', 'Cache
 const json = (body, status = 200, headers = {}) => new Response(JSON.stringify(body), { status, headers: { ...JSON_HEADERS, ...headers } });
 const unavailable = () => json({ error: 'Bientôt disponible. Cette fonction est désactivée dans cet aperçu.', code: 'FEATURE_UNAVAILABLE' }, 423);
 const giftModelsHandler=createGiftModelsHandler();
+const giftCheckoutHandler=createGiftCheckoutHandler();
+const giftCheckoutOwnerHandler=createGiftCheckoutOwnerHandler();
 const privacyDocumentHandler=createPrivacyDocumentHandler();
 const privacyHandler=createPrivacyHandler();
 const invoiceAutomationHandler=createInvoiceAutomationHandler();
@@ -111,7 +114,11 @@ function guard(response, request, { embed = false, auth = false, account = false
     headers.delete('X-Naitea-Landing'); headers.set('Referrer-Policy', 'no-referrer');
     headers.set('Content-Security-Policy', "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'self'; form-action 'self'; script-src 'self' https://www.googletagmanager.com https://*.clarity.ms; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: https://*.google-analytics.com https://*.clarity.ms; connect-src 'self' https://www.googletagmanager.com https://*.google-analytics.com https://*.analytics.google.com https://*.clarity.ms; frame-src 'none'");
   }
-  if(new URL(request.url).pathname==='/bon-cadeau.html'){headers.set('Content-Security-Policy',"default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors https:");headers.delete('X-Frame-Options');headers.set('Referrer-Policy','no-referrer');}
+  if(new URL(request.url).pathname==='/bon-cadeau.html'){
+    const receipt=new URL(request.url).searchParams.has('suivi');
+    headers.set('Content-Security-Policy',"default-src 'none'; script-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; connect-src 'self' https://challenges.cloudflare.com; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors "+(receipt?"'none'":"https:"));
+    if(receipt){headers.set('X-Frame-Options','DENY');headers.set('Cache-Control','private, no-store');}else headers.delete('X-Frame-Options');headers.set('Referrer-Policy','no-referrer');
+  }
   if (account) headers.set('Content-Security-Policy', "default-src 'none'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self' https://*.supabase.co");
   if(['/parametres-reservations','/parametres-reservations.html'].includes(new URL(request.url).pathname))headers.set('Content-Security-Policy',"default-src 'none'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' https://cdn.jsdelivr.net https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self' https://*.supabase.co https://challenges.cloudflare.com");
   if (/^\/(?:confidentialite(?:-landing)?|informations-legales|conditions-beta-familles)(?:\/|\.html)?$/.test(new URL(request.url).pathname)) headers.set('Content-Security-Policy', "default-src 'none'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'none'; style-src 'self'; font-src 'self'; img-src 'self'");
@@ -298,6 +305,8 @@ async function route(request, env, ctx, pathname, setSchema) {
     return r;
   }
   if(pathname==='/api/gift-models')return giftModelsHandler(request,env);
+  if(pathname==='/api/gift-payments')return giftCheckoutHandler(request,env);
+  if(pathname==='/api/gift-booking-payments')return giftCheckoutOwnerHandler(request,env);
   if (pathname === '/api/workshops') return workshopsHandler(request, env);
   if (pathname === '/api/workshop-description') return workshopDescriptionHandler(request, env);
   if (pathname === '/api/service-description') return serviceDescriptionHandler(request,env);
@@ -325,7 +334,7 @@ async function route(request, env, ctx, pathname, setSchema) {
   if (pathname === '/api/deployment') {
     const persistence = env.NAITEA_AUTH_ENABLED === 'true' && env.NAITEA_WORKSHOPS_ENABLED === 'true' && !!publicConfig.readPublicConfig(env);
     const familyBeta=bookingConfig(env)?.mode==='family'&&url.origin===bookingConfig(env).origin;
-    return json({ ...capabilities, familyStripeTest:!!stripeSandboxConfig(env),familyCheckoutTest:familyCheckoutEnabled(env),giftModelPublication:giftModelsConfigured(env), privacyWorkspace:privacyEnabled(env), privacyProfessionalPreparation:!privacyEnabled(env)&&privacyProfessionalPreparationEnabled(env), privacyAdministration:privacyEnabled(env)||privacyAdminPreparationEnabled(env), remoteAI:workshopAIConfigured(env)||serviceAIConfigured(env),workshopDescriptionAI:workshopAIConfigured(env),serviceDescriptionAI:serviceAIConfigured(env),googleCalendarConfigured:calendarConfigured(env),commit:buildInfo.commit, businessData:persistence?'account-business-data':'fictional-browser-only', preparationOnly: preparationOnly(env), professionalSetup: preparationOnly(env) && persistence && accessEnabled(env), servicePersistence: persistence, publicProfilePersistence: persistence, familyProfile:familyProfileEnabled(env), familyProfileReadOnly:familyProfileEnabled(env)&&!familyBeta, familyBookingSetup:familyBookingSetupEnabled(env),familyBeta, publicFamilyProfileConfigured:publicFamilyProfileConfigured(env), professionalDataExport:accountExportEnabled(env), privacyNoticeVersion:PRIVACY_VERSION, billingProfileSetup:billingSetupEnabled(env),
+    return json({ ...capabilities, familyStripeTest:!!stripeSandboxConfig(env),familyCheckoutTest:familyCheckoutEnabled(env),giftModelPublication:giftModelsConfigured(env),giftCheckoutTest:giftCheckoutEnabled(env), privacyWorkspace:privacyEnabled(env), privacyProfessionalPreparation:!privacyEnabled(env)&&privacyProfessionalPreparationEnabled(env), privacyAdministration:privacyEnabled(env)||privacyAdminPreparationEnabled(env), remoteAI:workshopAIConfigured(env)||serviceAIConfigured(env),workshopDescriptionAI:workshopAIConfigured(env),serviceDescriptionAI:serviceAIConfigured(env),googleCalendarConfigured:calendarConfigured(env),commit:buildInfo.commit, businessData:persistence?'account-business-data':'fictional-browser-only', preparationOnly: preparationOnly(env), professionalSetup: preparationOnly(env) && persistence && accessEnabled(env), servicePersistence: persistence, publicProfilePersistence: persistence, familyProfile:familyProfileEnabled(env), familyProfileReadOnly:familyProfileEnabled(env)&&!familyBeta, familyBookingSetup:familyBookingSetupEnabled(env),familyBeta, publicFamilyProfileConfigured:publicFamilyProfileConfigured(env), professionalDataExport:accountExportEnabled(env), privacyNoticeVersion:PRIVACY_VERSION, billingProfileSetup:billingSetupEnabled(env),
       cohortAccess:accessEnabled(env), testInvoicesAvailable:checkoutEnabled(env)&&url.origin===bookingConfig(env)?.origin, testInvoicesConfigured:testInvoicesEnabled(env)&&url.origin===bookingConfig(env)?.origin, manualReceiptsConfigured:manualReceiptsEnabled(env)&&url.origin===bookingConfig(env)?.origin, workshopCheckoutConfigured:checkoutEnabled(env)&&url.origin===bookingConfig(env)?.origin, realBookings: !!bookingConfig(env) && url.origin===bookingConfig(env).origin, workshopPublication: (!preparationOnly(env)||familyProfileEnabled(env)) && env.NAITEA_PUBLICATION_ENABLED === 'true' && persistence, workshopPersistence: persistence, accountProfile: env.NAITEA_AUTH_ENABLED === 'true' && env.NAITEA_PROFILE_ENABLED === 'true' && !!publicConfig.readPublicConfig(env) });
   }
   if (pathname === '/api/public-config') {
@@ -353,7 +362,7 @@ async function route(request, env, ctx, pathname, setSchema) {
   }
   if(pathname==='/bon-cadeau.html'){
     const keys=[...url.searchParams.keys()];
-    if(new Set(keys).size!==keys.length||keys.some(k=>!['embed','offre','parcours'].includes(k))||url.searchParams.has('embed')&&url.searchParams.get('embed')!=='1'||url.searchParams.has('parcours')&&url.searchParams.get('parcours')!=='utiliser'||url.searchParams.has('offre')&&!/^[A-Za-z0-9_-]{1,80}$/.test(url.searchParams.get('offre')))return json({error:'Lien de bon cadeau invalide.'},400);
+    if(new Set(keys).size!==keys.length||keys.some(k=>!['embed','offre','parcours','suivi'].includes(k))||url.searchParams.has('embed')&&url.searchParams.get('embed')!=='1'||url.searchParams.has('suivi')&&(!/^[a-f0-9]{64}$/.test(url.searchParams.get('suivi'))||keys.length!==1)||url.searchParams.has('parcours')&&url.searchParams.get('parcours')!=='utiliser'||url.searchParams.has('offre')&&!/^[A-Za-z0-9_-]{1,80}$/.test(url.searchParams.get('offre')))return json({error:'Lien de bon cadeau invalide.'},400);
     return asset(env,request,'/bon-cadeau.html');
   }
   const shared = ['vue', 'atelier', 'embed', 'boutique-cadeaux', 'gift-preview'].some(k => url.searchParams.has(k));

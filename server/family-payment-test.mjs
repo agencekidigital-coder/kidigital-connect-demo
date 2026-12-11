@@ -4,6 +4,7 @@ import {bytes} from './public-workshop.mjs';
 import {stripeConnectionError,redactStripeConnectionMessage} from './stripe-connection-diagnostic.mjs';
 import {sendPaymentTrialEmail} from './payment-trial-email.mjs';
 import {FAMILY_CHECKOUT_KIND,familyCheckoutWebhook,familyCheckoutEnabled} from './family-checkout.mjs';
+import {GIFT_CHECKOUT_KIND,giftCheckoutWebhook,giftCheckoutEnabled} from './gift-checkout.mjs';
 const UUID=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i,ACCOUNT=/^acct_[A-Za-z0-9]+$/,SESSION=/^cs_test_[A-Za-z0-9_]+$/,PI=/^pi_[A-Za-z0-9]+$/,REFUND=/^re_[A-Za-z0-9]+$/;
 const KIND='naitea_family_trial_v1';
 const plain=v=>v&&typeof v==='object'&&!Array.isArray(v);
@@ -105,7 +106,7 @@ export function createFamilyPaymentTestHandler({fetchImpl=globalThis.fetch,now=D
   const fail=(status,code)=>respond(status,{code,error:code==='STRIPE_CONNECTION_UNAVAILABLE'&&trace.stripeReason?trace.stripeReason:errors[code]||errors.UNAVAILABLE,...(trace.authorized&&status>=500?{diagnostic:{stage:trace.stage,...(Number.isInteger(trace.stripeStatus)?{stripe_status:trace.stripeStatus}:{}),...(trace.stripeRequestId?{stripe_request_id:trace.stripeRequestId}:{}),...(trace.stripeCode?{stripe_error_code:trace.stripeCode}:{}),...(trace.stripeParameter?{stripe_parameter:trace.stripeParameter}:{})}}:{})});
   if(!c)return request.method==='GET'&&!auth?respond(200,{available:false}):fail(423,'PAYMENT_TEST_DISABLED');
   if(url.origin!==c.origin||url.search||!['GET','POST'].includes(request.method)||request.headers.get('sec-fetch-site')==='cross-site')return fail(400,'INVALID_REQUEST');
-  if(request.method==='GET'&&!auth)return respond(200,{available:true,familyCheckout:familyCheckoutEnabled(env)});
+  if(request.method==='GET'&&!auth)return respond(200,{available:true,familyCheckout:familyCheckoutEnabled(env),giftCheckout:giftCheckoutEnabled(env)});
   if(!/^Bearer [A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(auth)||auth.length>8200)return fail(401,'AUTH_REQUIRED');
   if(request.method==='POST'&&(request.headers.get('origin')!==url.origin||(request.headers.get('content-type')||'').split(';')[0].trim()!=='application/json'))return fail(403,'INVALID_REQUEST');
   let input={action:'read'};
@@ -168,6 +169,7 @@ export function createFamilyPaymentTestWebhook({fetchImpl=globalThis.fetch,now=D
   let raw,event;try{raw=await bytes(request,262144);if(!await verifyStripeSignature(raw,request.headers.get('stripe-signature'),c.webhook,Math.floor(now()/1000)))return respond(400,{error:'INVALID_SIGNATURE'});event=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(raw));}catch{return respond(400,{error:'INVALID_EVENT'});}
   const s=event.data?.object;if(event.livemode!==false||!ACCOUNT.test(event.account||''))return respond(400,{error:'INVALID_EVENT'});
   if(s?.metadata?.naitea_kind===FAMILY_CHECKOUT_KIND)return familyCheckoutWebhook(event,env,fetchImpl);
+  if(s?.metadata?.naitea_kind===GIFT_CHECKOUT_KIND)return giftCheckoutWebhook(event,env,fetchImpl);
   if(['refund.created','refund.updated','refund.failed'].includes(event.type)){
    if(!UUID.test(s?.metadata?.naitea_trial_id||'')||!REFUND.test(s?.id||''))return respond(200,{received:true,ignored:true});
    const client=clients(c,fetchImpl);

@@ -1,5 +1,5 @@
 import {bytes} from './public-workshop.mjs';
-import {paymentTestEmail} from './workshop-email.mjs';
+import {paymentTestEmail,giftPaymentEmail} from './workshop-email.mjs';
 import {redactStripeConnectionMessage} from './stripe-connection-diagnostic.mjs';
 
 // One provider attempt, following the same JSON transport as the verified
@@ -10,7 +10,7 @@ export async function sendPaymentTrialEmail(config,trial,fetchImpl){
  if(typeof config.brevo!=='string'||config.brevo.length<10||!/^[^\s@]+@naitea\.fr$/i.test(config.sender||''))return{state:'failed',diagnostic:diagnostic('CONFIG','MAIL_CONFIG_INVALID')};
  let body,headers;
  try{
-  body=JSON.stringify({sender:{name:'Naïtea',email:config.sender},to:[{email:trial.recipient}],headers:{idempotencyKey:trial.mail_id},...paymentTestEmail(trial,{booking:config.booking,event:config.event,origin:config.origin})});
+  body=JSON.stringify({sender:{name:'Naïtea',email:config.sender},to:[{email:trial.recipient}],headers:{idempotencyKey:trial.mail_id},...(config.gift?giftPaymentEmail(trial,{event:config.event,origin:config.origin}):paymentTestEmail(trial,{booking:config.booking,event:config.event,origin:config.origin}))});
   headers=new Headers({'api-key':config.brevo,'Content-Type':'application/json',Accept:'application/json'});
  }catch(error){return{state:'failed',diagnostic:diagnostic('PREPARATION','MAIL_PREPARATION_FAILED',null,error?.message)};}
  let response;
