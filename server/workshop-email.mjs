@@ -23,7 +23,7 @@ export function paymentTestEmail(trial,{booking=false,event='confirmed',origin}=
  const date=new Intl.DateTimeFormat('fr-FR',{dateStyle:'long',timeStyle:'short',timeZone:'Europe/Paris'}).format(new Date(trial.starts_at));
  const money=n=>new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}).format(n/100);
  const lines=[['Prestation',trial.title],[booking?'Date et heure':'Créneau fictif',date],[refunded?'Montant remboursé (test)':'Montant réglé (test)',money(trial.amount_cents)]];
- if(!refunded)lines.push(['Tarif total',money(trial.total_cents)],['Solde '+(booking?'prévu sur place':'théorique'),money(trial.total_cents-trial.amount_cents)]);
+ if(!refunded){if(trial.gift_cents)lines.push(['Réglé par bon cadeau de test',money(trial.gift_cents)]);lines.push(['Tarif total',money(trial.total_cents)],['Solde '+(booking?'prévu sur place':'théorique'),money(trial.total_cents-trial.amount_cents-(trial.gift_cents||0))]);}
  const note=refunded?(booking?'Votre réservation de test est annulée. Le créneau ou les places ont été libérés. Aucun mouvement d’argent réel.':'Cet essai était fictif : aucun argent réel n’a été débité ou remboursé et aucun rendez-vous n’a été ajouté à votre agenda.'):(booking?'Cette réservation de test apparaît dans l’agenda de la professionnelle. Aucun argent réel débité.':'Aucun argent réel débité. Ce créneau est fictif et aucun rendez-vous n’a été ajouté à votre agenda.');
  const url=new URL(booking?'/paiements-test#familyCheckoutSection':'/paiements-test',origin);
  if(url.protocol!=='https:'||url.username||url.password)throw Error('INVALID_PAYMENT_EMAIL_ORIGIN');

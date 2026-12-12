@@ -12,6 +12,7 @@ import {validBuyerAddress} from './test-invoice-model.mjs';
 
 export const GIFT_CHECKOUT_KIND='naitea_gift_purchase_v1';
 export const GIFT_PRIVACY_VERSION='gift-test-2026-12-11';
+export const giftRedemptionEnabled=env=>env?.NAITEA_GIFT_REDEMPTION_TEST_ENABLED==='true'&&giftCheckoutEnabled(env);
 const ACCOUNT=/^acct_[A-Za-z0-9]+$/,SESSION=/^cs_test_[A-Za-z0-9_]+$/,PI=/^pi_[A-Za-z0-9]+$/,REFUND=/^re_[A-Za-z0-9]+$/;
 const plain=v=>v&&typeof v==='object'&&!Array.isArray(v);
 const exact=(v,keys)=>plain(v)&&Object.keys(v).length===keys.length&&keys.every(k=>Object.hasOwn(v,k));
@@ -78,10 +79,10 @@ async function recover(c,env,db,fetchImpl,row,{expire=false,now=Date.now()}={}){
  row=await settle(c,db,fetchImpl,row,session,'checkout.session.expired');
  return{row,url:session.status==='open'&&session.payment_status==='unpaid'?checkoutURL(session.url):null};
 }
-function publicReceipt(row,document){
+function publicReceipt(row,document,redemptionAvailable=false){
  validRow(row);if(!publication.valid(document))throw Error('Invalid gift snapshot');
- return{document,state:row.state,refund:row.refund_status,emailState:row.refund_status==='succeeded'?row.refund_mail_state:row.mail_state,
-  gift:row.state==='paid'?{status:row.refund_status?'cancelled':'active',issuedAt:row.paid_at,transactions:[],recipient:row.recipient_name,buyerName:row.sender_name,message:row.message,valueCents:row.amount_cents,balanceCents:row.refund_status?0:row.amount_cents,offerId:row.offer_id||'',offerTitle:row.title,code:row.code,expiresAt:row.gift_expires_at,scope:{offers:document.config.offers,workshops:document.config.workshops},professional:document.business}:null};
+ return{document,redemptionAvailable,state:row.state,refund:row.refund_status,emailState:row.refund_status==='succeeded'?row.refund_mail_state:row.mail_state,
+  gift:row.state==='paid'?{status:row.refund_status?'cancelled':'active',issuedAt:row.paid_at,transactions:[],recipient:row.recipient_name,buyerName:row.sender_name,message:row.message,valueCents:row.amount_cents,balanceCents:row.refund_status?0:Number.isSafeInteger(row.balance_cents)?row.balance_cents:row.amount_cents,offerId:row.offer_id||'',offerTitle:row.title,code:row.code,expiresAt:row.gift_expires_at,scope:{offers:document.config.offers,workshops:document.config.workshops},professional:document.business}:null};
 }
 const errors={INVALID_REQUEST:'Vérifiez les informations du bon.',DISABLED:'Le paiement des bons cadeaux est encore en préparation.',NOT_FOUND:'Ce suivi de bon cadeau est indisponible.',CHANGED:'Le modèle ou le tarif a changé. Rechargez le lien du bon avant de recommencer.',TEST_EMAIL_REQUIRED:'Pour cet essai, utilisez votre adresse de connexion confirmée sur Naïtea.',PENDING:'Un paiement de test est déjà en cours. Retrouvez-le dans Mes paiements test avant de recommencer.',RATE_LIMIT:'La limite de bons de test a été atteinte pour aujourd’hui.',UNAVAILABLE:'La vérification est momentanément indisponible. Ne payez pas une seconde fois ; utilisez le suivi de ce même bon.'};
 const respond=(status,data)=>Response.json(data,{status,headers:{'Cache-Control':'private, no-store','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff'}});
@@ -95,20 +96,28 @@ export function createGiftCheckoutHandler({fetchImpl=globalThis.fetch,now=Date.n
  try{
   if(request.method==='GET'){
    if(token!==null){
-    if(slug!==null||!HEX.test(token))return fail(400,'INVALID_REQUEST');const row=await db('naitea_gift_checkout_lookup',{p_hash:await hash(token)});if(!row)return fail(404,'NOT_FOUND');return respond(200,publicReceipt(row,row.document));
+    if(slug!==null||!HEX.test(token))return fail(400,'INVALID_REQUEST');const row=await db('naitea_gift_checkout_lookup',{p_hash:await hash(token)});if(!row)return fail(404,'NOT_FOUND');return respond(200,publicReceipt(row,row.document,giftRedemptionEnabled(env)));
    }
    if(slug===null||!UUID.test(slug))return fail(400,'INVALID_REQUEST');
    if(!giftCheckoutEnabled(env))return respond(200,{available:false});
    const context=await db('naitea_gift_checkout_context',{p_slug:slug});if(!context)return respond(200,{available:false});
    if(!UUID.test(context.revision||'')||!publication.valid(context.document))throw Error('Invalid model');
-   return respond(200,{available:true,revision:context.revision,document:context.document,siteKey:c.site,privacy:GIFT_PRIVACY_VERSION,invoice:context.invoice===true});
+   return respond(200,{available:true,revision:context.revision,document:context.document,siteKey:c.site,privacy:GIFT_PRIVACY_VERSION,invoice:context.invoice===true,redemptionAvailable:giftRedemptionEnabled(env)});
   }
   if(request.headers.get('origin')!==url.origin||(request.headers.get('content-type')||'').split(';')[0].trim().toLowerCase()!=='application/json')return fail(403,'INVALID_REQUEST');
   const input=await read(request,8192);if(!plain(input))return fail(400,'INVALID_REQUEST');
+  if(input.action==='redemption'){
+   if(!giftRedemptionEnabled(env))return respond(423,{error:'La réservation avec un bon cadeau est en préparation.'});
+   if(token!==null||slug!==null||!exact(input,['action','code','link'])||typeof input.code!=='string'||!/^TEST-[A-F0-9]{32}$/.test(input.code||'')||input.link!==null&&(typeof input.link!=='string'||input.link.length>180))return fail(400,'INVALID_REQUEST');
+   const context=await db('naitea_gift_redemption_context',{p_code:input.code,p_link:input.link});
+   if(!context)return respond(409,{error:'Ce bon est indisponible : vérifiez son code, sa validité et la professionnelle concernée.'});
+   if(!Number.isSafeInteger(context.balanceCents)||context.balanceCents<0||!Array.isArray(context.services)||context.services.length>100||context.services.some(s=>!UUID.test(s.id||'')||typeof s.title!=='string'||!Number.isSafeInteger(s.priceCents)||!Number.isSafeInteger(s.giftCents)||!Number.isSafeInteger(s.dueCents)||s.giftCents+s.dueCents!==s.priceCents||!/^\/(?:accompagnement\/[a-f0-9-]{36}|accompagnement-[a-z0-9-]+)$/.test(s.path||'')))throw Error('Invalid redemption context');
+   return respond(200,context);
+  }
   if(token!==null){
    if(slug!==null||!HEX.test(token)||!exact(input,['action'])||!['verify','resume','abandon'].includes(input.action))return fail(400,'INVALID_REQUEST');
    let row=await db('naitea_gift_checkout_lookup',{p_hash:await hash(token)});if(!row)return fail(404,'NOT_FOUND');validRow(row);const doc=row.document;
-   const result=await recover(c,env,db,fetchImpl,row,{expire:input.action==='abandon',now:now()});return respond(200,{...publicReceipt(result.row,doc),...(input.action==='resume'&&result.url?{url:result.url}:{})});
+   const result=await recover(c,env,db,fetchImpl,row,{expire:input.action==='abandon',now:now()});return respond(200,{...publicReceipt(result.row,doc,giftRedemptionEnabled(env)),...(input.action==='resume'&&result.url?{url:result.url}:{})});
   }
   if(slug!==null||!giftCheckoutEnabled(env)||!exact(input,['action','slug','revision','request','email','sender','recipient','message','offer','amount','test','privacy','challenge',...(Object.hasOwn(input,'billing')?['billing']:[])])||Object.hasOwn(input,'billing')&&!validBuyerAddress(input.billing)||input.action!=='start'||!UUID.test(input.slug||'')||!UUID.test(input.revision||'')||!UUID.test(input.request||'')||input.offer!==null&&!UUID.test(input.offer||'')||!Number.isSafeInteger(input.amount)||input.amount<500||input.amount>100000||typeof input.email!=='string'||input.email.length>254||!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(input.email)||['sender','recipient'].some(k=>typeof input[k]!=='string'||!input[k].trim()||input[k].length>100||/[\u0000-\u001f\u007f]/.test(input[k]))||typeof input.message!=='string'||input.message.length>400||/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(input.message)||input.test!==true||input.privacy!==GIFT_PRIVACY_VERSION||typeof input.challenge!=='string'||input.challenge.length<1||input.challenge.length>4096)return fail(400,'INVALID_REQUEST');
   const check=await fetchImpl('https://challenges.cloudflare.com/turnstile/v0/siteverify',{method:'POST',body:new URLSearchParams({secret:c.secret,response:input.challenge}),redirect:'manual',signal:AbortSignal.timeout(10000)});
@@ -162,6 +171,7 @@ export function createGiftCheckoutOwnerHandler({fetchImpl=globalThis.fetch,now=D
   if(!exact(input,['id','action'])||!UUID.test(input.id||'')||!['verify','expire','refund'].includes(input.action))return fail(400,'INVALID_REQUEST');
   const db=familyRPC(c,fetchImpl);let row=await db('naitea_gift_checkout_worker',{p_action:'get',p_owner:user.id,p_id:input.id,p_input:{}});if(!row)return fail(404,'NOT_FOUND');validRow(row,user.id);
   if(input.action==='refund'){
+   if(row.reserved_cents>0)return respond(409,{error:'Ce bon est utilisé ou réservé pour un rendez-vous. Annulez d’abord la réservation correspondante avant de rembourser le bon.'});
    if(row.state!=='paid'||!PI.test(row.payment_intent||''))return fail(409,'INVALID_REQUEST');
    if(row.refund_id)row=await saveRefund(c,db,fetchImpl,row,await stripe(env,fetchImpl,'/v1/refunds/'+row.refund_id,{account:row.stripe_account}));
    else{
