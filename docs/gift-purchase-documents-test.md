@@ -1,6 +1,6 @@
 # Suivi et documents d’achat des bons cadeaux en test
 
-La page professionnelle **Bons cadeaux** lit `/api/gift-booking-payments` avec la session vérifiée. Les compteurs portent sur tous les achats Stripe de test confirmés du compte, même lorsque seuls les 30 derniers achats sont affichés. Les remboursements sont indiqués séparément. L’utilisation du bon dans la page publique reste une simulation, sans réservation ni débit du solde stocké ; le troisième indicateur le précise.
+La page professionnelle **Bons cadeaux** lit `/api/gift-booking-payments` avec la session vérifiée. Les compteurs portent sur tous les achats Stripe de test confirmés du compte, même lorsque seuls les 30 derniers achats sont affichés. Les remboursements sont indiqués séparément. Le [parcours de réservation avec un bon de test](gift-reservation-redemption-test.md) relie les utilisations confirmées au calendrier et au solde stocké ; elles alimentent le troisième indicateur.
 
 L’identité connectée et les réponses tardives sont contrôlées avant affichage. Un changement de compte efface immédiatement la liste et les compteurs. Les achats, les liens privés de suivi et les données de facturation ne sont pas copiés dans le stockage local de la démo.
 

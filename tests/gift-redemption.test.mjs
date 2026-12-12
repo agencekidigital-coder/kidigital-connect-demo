@@ -1,0 +1,62 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {randomUUID} from 'node:crypto';
+import {createRequire} from 'node:module';
+import {fixture} from './helpers/gift-checkout-fixture.mjs';
+import {A,B,SERVICE,LINK,ORIGIN} from './helpers/family-checkout-fixture.mjs';
+async function setup(){const f=await fixture();f.env.NAITEA_GIFT_REDEMPTION_TEST_ENABLED='true';await f.db.exec('update naitea_gift_redeem_private.settings set enabled=true');return f;}
+async function buy(f,changes={}){const r=await f.start(f.input(changes));assert.equal(r.status,200,await r.clone().text());const result=await r.json(),s=[...f.sessions.values()].find(s=>s.url===result.url);assert(s);Object.assign(s,{status:'complete',payment_status:'paid',payment_intent:'pi_'+s.client_reference_id.replaceAll('-','')});assert.equal((await f.event(s)).status,200);const token=new URL(result.tracking,ORIGIN).searchParams.get('suivi'),receipt=await(await f.receipt(token)).json();return{code:receipt.gift.code,token,id:s.client_reference_id};}
+const redeem=(f,code,link=null)=>f.handler(f.publicRequest({action:'redemption',code,link}),f.env);
+const bookingFields=(code,used,method='onsite',rest={})=>({gift_code:code,gift_expected:String(used),gift_balance_method:method,...rest});
+const later=f=>f.slot.rule_id+'|'+f.slot.modality+'|'+new Date(Date.parse(f.slot.starts_at)+120*60000).toISOString();
+test('a generic purchased gift lists only current owned services, books the normal calendar and persists its partial balance once',async()=>{
+ const f=await setup();try{
+  const gift=await buy(f),context=await(await redeem(f,gift.code)).json();assert.equal(context.balanceCents,10000);assert.equal(context.offerId,null);assert.equal(context.services.length,1);assert.equal(context.services[0].id,SERVICE);assert.equal(context.services[0].dueCents,0);assert(!JSON.stringify(context).includes('pro@example.test'));
+  const request=randomUUID(),post=bookingFields(gift.code,9000,'onsite',{request_key:request}),r=await f.submit('appointment',post);assert.equal(r.status,303,await r.clone().text());assert.match(r.headers.get('Location'),/^\/reservation\/paiement-famille\?t=/);assert.equal(f.sessions.size,1,'no Stripe session when covered');
+  const row=await f.value('select to_jsonb(a) r from public.naitea_appointments a where request_id=$1',[request]);assert.equal(row.status,'confirmed');assert.equal(row.is_test,true);assert.equal(row.gift_paid_cents,9000);assert.equal(row.amount_paid_cents,9000);assert.equal(row.balance_due_cents,0);assert.equal((await(await f.receipt(gift.token)).json()).gift.balanceCents,1000);
+  const retry=await f.submit('appointment',post);assert.equal(retry.status,303);assert.equal(await f.value('select count(*)::int r from naitea_gift_redeem_private.allocations'),1);assert.equal(await f.value('select count(*)::int r from public.naitea_appointments'),1);
+  const tracking=await f.tracking(new Request(new URL(r.headers.get('Location'),ORIGIN)),f.env);assert.equal(tracking.status,200);const html=await tracking.text();assert.match(html,/bon cadeau/);assert.match(html,/90,00/);assert.equal(f.emails.length,2,'one gift purchase and one booking email');assert.match(f.emails[1].textContent,/Réglé par bon cadeau de test : 90,00/);assert.match(f.emails[1].textContent,/Solde prévu sur place : 0,00/);
+  await f.tracking(new Request(new URL(r.headers.get('Location'),ORIGIN)),f.env);assert.equal(f.emails.length,2);
+  const stats=await(await f.ownerRequest()).json();assert.equal(stats.metrics.usedCents,9000);
+  assert.equal((await f.ownerRequest('refund',gift.id)).status,409);assert.equal(f.refunds.size,0,'used gifts cannot be refunded from the purchase screen');
+  const cancel=token=>f.fetchImpl(f.env.SUPABASE_URL+'/rest/v1/rpc/naitea_cancel_gift_appointment',{method:'POST',headers:{apikey:f.env.SUPABASE_PUBLISHABLE_KEY,Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({p_id:row.id})});assert.equal((await cancel('b.b.b')).status,400);assert.equal((await(await f.receipt(gift.token)).json()).gift.balanceCents,1000);assert.equal((await cancel('a.a.a')).status,200);assert.equal((await(await f.receipt(gift.token)).json()).gift.balanceCents,10000);assert.equal((await(await f.ownerRequest()).json()).metrics.usedCents,0);assert.equal((await cancel('a.a.a')).status,200);assert.equal((await(await f.receipt(gift.token)).json()).gift.balanceCents,10000,'cancellation restores at most once');
+ }finally{await f.db.close();}
+});
+test('the complement can be paid on site despite the original online/deposit mode, without another Stripe charge',async()=>{
+ const f=await setup();try{
+  const gift=await buy(f,{amount:5000}),ctx=await(await redeem(f,gift.code,LINK)).json();assert.equal(ctx.services[0].giftCents,5000);assert.equal(ctx.services[0].dueCents,4000);
+  const request=randomUUID(),r=await f.submit('appointment',bookingFields(gift.code,5000,'onsite',{request_key:request}));assert.equal(r.status,303,await r.clone().text());const row=await f.value('select to_jsonb(a) r from public.naitea_appointments a where request_id=$1',[request]);assert.equal(row.status,'confirmed');assert.equal(row.amount_paid_cents,5000);assert.equal(row.balance_due_cents,4000);assert.equal(f.sessions.size,1);assert.equal((await(await f.receipt(gift.token)).json()).gift.balanceCents,0);
+  assert.equal((await f.submit('appointment',bookingFields(gift.code,5000,'onsite',{slot:later(f)}))).status,409);assert.equal(await f.value('select count(*)::int r from public.naitea_appointments'),1);
+  await f.q("update public.naitea_services set payment_mode='onsite',deposit_cents=null where id=$1",[SERVICE]);await f.q("update public.naitea_appointments set status='cancelled' where id=$1",[row.id]);const newBooking=await f.submit('appointment',bookingFields(gift.code,5000,'onsite',{payment_quote:'onsite:',slot:later(f)}));assert.equal(newBooking.status,303,await newBooking.clone().text());
+ }finally{await f.db.close();}
+});
+test('online complement reserves the gift until Stripe confirms, charges only the remainder and restores it on verified refund',async()=>{
+ const f=await setup();try{
+  const gift=await buy(f,{amount:5000}),request=randomUUID(),r=await f.submit('appointment',bookingFields(gift.code,5000,'online',{request_key:request}));assert.equal(r.status,303,await r.clone().text());assert.match(r.headers.get('Location'),/^https:\/\/checkout.stripe.com\//);const session=[...f.sessions.values()].at(-1);assert.equal(session.amount_total,4000);assert.equal(session.metadata.naitea_kind,'naitea_family_booking_v1');
+  assert.equal((await(await f.receipt(gift.token)).json()).gift.balanceCents,0);assert.equal((await(await f.ownerRequest()).json()).metrics.usedCents,0,'held value is not a confirmed use');const pending=await f.value('select to_jsonb(a) r from public.naitea_appointments a where request_id=$1',[request]);assert.equal(pending.status,'pending');
+  assert.equal((await f.submit('appointment',bookingFields(gift.code,5000,'onsite',{slot:later(f)}))).status,409);assert.equal(f.sessions.size,2);
+  Object.assign(session,{status:'complete',payment_status:'paid',payment_intent:'pi_GiftComplement'});assert.equal((await f.event(session)).status,200,JSON.stringify(f.calls.filter(c=>c.sqlError)));let row=await f.value('select to_jsonb(a) r from public.naitea_appointments a where id=$1',[pending.id]);assert.equal(row.status,'confirmed');assert.equal(row.amount_paid_cents,9000);assert.equal(row.gift_paid_cents,5000);assert.equal(row.balance_due_cents,0);assert.equal((await(await f.ownerRequest()).json()).metrics.usedCents,5000);
+  await assert.rejects(f.q("update public.naitea_appointments set status='cancelled' where id=$1",[pending.id]),/Resolve Stripe/);
+  const refund=await f.ownerHandler(new Request(ORIGIN+'/api/family-booking-payments',{method:'POST',headers:{Authorization:'Bearer a.a.a',Origin:ORIGIN,'Content-Type':'application/json'},body:JSON.stringify({id:pending.id,action:'refund'})}),f.env);assert.equal(refund.status,200,await refund.clone().text());assert.equal([...f.refunds.values()][0].amount,4000);row=await f.value('select to_jsonb(a) r from public.naitea_appointments a where id=$1',[pending.id]);assert.equal(row.status,'cancelled');assert.equal((await(await f.receipt(gift.token)).json()).gift.balanceCents,5000);
+ }finally{await f.db.close();}
+});
+test('explicit abandonment releases a held gift; foreign, expired, refunded and changed quotes cannot reserve or pay',async()=>{
+ const f=await setup();try{
+  const gift=await buy(f,{offer:SERVICE,amount:9000});assert.equal((await(await redeem(f,gift.code)).json()).offerId,SERVICE);assert.equal((await(await redeem(f,gift.code,'accompagnement-foreign')).json()).services.length,0);
+  for(const changes of [{gift_expected:'1'},{gift_balance_method:'forged'},{gift_code:'TEST-'+'F'.repeat(32)},{parent_email:'parent@example.test'},{payment_quote:'online:'},{'payment_test_ack':''}]){const r=await f.submit('appointment',bookingFields(gift.code,9000,'onsite',changes));assert(r.status>=400,JSON.stringify(changes));}assert.equal(await f.value('select count(*)::int r from public.naitea_appointments'),0);
+  await f.q("update naitea_gift_checkout_private.purchases set gift_expires_at=now()-interval '1 minute' where id=$1",[gift.id]);assert.equal((await redeem(f,gift.code)).status,409);assert.equal((await f.submit('appointment',bookingFields(gift.code,9000))).status,409);
+  await f.q("update naitea_gift_checkout_private.purchases set gift_expires_at=now()+interval '1 month',professional_id=$2 where id=$1",[gift.id,B]);assert.equal((await f.submit('appointment',bookingFields(gift.code,9000))).status,409);
+  await f.q('update naitea_gift_checkout_private.purchases set professional_id=$2 where id=$1',[gift.id,A]);await f.q("update naitea_gift_checkout_private.purchases set refund_status='succeeded' where id=$1",[gift.id]);assert.equal((await redeem(f,gift.code)).status,409);assert.equal(await f.value('select count(*)::int r from naitea_gift_redeem_private.allocations'),0);
+  const next=await buy(f,{amount:5000}),r=await f.submit('appointment',bookingFields(next.code,5000,'online')),session=[...f.sessions.values()].at(-1),token=new URL(session._back).searchParams.get('t');assert.equal(r.status,303);const abandoned=await f.tracking(new Request(ORIGIN+'/reservation/paiement-famille?t='+token,{method:'POST',headers:{Origin:ORIGIN,'Content-Type':'application/x-www-form-urlencoded'},body:'operation=abandon'}),f.env);assert.equal(abandoned.status,200);assert.equal((await(await f.receipt(next.token)).json()).gift.balanceCents,5000);
+ }finally{await f.db.close();}
+});
+test('native PostgreSQL serializes two simultaneous bookings against the same gift',async t=>{
+ const f=await setup();let clients=[];try{
+  if(!f.db.nativeConfig){t.skip('Requires the disposable native PostgreSQL fixture');return;}
+  const {Client}=createRequire(import.meta.url)('pg'),gift=await buy(f),policy=await f.value('select naitea_family_private.policy($1) r',[A]);
+  clients=[new Client(f.db.nativeConfig),new Client(f.db.nativeConfig)];for(const c of clients){await c.connect();await c.query('set role service_role');}
+  await f.q('begin');await f.q('select naitea_private.schedule_lock($1)',[A]);
+  const requests=clients.map((c,i)=>c.query("select public.naitea_prepare_family_checkout('appointment',$1) r",[{offer:LINK,request:randomUUID(),email:'pro@example.test',first:'Parent',last:'Exemple',phone:'+33612345678',rule:f.slot.rule_id,start:new Date(Date.parse(f.slot.starts_at)+i*120*60000).toISOString(),modality:f.slot.modality,duration:60,price:9000,mode:'deposit',deposit:2700,coparent:'unsure',visitAddress:null,policy:policy.version,privacy:'family-privacy-2026-12-06',testAck:true,legal:null,returnHash:String(i+1).repeat(64),giftCode:gift.code,giftExpected:9000,giftMethod:'onsite'}]));
+  await new Promise(resolve=>setTimeout(resolve,80));await f.q('commit');const results=(await Promise.all(requests)).map(r=>r.rows[0].r);assert.equal(results.filter(r=>r.code==='HELD').length,1,JSON.stringify(results));assert.equal(results.filter(r=>['GIFT_CHANGED','GIFT_EXHAUSTED'].includes(r.code)).length,1,JSON.stringify(results));assert.equal(await f.value('select count(*)::int r from public.naitea_appointments'),1);assert.equal((await(await f.receipt(gift.token)).json()).gift.balanceCents,1000);
+ }finally{await Promise.all(clients.map(c=>c.end()));await f.db.close();}
+});

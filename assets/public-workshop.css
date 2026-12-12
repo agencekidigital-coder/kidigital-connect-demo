@@ -105,3 +105,8 @@ body.naitea-public-workshop{margin:0;background:#FEF8ED;color:#590425;min-height
 .naitea-public-appointment .naitea-payment-trust strong{color:#590425;font-size:13px}
 .naitea-public-appointment .naitea-appointment-contact:has(.naitea-appointment-payment)>button[type=submit]{width:100%;min-height:50px;white-space:normal}
 @media(max-width:480px){.naitea-public-appointment .naitea-appointment-payment{padding:14px 12px}.naitea-public-appointment .naitea-payment-option{gap:8px;padding:10px 8px}.naitea-public-appointment .naitea-payment-detail{font-size:13px}}
+
+/* Optional settlement sections must stay hidden even when fieldsets use grid. */
+.naitea-booking-form [hidden]{display:none!important}
+.naitea-gift-booking{min-width:0}
+.naitea-gift-booking input[name=gift_code]{max-width:100%;font-variant-numeric:tabular-nums}
