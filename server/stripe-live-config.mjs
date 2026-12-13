@@ -4,13 +4,21 @@ import {stripeConnectionError} from './stripe-connection-diagnostic.mjs';
 export const STRIPE_LIVE_VERSION='2026-11-18.endive';
 export const STRIPE_LIVE_PLATFORM='acct_1Ugf7k6zY9AAE4g0';
 export const ACCOUNT=/^acct_[A-Za-z0-9]+$/;
+export function stripeLiveKeyStatus(env={}){
+ const value=typeof env.NAITEA_STRIPE_LIVE_SECRET_KEY==='string'?env.NAITEA_STRIPE_LIVE_SECRET_KEY.trim():'';
+ if(!value)return 'missing';
+ if(/^(?:sk|rk)_test_/.test(value))return 'test_key';
+ if(/^pk_/.test(value))return 'publishable_key';
+ if(/^whsec_/.test(value))return 'webhook_secret';
+ return /^(?:sk|rk)_live_[A-Za-z0-9]{16,250}$/.test(value)?'configured':'invalid_format';
+}
 export function stripeLiveConfig(env={}){
  if(env.NAITEA_STRIPE_LIVE_CONNECT_ENABLED!=='true'||env.NAITEA_AUTH_ENABLED!=='true'||env.NAITEA_COHORT_ACCESS_ENABLED!=='true'||env.NAITEA_BETA_SETUP_ONLY==='true'||env.NAITEA_BOOKING_ORIGIN!=='https://naitea.fr')return null;
  const c=publicConfig.readPublicConfig(env),service=env.NAITEA_BOOKING_SUPABASE_SECRET;
  if(!c||!/^sb_secret_[A-Za-z0-9_-]{20,200}$/.test(service||''))return null;
- const key=/^(?:sk|rk)_live_[A-Za-z0-9]{16,250}$/.test(env.NAITEA_STRIPE_LIVE_SECRET_KEY||'')?env.NAITEA_STRIPE_LIVE_SECRET_KEY:null;
+ const keyStatus=stripeLiveKeyStatus(env),key=keyStatus==='configured'?env.NAITEA_STRIPE_LIVE_SECRET_KEY.trim():null;
  const secret=value=>/^whsec_[A-Za-z0-9]{16,250}$/.test(value||'')?value:null;
- return{...c,service,key,origin:'https://naitea.fr',platform:STRIPE_LIVE_PLATFORM,live:true,webhook:secret(env.NAITEA_STRIPE_LIVE_WEBHOOK_SECRET),connectWebhook:secret(env.NAITEA_STRIPE_CONNECT_LIVE_WEBHOOK_SECRET),brevo:env.NAITEA_BOOKING_BREVO_KEY,sender:env.NAITEA_BOOKING_SENDER};
+ return{...c,service,key,keyStatus,origin:'https://naitea.fr',platform:STRIPE_LIVE_PLATFORM,live:true,webhook:secret(env.NAITEA_STRIPE_LIVE_WEBHOOK_SECRET),connectWebhook:secret(env.NAITEA_STRIPE_CONNECT_LIVE_WEBHOOK_SECRET),brevo:env.NAITEA_BOOKING_BREVO_KEY,sender:env.NAITEA_BOOKING_SENDER};
 }
 export async function stripeLive(c,fetchImpl,path,{account,json,params,idempotency}={}){
  if(!c?.key||!/^\/(?:v1|v2)\/[A-Za-z0-9_/?=&%.[\]-]+$/.test(path)||account!==undefined&&!ACCOUNT.test(account))throw Error('Live Stripe configuration unavailable');

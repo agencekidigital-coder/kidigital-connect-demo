@@ -31,9 +31,10 @@ export function createLivePaymentConnectHandler({fetchImpl=globalThis.fetch}={})
    const m=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await bytes(r,262144)));if(m?.owner!==user.id)throw Error('Owner mismatch');
    return reply(200,{owner:user.id,model:{...m,platformConfigured:!!c.key,webhookConfigured:!!c.webhook,connectWebhookConfigured:!!c.connectWebhook}});
   }
-  if(!exact(input,['action'])||!['connect','refresh','dashboard'].includes(input.action))return reply(400,{code:'INVALID_REQUEST'});
+  if(!exact(input,['action'])||!['connect','refresh','dashboard','platform'].includes(input.action))return reply(400,{code:'INVALID_REQUEST'});
   if(!c.key)return reply(409,{code:'PLATFORM_NOT_CONFIGURED',message:'Naïtea prépare la connexion Stripe réelle. Aucune information bancaire n’est demandée ici.'});
   stage='PLATFORM';await verifyLivePlatform(c,fetchImpl);
+  if(input.action==='platform')return reply(200,{owner:user.id,status:'PLATFORM_READY'});
   await db('naitea_live_connection_worker',{p_action:'platform',p_owner:null,p_input:{platform:c.platform}});
   const worker=(action,input={})=>db('naitea_live_connection_worker',{p_action:action,p_owner:user.id,p_input:input});
   let connection=await worker('get'),id=connection?.account_id;
