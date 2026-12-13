@@ -45,7 +45,9 @@ Les migrations initialisent `preferences.enabled=false` et `settings.enabled=fal
 
 `/api/deployment` renvoie un état fixe `stripeLiveKeyStatus` : `missing`, `test_key`, `publishable_key`, `webhook_secret`, `invalid_format`, `configured` ou `disabled`. Il ne renvoie ni la clé, ni sa longueur, ni un extrait. Les espaces et retours à la ligne autour d’une clé valide sont supprimés ; les retours à la ligne internes et clés masquées sont refusés.
 
-Avant de créer un compte professionnel, le bouton « Vérifier la connexion Stripe » effectue uniquement une lecture de l’identité de la plateforme avec la clé serveur. Il exige la session et l’invitation actives de la professionnelle ; aucune tentative de création, réservation ou opération financière n’est enregistrée par cette vérification. La présence d’une clé au bon format ne suffit pas à prouver ses droits.
+Avant de créer un compte professionnel, le bouton « Vérifier la connexion Stripe » effectue uniquement une lecture de l’identité et de l’état de soumission de l’activation de la plateforme avec la clé serveur. Il exige la session et l’invitation actives de la professionnelle ; aucune tentative de création, réservation ou opération financière n’est enregistrée par cette vérification. La présence d’une clé au bon format ne suffit pas à prouver ses droits.
+
+Une activation non soumise (`details_submitted=false`) est signalée avant de réclamer une tentative de création. La fondatrice doit terminer l’activation du compte **plateforme Naïtea**, en mode réel, dans le Dashboard Stripe (« Vérifier votre entreprise » / « Activer les produits »), avec les informations légales, le compte bancaire et l’acceptation des conditions. Le site ne renvoie aucun détail personnel de ces exigences. La vérification de la clé ne garantit pas que Stripe autorisera une nouvelle création. Les capacités carte et virements de la plateforme ne conditionnent pas les charges directes des professionnelles ; leurs comptes existants peuvent toujours être vérifiés et les notifications continuent d’être traitées.
 
 ## Transactions PostgREST du chargement
 

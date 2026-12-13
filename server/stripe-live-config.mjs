@@ -26,10 +26,13 @@ export async function stripeLive(c,fetchImpl,path,{account,json,params,idempoten
  if(!r.ok){const error=Error('Stripe live request failed');error.status=r.status;const reference=r.headers.get('request-id');if(/^req_[A-Za-z0-9]{1,100}$/.test(reference||''))error.reference=reference;try{const d=stripeConnectionError(JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await bytes(r,16384))),[c.key,c.service,c.webhook,c.connectWebhook]);error.safeCode=d.code;error.safeReason=d.reason;}catch{}r.body?.cancel().catch(()=>{});throw error;}
  return JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await bytes(r,262144)));
 }
-export async function verifyLivePlatform(c,fetchImpl){
- // Read only the current platform's ID. Connected-account capabilities use v2.
- const account=await stripeLive(c,fetchImpl,'/v1/account');if(account?.id!==c.platform)throw Error('Wrong live platform');return account.id;
+export async function readLivePlatform(c,fetchImpl){
+ // Platform activation is separate from the merchant capabilities checked in v2.
+ // Direct charges do not require the platform itself to accept cards or payouts.
+ const account=await stripeLive(c,fetchImpl,'/v1/account');if(account?.id!==c.platform)throw Error('Wrong live platform');
+ return{id:account.id,activationRequired:account.details_submitted===false};
 }
+export async function verifyLivePlatform(c,fetchImpl){return(await readLivePlatform(c,fetchImpl)).id;}
 export function liveAccountState(account,expected){
  if(!ACCOUNT.test(expected||'')||expected===STRIPE_LIVE_PLATFORM||account?.id!==expected||account.livemode!==true||account.closed===true||account.dashboard!=='full'||account.defaults?.responsibilities?.fees_collector!=='stripe'||account.defaults?.responsibilities?.losses_collector!=='stripe'||!account.configuration?.merchant)throw Error('Invalid live merchant');
  const raw=account.configuration.merchant.capabilities?.card_payments?.status,payouts=account.configuration.merchant.capabilities?.stripe_balance?.payouts?.status;

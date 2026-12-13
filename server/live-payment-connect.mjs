@@ -1,4 +1,4 @@
-import {stripeLiveConfig,stripeLive,verifyLivePlatform,liveAccountState,ACCOUNT} from './stripe-live-config.mjs';
+import {stripeLiveConfig,stripeLive,readLivePlatform,liveAccountState,ACCOUNT} from './stripe-live-config.mjs';
 import {familyRPC,UUID} from './family-booking-tools.mjs';
 import {bytes} from './public-workshop.mjs';
 const exact=(v,keys)=>v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).length===keys.length&&keys.every(k=>Object.hasOwn(v,k));
@@ -41,8 +41,9 @@ export function createLivePaymentConnectHandler({fetchImpl=globalThis.fetch}={})
   }
   if(!exact(input,['action'])||!['connect','refresh','dashboard','platform'].includes(input.action))return reply(400,{code:'INVALID_REQUEST'});
   if(!c.key)return reply(409,{code:'PLATFORM_NOT_CONFIGURED',message:'Naïtea prépare la connexion Stripe réelle. Aucune information bancaire n’est demandée ici.'});
-  stage='PLATFORM';await verifyLivePlatform(c,fetchImpl);
-  if(input.action==='platform')return reply(200,{owner:user.id,status:'PLATFORM_READY'});
+  stage='PLATFORM';const platform=await readLivePlatform(c,fetchImpl);
+  if(input.action==='platform')return reply(200,{owner:user.id,status:platform.activationRequired?'PLATFORM_ACTIVATION_REQUIRED':'PLATFORM_VERIFIED'});
+  if(input.action==='connect'&&!model.connected&&platform.activationRequired)return reply(409,{code:'PLATFORM_ACTIVATION_REQUIRED',message:'La connexion à Stripe est vérifiée. L’activation du compte plateforme Naïtea doit être terminée avant de connecter une professionnelle.'});
   await db('naitea_live_connection_worker',{p_action:'platform',p_owner:null,p_input:{platform:c.platform}});
   const worker=(action,input={})=>db('naitea_live_connection_worker',{p_action:action,p_owner:user.id,p_input:input});
   let connection=await worker('get'),id=connection?.account_id;
