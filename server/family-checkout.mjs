@@ -3,6 +3,8 @@ import {bookingConfig} from './booking-config.mjs';
 import {familyRPC,UUID,HEX} from './family-booking-tools.mjs';
 import {stripe,paymentOutcome} from './workshop-checkout.mjs';
 import {sendPaymentTrialEmail} from './payment-trial-email.mjs';
+import {familyBookingAttachment} from './family-booking-document.mjs';
+import {reservationBillingFields} from './reservation-billing.mjs';
 import {bytes,html,esc} from './public-workshop.mjs';
 
 export const FAMILY_CHECKOUT_KIND='naitea_family_booking_v1';
@@ -29,6 +31,7 @@ export async function familyCheckoutContext(env,fetchImpl,kind,link){
  if(value===null)return null;if(!UUID.test(value?.owner||'')||!UUID.test(value.offer||'')||!ACCOUNT.test(value.account||'')||typeof value.recipient!=='string'||!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(value.recipient))throw Error('Invalid checkout context');return value;
 }
 export function familyCheckoutFields(){return '<label class="naitea-booking-consent"><input type="checkbox" name="payment_test_ack" value="yes" required> Je teste ce parcours avec une carte Stripe de test et l’adresse de connexion de la professionnelle. Aucun argent réel ne sera débité ; cette réservation de test occupera le créneau ou les places jusqu’à son annulation.</label>';}
+export function familyCheckoutBillingFields(context){return context?.invoice===true?reservationBillingFields().replace('<fieldset','<fieldset data-family-billing'):'';}
 export async function familyCheckoutToken(secret,kind,offer,request){
  if(!['appointment','workshop'].includes(kind)||!UUID.test(offer)||!UUID.test(request))throw Error('Invalid return token input');
  const key=await crypto.subtle.importKey('raw',new TextEncoder().encode(secret),{name:'HMAC',hash:'SHA-256'},false,['sign']);
@@ -46,8 +49,9 @@ function backLink(r){return /^\/(?:accompagnement\/[a-f0-9-]{36}|atelier\/[a-z0-
 const follow=token=>'<p><a class="btn" href="'+FAMILY_CHECKOUT_RETURN+'?t='+token+'">Suivre ce paiement</a></p>';
 async function mail(c,db,fetchImpl,row,event='confirmed'){
  if(event==='confirmed'&&(row.state!=='paid'||row.refund_status==='succeeded'||row.gift_cancelled||row.review_required||row.mail_state!=='waiting')||event==='cancelled'&&(row.refund_status!=='succeeded'||row.cancellation_mail_state!=='waiting'))return row;
+ let purchaseDocument;try{purchaseDocument=await familyBookingAttachment(db,row,event);}catch{return row;}
  let claim;try{claim=await worker(db,'mail_claim',row,{event});}catch{return row;}if(!claim)return row;validRow(claim,row.professional_id);
- const result=await sendPaymentTrialEmail({...c,booking:true,event},{...claim,mail_id:event==='cancelled'?claim.cancellation_mail_id:claim.mail_id},fetchImpl);
+ const result=await sendPaymentTrialEmail({...c,booking:true,event,purchaseDocument},{...claim,mail_id:event==='cancelled'?claim.cancellation_mail_id:claim.mail_id},fetchImpl);
  try{return validRow(await worker(db,'mail_result',claim,{event,state:result.state,diagnostic:result.diagnostic}),row.professional_id);}catch{return {...claim,[event==='cancelled'?'cancellation_mail_state':'mail_state']:'uncertain'};}
 }
 async function settle(c,env,db,fetchImpl,row,s,eventType){
@@ -150,8 +154,20 @@ export function createFamilyCheckoutOwnerHandler({fetchImpl=globalThis.fetch,now
   const model=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await bytes(access,262144)));if(model?.owner!==user.id||!Array.isArray(model.checkouts)||model.checkouts.length>30||!Array.isArray(model.links))throw Error('Owner mismatch');
   if(request.method==='GET')return reply(200,'WORKSPACE',model);
   const input=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await bytes(request,2048)));
-  if(!plain(input)||Object.keys(input).length!==2||!UUID.test(input.id||'')||!['verify','expire','refund'].includes(input.action))return reply(400,'INVALID_REQUEST');
+  if(input?.action==='billing'){
+   if(!plain(input)||Object.keys(input).length!==4||typeof input.enabled!=='boolean'||input.version!==null&&!UUID.test(input.version||'')||input.profileVersion!==null&&!UUID.test(input.profileVersion||''))return reply(400,'INVALID_REQUEST');
+   const response=await fetchImpl(c.url+'/rest/v1/rpc/naitea_family_checkout_billing',{method:'POST',redirect:'manual',signal:AbortSignal.timeout(12000),headers:{apikey:c.publishableKey,Authorization:bearer,Accept:'application/json','Content-Type':'application/json'},body:JSON.stringify({p_enabled:input.enabled,p_version:input.version,p_profile_version:input.profileVersion})});
+   if(!response.ok){response.body?.cancel().catch(()=>{});return reply(409,'BILLING_CHANGED',{error:'Complète ton identité de facturation, puis actualise le suivi avant d’activer les factures.'});}
+   return reply(200,'BILLING_SAVED',{owner:user.id,billing:JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await bytes(response,16384)))});
+  }
+  const pdfRequest=input?.action==='document';
+  if(!plain(input)||Object.keys(input).length!==(pdfRequest?3:2)||!UUID.test(input.id||'')||!(pdfRequest?['confirmed','cancelled'].includes(input.event):['verify','expire','refund'].includes(input.action))||Object.keys(input).some(k=>!['action','id',...(pdfRequest?['event']:[])].includes(k)))return reply(400,'INVALID_REQUEST');
   const db=familyRPC(c,fetchImpl);let row=await db('naitea_family_checkout_worker',{p_action:'get',p_owner:user.id,p_id:input.id,p_input:{}});if(!row)return reply(404,'NOT_FOUND');validRow(row,user.id);
+  if(pdfRequest){
+   const attachment=await familyBookingAttachment(familyRPC(c,fetchImpl,1800000),row,input.event);
+   if(!attachment)return reply(404,'DOCUMENT_NOT_FOUND');
+   return new Response(Uint8Array.from(atob(attachment.content),c=>c.charCodeAt(0)),{headers:{'Content-Type':'application/pdf','Content-Disposition':'attachment; filename="'+attachment.name+'"','Cache-Control':'private, no-store','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff'}});
+  }
   if(input.action==='refund'){
    if(row.state!=='paid'||!PI.test(row.payment_intent||''))return reply(409,'PAYMENT_NOT_PAID');
    if(row.refund_id)row=await saveRefund(c,db,fetchImpl,row,await stripe(env,fetchImpl,'/v1/refunds/'+row.refund_id,{account:row.stripe_account}));

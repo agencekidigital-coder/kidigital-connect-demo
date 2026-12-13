@@ -15,7 +15,7 @@ export function giftPaymentEmail(gift,{event='confirmed',origin,documentLabel}={
  const values={'@@SUBJECT@@':esc(subject),'@@PREHEADER@@':esc(intro),'@@TITLE@@':esc(title),'@@INTRO@@':'Bonjour,<br><br>'+esc(intro),'@@RECAP@@':recap};
  return{subject,htmlContent:shell.replace(/@@(?:SUBJECT|PREHEADER|TITLE|INTRO|RECAP)@@/g,k=>values[k]).replace(/[^\x00-\x7F]/gu,c=>'&#'+c.codePointAt(0)+';'),textContent:'Bonjour,\n\n'+intro+'\n\n'+lines.filter(([,v])=>v).map(([k,v])=>k+' : '+v).join('\n')+'\n\n'+note+'\n\nVoir mon bon : '+url.href+'\nNaïtea · contact@naitea.fr'};
 }
-export function paymentTestEmail(trial,{booking=false,event='confirmed',origin}={}){
+export function paymentTestEmail(trial,{booking=false,event='confirmed',origin,documentLabel}={}){
  const refunded=['refunded','cancelled'].includes(event);
  const subject=refunded?(booking?'Naïtea — remboursement et annulation de votre réservation de test':'Naïtea — confirmation de votre remboursement de test'):(booking?'Naïtea — confirmation de votre réservation de test':'Naïtea — confirmation de votre rendez-vous de test');
  const title=refunded?'Votre remboursement de test est confirmé':booking?'Votre réservation de test est confirmée':'Votre rendez-vous de test est confirmé';
@@ -24,6 +24,7 @@ export function paymentTestEmail(trial,{booking=false,event='confirmed',origin}=
  const money=n=>new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}).format(n/100);
  const lines=[['Prestation',trial.title],[booking?'Date et heure':'Créneau fictif',date],[refunded?'Montant remboursé (test)':'Montant réglé (test)',money(trial.amount_cents)]];
  if(!refunded){if(trial.gift_cents)lines.push(['Réglé par bon cadeau de test',money(trial.gift_cents)]);lines.push(['Tarif total',money(trial.total_cents)],['Solde '+(booking?'prévu sur place':'théorique'),money(trial.total_cents-trial.amount_cents-(trial.gift_cents||0))]);}
+ if(documentLabel)lines.push(['Document PDF joint',documentLabel]);
  const note=refunded?(booking?'Votre réservation de test est annulée. Le créneau ou les places ont été libérés. Aucun mouvement d’argent réel.':'Cet essai était fictif : aucun argent réel n’a été débité ou remboursé et aucun rendez-vous n’a été ajouté à votre agenda.'):(booking?'Cette réservation de test apparaît dans l’agenda de la professionnelle. Aucun argent réel débité.':'Aucun argent réel débité. Ce créneau est fictif et aucun rendez-vous n’a été ajouté à votre agenda.');
  const url=new URL(booking?'/paiements-test#familyCheckoutSection':'/paiements-test',origin);
  if(url.protocol!=='https:'||url.username||url.password)throw Error('INVALID_PAYMENT_EMAIL_ORIGIN');

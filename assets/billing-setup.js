@@ -40,7 +40,7 @@
     for (const [key, value] of Object.entries(data.details)) { const input = form.elements.namedItem(key); if (!input) continue; if (input.type === 'checkbox') input.checked = value === true; else input.value = String(value); }
     $('billingTaxReference').value = data.details.taxRegime === 'franchise' ? 'franchise' : refs.find(ref => ref.mention === data.details.exemption)?.id || (data.details.exemption ? 'other' : ''); conditional();
     const list = $('billingMissing'); list.replaceChildren(); for (const text of data.missing) { if (typeof text !== 'string' || text.length > 200) throw Error('Liste incomplète.'); const li = document.createElement('li'); li.textContent = text; list.append(li); }
-    $('billingMissingIntro').textContent = data.missing.length ? 'Tu peux enregistrer maintenant. Il restera à compléter :' : 'Les champs nécessaires sont renseignés. L’émission des factures reste fermée.';
+    $('billingMissingIntro').textContent = data.missing.length ? 'Tu peux enregistrer maintenant. Il restera à compléter :' : 'Les champs nécessaires sont renseignés. Tu peux activer les PDF des paiements de test depuis les bons cadeaux ou le suivi des réservations.';
     $('billingSetupNotice').hidden = true; form.hidden = false; $('billingSetupFields').disabled = false; $('billingSetupSave').textContent = 'Enregistrer mes informations';
     status(saved ? 'Informations de facturation enregistrées. Elles seront conservées pour la suite.' : '');
   }

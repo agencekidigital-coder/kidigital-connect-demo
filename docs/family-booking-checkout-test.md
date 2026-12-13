@@ -26,6 +26,8 @@ La section de suivi affiche les trente dernières réservations issues de ce par
 
 Les confirmations et annulations de test sont envoyées uniquement à l’adresse Auth confirmée ayant explicitement accepté le test. Elles utilisent le transport Brevo validé et une clé de déduplication propre à chaque événement. Un résultat incertain n’entraîne aucun second envoi automatique. Ces tests sont exclus des files ordinaires d’emails, rappels et synchronisation Google des familles.
 
+L’option [facture dans la confirmation](family-booking-purchase-documents-test.md) joint maintenant le PDF du règlement aux prochains paiements autorisés. Elle reprend l’identité connectée et conserve une archive identique au téléchargement professionnel ; l’avoir accompagne le remboursement confirmé.
+
 ## Réservations et rapprochement
 
 La base garde les mêmes verrous de planning et de capacité que le parcours sur place. La préparation, les conditions, l’information de confidentialité et le montant d’origine sont enregistrés atomiquement. Le tarif, l’acompte et la quantité viennent de l’offre relue côté serveur. Un devis ou des conditions devenus obsolètes imposent de rouvrir le formulaire.

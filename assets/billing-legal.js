@@ -96,6 +96,7 @@
     y = Math.min(y, leftBottom) - 12; rule(y + 6); y -= 12;
     paragraph((d.kind === 'gift' ? 'Date d’achat du bon' : d.connectedTest?'Date prévue de la prestation':'Date de la prestation') + ' : ' + l.serviceDate + ' · Échéance : paiement comptant', 10); paragraph('Référence : ' + l.reference, 9);
     if(d.connectedTest){paragraph('Montant de la prestation : '+euro(d.serviceTotalCents)+' ; règlements antérieurs pris en compte : '+euro(d.previousPaidCents)+'. Ce document porte uniquement sur '+euro(d.totalCents)+'.',9);}
+    if(d.bookingTest&&d.type!=='credit'&&d.reservationBalanceCents>0)paragraph('Reste à régler sur place pour cette réservation : '+euro(d.reservationBalanceCents)+'. Ce solde n’est pas encaissé ni facturé par ce document.',10,true);
     if (y < 280) next();
     rect(48, y - 24, 499, 26, '.35 .016 .145'); text('Désignation', 58, y - 15, 9, true, '1 1 1'); text('Qté', 317, y - 15, 9, true, '1 1 1'); text(t.netCents === null ? 'Valeur' : 'P.U. HT', 350, y - 15, 9, true, '1 1 1'); text('TVA', 425, y - 15, 9, true, '1 1 1'); text('Total', 490, y - 15, 9, true, '1 1 1'); y -= 43;
     const rowY = y; paragraph((t.previouslyTaxedCents ? 'Complément : ' : '') + d.title, 11, true, 58, 247); if (d.kind === 'gift') { paragraph(l.coveredService, 10, false, 58, 247); if (l.recipient) paragraph('Pour ' + l.recipient, 9, false, 58, 247); }
@@ -112,7 +113,7 @@
     if (d.originalId) paragraph('Avoir intégral relatif au document ' + d.originalId + '. Aucun remboursement réel.', 9);
     if (s.extra) paragraph(s.extra, 9);
     if (l.missing.length) paragraph('Informations à compléter : ' + l.missing.join(', ') + '.', 9);
-    paragraph(d.giftTest?'Paiement Stripe de test. Document envoyé par Naïtea, sans valeur comptable ou fiscale.':'Paiement et envoi simulés. Document réservé aux tests, sans valeur comptable ou fiscale.', 9);
+    paragraph(d.giftTest||d.bookingTest?'Paiement Stripe de test. Document transmis par Naïtea, sans valeur comptable ou fiscale.':'Paiement et envoi simulés. Document réservé aux tests, sans valeur comptable ou fiscale.', 9);
     pages.push(stream); return pages;
   }
   return { seller, buyer, validIdentifier, missing, tax, snapshot, hydrate, amount, documentTitle, sellerName, address, preview, streams, FRANCHISE, MULTIPLE };
