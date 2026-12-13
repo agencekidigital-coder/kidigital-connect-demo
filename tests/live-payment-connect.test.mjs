@@ -4,7 +4,7 @@ import {createStripeLiveWebhook} from '../server/stripe-live-webhooks.mjs';
 import assert from 'node:assert/strict';
 import {fixture,A,B,SERVICE,WORKSHOP} from './helpers/family-checkout-fixture.mjs';
 import {createLivePaymentConnectHandler} from '../server/live-payment-connect.mjs';
-import {stripeLiveConfig,STRIPE_LIVE_PLATFORM} from '../server/stripe-live-config.mjs';
+import {stripeLiveConfig,stripeLiveKeyStatus,STRIPE_LIVE_PLATFORM} from '../server/stripe-live-config.mjs';
 const ORIGIN='https://naitea.fr';
 const request=(action=null,{token='a.a.a',extra={},origin=ORIGIN}={})=>new Request(ORIGIN+'/api/live-payment-connect',{method:action?'POST':'GET',headers:{...(token?{Authorization:'Bearer '+token}:{}),...(action?{Origin:origin,'Content-Type':'application/json'}:{})},...(action?{body:JSON.stringify({action,...extra})}:{})});
 async function setup(){
@@ -29,6 +29,13 @@ async function setup(){
 }
 test('live configuration accepts only separate live credentials and the canonical production origin',()=>{
  const env={NAITEA_STRIPE_LIVE_CONNECT_ENABLED:'true',NAITEA_AUTH_ENABLED:'true',NAITEA_COHORT_ACCESS_ENABLED:'true',NAITEA_BOOKING_ORIGIN:ORIGIN,SUPABASE_URL:'https://eedbpqawsrkopoonqpbx.supabase.co',SUPABASE_PUBLISHABLE_KEY:'sb_publishable_'+'p'.repeat(32),NAITEA_BOOKING_SUPABASE_SECRET:'sb_secret_'+'s'.repeat(32)};
+ const key='rk_live_'+'x'.repeat(32);
+ assert.equal(stripeLiveKeyStatus({}),'missing');
+ assert.equal(stripeLiveKeyStatus({NAITEA_STRIPE_LIVE_SECRET_KEY:'rk_test_'+'t'.repeat(32)}),'test_key');
+ assert.equal(stripeLiveKeyStatus({NAITEA_STRIPE_LIVE_SECRET_KEY:'pk_live_'+'p'.repeat(32)}),'publishable_key');
+ assert.equal(stripeLiveKeyStatus({NAITEA_STRIPE_LIVE_SECRET_KEY:'whsec_'+'w'.repeat(32)}),'webhook_secret');
+ for(const value of ['rk_live_••••••••','rk_live_\"'+key+'\"',key+'\ninside'])assert.equal(stripeLiveKeyStatus({NAITEA_STRIPE_LIVE_SECRET_KEY:value}),'invalid_format');
+ const normalized=stripeLiveConfig({...env,NAITEA_STRIPE_LIVE_SECRET_KEY:' \n'+key+'\r\n'});assert.equal(normalized.key,key);assert.equal(normalized.keyStatus,'configured');
  const c=stripeLiveConfig({...env,NAITEA_STRIPE_LIVE_SECRET_KEY:'rk_test_'+'t'.repeat(32)});assert(c);assert.equal(c.key,null);assert.equal(stripeLiveConfig({...env,NAITEA_BOOKING_ORIGIN:'https://preview.example.test'}),null);assert.equal(stripeLiveConfig({...env,NAITEA_BETA_SETUP_ONLY:'true'}),null);
 });
 test('an invited professional explicitly creates a separate live merchant, resumes onboarding and refreshes card status without enabling payments',async()=>{
