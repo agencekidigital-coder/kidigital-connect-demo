@@ -1,3 +1,6 @@
+import {createLivePaymentConnectHandler} from '../server/live-payment-connect.mjs';
+import {stripeLiveConfig} from '../server/stripe-live-config.mjs';
+import {createStripeLiveWebhook} from '../server/stripe-live-webhooks.mjs';
 import {createFamilyPaymentTestHandler,createFamilyPaymentTestWebhook} from '../server/family-payment-test.mjs';
 import {createFamilyCheckoutReturnHandler,createFamilyCheckoutOwnerHandler,familyCheckoutEnabled} from '../server/family-checkout.mjs';
 import {stripeSandboxConfig} from '../server/stripe-sandbox-config.mjs';
@@ -96,6 +99,9 @@ const manualBookingHandler = createManualBookingHandler();
 const waitlistHandler = createWaitlistHandler();
 const cancellationHandler = createCancellationHandler();
 const stripeTestHandler = createStripeTestHandler();
+const livePaymentConnectHandler=createLivePaymentConnectHandler();
+const liveConnectWebhook=createStripeLiveWebhook();
+const livePaymentWebhook=createStripeLiveWebhook({kind:'snapshot'});
 const familyPaymentTestHandler=createFamilyPaymentTestHandler();
 const familyPaymentTestWebhook=createFamilyPaymentTestWebhook();
 const familyCheckoutReturnHandler=createFamilyCheckoutReturnHandler();
@@ -294,6 +300,9 @@ async function route(request, env, ctx, pathname, setSchema) {
   if(pathname==='/api/family-booking-payments')return familyCheckoutOwnerHandler(request,env);
   if(pathname==='/reservation/paiement-famille')return familyCheckoutReturnHandler(request,env);
   if(pathname==='/api/family-payment-test-webhook'||pathname==='/api/stripe-test-webhook'&&stripeSandboxConfig(env))return familyPaymentTestWebhook(request,env);
+  if(pathname==='/api/live-payment-connect')return livePaymentConnectHandler(request,env);
+  if(pathname==='/api/stripe-connect-events')return liveConnectWebhook(request,env);
+  if(pathname==='/api/family-payment-webhook')return livePaymentWebhook(request,env);
   if (pathname === '/api/stripe-test-connect') return stripeTestHandler(request,env);
   if(['/api/google-calendar','/api/google-calendar/callback'].includes(pathname))return googleCalendarHandler(request,env);
   if(pathname==='/api/whatsapp'){
@@ -334,7 +343,7 @@ async function route(request, env, ctx, pathname, setSchema) {
   if (pathname === '/api/deployment') {
     const persistence = env.NAITEA_AUTH_ENABLED === 'true' && env.NAITEA_WORKSHOPS_ENABLED === 'true' && !!publicConfig.readPublicConfig(env);
     const familyBeta=bookingConfig(env)?.mode==='family'&&url.origin===bookingConfig(env).origin;
-    return json({ ...capabilities, familyStripeTest:!!stripeSandboxConfig(env),familyCheckoutTest:familyCheckoutEnabled(env),giftModelPublication:giftModelsConfigured(env),giftCheckoutTest:giftCheckoutEnabled(env),giftRedemptionTest:giftRedemptionEnabled(env), privacyWorkspace:privacyEnabled(env), privacyProfessionalPreparation:!privacyEnabled(env)&&privacyProfessionalPreparationEnabled(env), privacyAdministration:privacyEnabled(env)||privacyAdminPreparationEnabled(env), remoteAI:workshopAIConfigured(env)||serviceAIConfigured(env),workshopDescriptionAI:workshopAIConfigured(env),serviceDescriptionAI:serviceAIConfigured(env),googleCalendarConfigured:calendarConfigured(env),commit:buildInfo.commit, businessData:persistence?'account-business-data':'fictional-browser-only', preparationOnly: preparationOnly(env), professionalSetup: preparationOnly(env) && persistence && accessEnabled(env), servicePersistence: persistence, publicProfilePersistence: persistence, familyProfile:familyProfileEnabled(env), familyProfileReadOnly:familyProfileEnabled(env)&&!familyBeta, familyBookingSetup:familyBookingSetupEnabled(env),familyBeta, publicFamilyProfileConfigured:publicFamilyProfileConfigured(env), professionalDataExport:accountExportEnabled(env), privacyNoticeVersion:PRIVACY_VERSION, billingProfileSetup:billingSetupEnabled(env),
+    return json({ ...capabilities, stripeLiveConnect:!!stripeLiveConfig(env)?.key,livePaymentSetup:!!stripeLiveConfig(env),familyStripeTest:!!stripeSandboxConfig(env),familyCheckoutTest:familyCheckoutEnabled(env),giftModelPublication:giftModelsConfigured(env),giftCheckoutTest:giftCheckoutEnabled(env),giftRedemptionTest:giftRedemptionEnabled(env), privacyWorkspace:privacyEnabled(env), privacyProfessionalPreparation:!privacyEnabled(env)&&privacyProfessionalPreparationEnabled(env), privacyAdministration:privacyEnabled(env)||privacyAdminPreparationEnabled(env), remoteAI:workshopAIConfigured(env)||serviceAIConfigured(env),workshopDescriptionAI:workshopAIConfigured(env),serviceDescriptionAI:serviceAIConfigured(env),googleCalendarConfigured:calendarConfigured(env),commit:buildInfo.commit, businessData:persistence?'account-business-data':'fictional-browser-only', preparationOnly: preparationOnly(env), professionalSetup: preparationOnly(env) && persistence && accessEnabled(env), servicePersistence: persistence, publicProfilePersistence: persistence, familyProfile:familyProfileEnabled(env), familyProfileReadOnly:familyProfileEnabled(env)&&!familyBeta, familyBookingSetup:familyBookingSetupEnabled(env),familyBeta, publicFamilyProfileConfigured:publicFamilyProfileConfigured(env), professionalDataExport:accountExportEnabled(env), privacyNoticeVersion:PRIVACY_VERSION, billingProfileSetup:billingSetupEnabled(env),
       cohortAccess:accessEnabled(env), testInvoicesAvailable:checkoutEnabled(env)&&url.origin===bookingConfig(env)?.origin, testInvoicesConfigured:testInvoicesEnabled(env)&&url.origin===bookingConfig(env)?.origin, manualReceiptsConfigured:manualReceiptsEnabled(env)&&url.origin===bookingConfig(env)?.origin, workshopCheckoutConfigured:checkoutEnabled(env)&&url.origin===bookingConfig(env)?.origin, realBookings: !!bookingConfig(env) && url.origin===bookingConfig(env).origin, workshopPublication: (!preparationOnly(env)||familyProfileEnabled(env)) && env.NAITEA_PUBLICATION_ENABLED === 'true' && persistence, workshopPersistence: persistence, accountProfile: env.NAITEA_AUTH_ENABLED === 'true' && env.NAITEA_PROFILE_ENABLED === 'true' && !!publicConfig.readPublicConfig(env) });
   }
   if (pathname === '/api/public-config') {
@@ -376,6 +385,7 @@ async function route(request, env, ctx, pathname, setSchema) {
   if (['/mes-ateliers', '/mes-ateliers.html'].includes(pathname)) return asset(env, request, '/mes-ateliers.html');
   if(['/paiements-test','/paiements-test.html'].includes(pathname))return asset(env,request,'/paiements-test.html');
   if (['/compte', '/compte.html'].includes(pathname)) return asset(env, request, '/compte.html');
+  if(['/parametres-paiements','/parametres-paiements.html'].includes(pathname))return asset(env,request,'/parametres-paiements.html');
   if (['/parametres-facturation', '/parametres-facturation.html'].includes(pathname)) return asset(env, request, '/parametres-facturation.html');
   if(['/parametres-agenda','/parametres-agenda.html'].includes(pathname))return asset(env,request,'/parametres-agenda.html');
   if (['/parametres-reservations', '/parametres-reservations.html'].includes(pathname)) return asset(env, request, '/parametres-reservations.html');
@@ -414,8 +424,8 @@ export default {
     return guard(response, request, {
       indexable,
       followOnly: response.status === 200 && !url.search && searchEnabled(url, env) && isPublicUnindexedCategory(pathname),
-      auth: ['/paiements-test','/paiements-test.html','/parametres-agenda','/parametres-agenda.html','/connexion.html', '/bienvenue', '/bienvenue.html', '/compte', '/compte.html', '/parametres-facturation', '/parametres-facturation.html', '/parametres-reservations', '/parametres-reservations.html', '/mes-ateliers', '/mes-ateliers.html', '/administration', '/administration.html', '/invitation', '/invitation.html'].includes(pathname),
-      account: ['/paiements-test','/paiements-test.html','/parametres-agenda','/parametres-agenda.html','/compte', '/compte.html', '/parametres-facturation', '/parametres-facturation.html', '/parametres-reservations', '/parametres-reservations.html', '/mes-ateliers', '/mes-ateliers.html', '/administration', '/administration.html', '/invitation', '/invitation.html'].includes(pathname),
+      auth: ['/parametres-paiements','/parametres-paiements.html','/paiements-test','/paiements-test.html','/parametres-agenda','/parametres-agenda.html','/connexion.html', '/bienvenue', '/bienvenue.html', '/compte', '/compte.html', '/parametres-facturation', '/parametres-facturation.html', '/parametres-reservations', '/parametres-reservations.html', '/mes-ateliers', '/mes-ateliers.html', '/administration', '/administration.html', '/invitation', '/invitation.html'].includes(pathname),
+      account: ['/parametres-paiements','/parametres-paiements.html','/paiements-test','/paiements-test.html','/parametres-agenda','/parametres-agenda.html','/compte', '/compte.html', '/parametres-facturation', '/parametres-facturation.html', '/parametres-reservations', '/parametres-reservations.html', '/mes-ateliers', '/mes-ateliers.html', '/administration', '/administration.html', '/invitation', '/invitation.html'].includes(pathname),
       embed: ['/', '/pro', '/pro/', '/familles', '/familles/', '/index.html', '/pro.html'].includes(pathname) && (url.searchParams.has('embed') || url.searchParams.get('boutique-cadeaux') === '1'),
     });
   },

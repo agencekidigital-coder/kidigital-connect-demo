@@ -1,0 +1,93 @@
+import test from 'node:test';
+import {createHmac,randomUUID} from 'node:crypto';
+import {createStripeLiveWebhook} from '../server/stripe-live-webhooks.mjs';
+import assert from 'node:assert/strict';
+import {fixture,A,B,SERVICE,WORKSHOP} from './helpers/family-checkout-fixture.mjs';
+import {createLivePaymentConnectHandler} from '../server/live-payment-connect.mjs';
+import {stripeLiveConfig,STRIPE_LIVE_PLATFORM} from '../server/stripe-live-config.mjs';
+const ORIGIN='https://naitea.fr';
+const request=(action=null,{token='a.a.a',extra={},origin=ORIGIN}={})=>new Request(ORIGIN+'/api/live-payment-connect',{method:action?'POST':'GET',headers:{...(token?{Authorization:'Bearer '+token}:{}),...(action?{Origin:origin,'Content-Type':'application/json'}:{})},...(action?{body:JSON.stringify({action,...extra})}:{})});
+async function setup(){
+ const f=await fixture(),env={...f.env,NAITEA_BOOKING_ORIGIN:ORIGIN,NAITEA_STRIPE_LIVE_CONNECT_ENABLED:'true',NAITEA_STRIPE_LIVE_SECRET_KEY:'rk_live_'+'x'.repeat(32)},calls=[],accounts=new Map(),idempotency=new Map(),state={uncertain:false,foreignPlatform:false,unsafeLink:false,active:false,reject:false,requirementsDue:false,events:new Map()};
+ const fetchImpl=async(input,options={})=>{
+  const u=new URL(input);if(u.origin!=='https://api.stripe.com')return f.fetchImpl(input,options);
+  const headers=new Headers(options.headers);assert.equal(headers.get('Authorization'),'Bearer '+env.NAITEA_STRIPE_LIVE_SECRET_KEY);calls.push({path:u.pathname,method:options.method,body:options.body,idempotency:headers.get('idempotency-key')});
+  if(u.pathname==='/v1/account')return Response.json({id:state.foreignPlatform?'acct_WrongPlatform':STRIPE_LIVE_PLATFORM});
+  if(u.pathname==='/v2/core/accounts'){
+   const body=JSON.parse(options.body);assert.equal(body.dashboard,'full');assert.equal(body.defaults.responsibilities.fees_collector,'stripe');assert.equal(body.defaults.responsibilities.losses_collector,'stripe');assert(!Object.hasOwn(body,'type'));assert.equal(body.identity.country,'FR');
+   if(state.reject)return Response.json({error:{message:env.NAITEA_STRIPE_LIVE_SECRET_KEY}},{status:400,headers:{'request-id':'req_LiveConnect'}});
+   const key=headers.get('idempotency-key');let account=idempotency.get(key);
+   if(!account){account={id:'acct_Live'+(accounts.size+1),livemode:true,dashboard:'full',defaults:body.defaults,configuration:{merchant:{capabilities:{card_payments:{status:'inactive'},stripe_balance:{payouts:{status:'inactive'}}}}},metadata:body.metadata};accounts.set(account.id,account);idempotency.set(key,account);}
+   if(state.uncertain){state.uncertain=false;throw Error('Synthetic lost creation response');}return Response.json(account);
+  }
+  if(u.pathname.startsWith('/v2/core/events/'))return Response.json(state.events.get(u.pathname.split('/').at(-1)));
+  if(u.pathname.startsWith('/v2/core/accounts/')){const a=accounts.get(u.pathname.split('/').at(-1));assert(a);a.configuration.merchant.capabilities.card_payments.status=state.active?'active':'inactive';a.configuration.merchant.capabilities.stripe_balance.payouts.status=state.active?'active':'inactive';a.requirements={summary:{minimum_deadline:{status:state.requirementsDue?'currently_due':'eventually_due'}}};return Response.json(a);}
+  if(u.pathname==='/v2/core/account_links'){const input=JSON.parse(options.body);assert(accounts.has(input.account));assert(['account_onboarding','account_dashboard'].includes(input.use_case.type));return Response.json({url:state.unsafeLink?'https://unrelated.example.test/steal':'https://connect.stripe.com/setup/live-account'});}
+  throw Error('Unexpected Stripe call');
+ };
+ return{...f,env,calls,accounts,state,fetchImpl,handler:createLivePaymentConnectHandler({fetchImpl})};
+}
+test('live configuration accepts only separate live credentials and the canonical production origin',()=>{
+ const env={NAITEA_STRIPE_LIVE_CONNECT_ENABLED:'true',NAITEA_AUTH_ENABLED:'true',NAITEA_COHORT_ACCESS_ENABLED:'true',NAITEA_BOOKING_ORIGIN:ORIGIN,SUPABASE_URL:'https://eedbpqawsrkopoonqpbx.supabase.co',SUPABASE_PUBLISHABLE_KEY:'sb_publishable_'+'p'.repeat(32),NAITEA_BOOKING_SUPABASE_SECRET:'sb_secret_'+'s'.repeat(32)};
+ const c=stripeLiveConfig({...env,NAITEA_STRIPE_LIVE_SECRET_KEY:'rk_test_'+'t'.repeat(32)});assert(c);assert.equal(c.key,null);assert.equal(stripeLiveConfig({...env,NAITEA_BOOKING_ORIGIN:'https://preview.example.test'}),null);assert.equal(stripeLiveConfig({...env,NAITEA_BETA_SETUP_ONLY:'true'}),null);
+});
+test('an invited professional explicitly creates a separate live merchant, resumes onboarding and refreshes card status without enabling payments',async()=>{
+ const f=await setup();try{
+  let r=await f.handler(request(),f.env),m=await r.json();assert.equal(m.owner,A);assert.equal(m.connected,false);assert.equal(m.enabled,false);assert.equal(f.calls.length,0);assert(!JSON.stringify(m).includes('acct_'));
+  r=await f.handler(request('connect'),f.env);assert.equal(r.status,200,await r.clone().text());assert.match((await r.json()).url,/^https:\/\/connect.stripe.com/);assert.equal(f.accounts.size,1);
+  await f.handler(request('connect'),f.env);assert.equal(f.accounts.size,1);assert.equal(f.calls.filter(c=>c.path==='/v2/core/accounts').length,1);
+  f.state.active=true;r=await f.handler(request('refresh'),f.env);assert.equal(r.status,200);m=(await r.json()).model;assert.equal(m.connected,true);assert.equal(m.cardStatus,'active');assert.equal(m.enabled,false);assert.equal(m.numberingConfirmed,false);
+  assert.equal(await f.value('select count(*)::int r from naitea_live_payments_private.connections'),1);assert.equal(await f.value('select count(*)::int r from public.naitea_stripe_test_accounts'),2);assert.equal(await f.value('select count(*)::int r from public.naitea_stripe_accounts'),0);
+  assert.equal((await f.handler(request('dashboard'),f.env)).status,200);assert.equal(f.emails.length,0);assert.equal(f.sessions.size,0);
+ }finally{await f.db.close();}
+});
+test('a lost creation response reuses the durable attempt; an unresolved attempt older than Stripe idempotency is never recreated',async()=>{
+ const f=await setup();try{
+  f.state.uncertain=true;assert.equal((await f.handler(request('connect'),f.env)).status,503);assert.equal(f.accounts.size,1);assert.equal(await f.value('select count(*)::int r from naitea_live_payments_private.connections'),0);
+  assert.equal((await f.handler(request('connect'),f.env)).status,200);assert.equal(f.accounts.size,1);const creations=f.calls.filter(c=>c.path==='/v2/core/accounts');assert.equal(creations[0].idempotency,creations[1].idempotency);
+  await f.q('delete from naitea_live_payments_private.connections where professional_id=$1',[A]);await f.q("update naitea_live_payments_private.connection_attempts set created_at=now()-interval '25 hours',account_id=null where professional_id=$1",[A]);const n=f.calls.filter(c=>c.path==='/v2/core/accounts').length;
+  const r=await f.handler(request('connect'),f.env);assert.equal(r.status,409);assert.equal((await r.json()).code,'CONNECTION_REVIEW_REQUIRED');assert.equal(f.calls.filter(c=>c.path==='/v2/core/accounts').length,n);
+ }finally{await f.db.close();}
+});
+test('wrong platform credentials, unsafe onboarding links and provider failures cannot expose secrets or bind an unrelated account',async()=>{
+ const f=await setup();try{
+  f.state.foreignPlatform=true;assert.equal((await f.handler(request('connect'),f.env)).status,503);assert.equal(f.accounts.size,0);f.state.foreignPlatform=false;f.state.reject=true;
+  let r=await f.handler(request('connect'),f.env),body=await r.text();assert.equal(r.status,503);assert(body.includes('req_LiveConnect'));assert(!body.includes(f.env.NAITEA_STRIPE_LIVE_SECRET_KEY));f.state.reject=false;f.state.unsafeLink=true;
+  r=await f.handler(request('connect'),f.env);assert.equal(r.status,503);assert(!JSON.stringify(await r.json()).includes('unrelated.example'));assert.equal(f.accounts.size,1);
+ }finally{await f.db.close();}
+});
+test('live connections require the current member session, exact origin and bounded owner-free commands',async()=>{
+ const f=await setup();try{
+  assert.equal((await f.handler(request('connect',{token:''}),f.env)).status,401);assert.equal((await f.handler(request('connect',{origin:'https://foreign.example.test'}),f.env)).status,403);assert.equal((await f.handler(request('connect',{extra:{professional:A}}),f.env)).status,400);
+  await f.q("update naitea_access_private.members set status='suspended' where professional_id=$1",[A]);assert.equal((await f.handler(request('connect'),f.env)).status,403);assert.equal(f.calls.length,0);
+  const m=await(await f.handler(request(null,{token:'b.b.b'}),f.env)).json();assert.equal(m.owner,B);assert.equal(m.connected,false);assert.equal(m.offers.length,0);
+  for(const name of ['connections','connection_attempts','preferences','offers','settings'])await assert.rejects(f.db.transaction(async tx=>{await tx.exec('set local role service_role');return tx.query('select * from naitea_live_payments_private.'+name);}),/permission denied/);
+ }finally{await f.db.close();}
+});
+
+test('professional preferences persist numbering and selected owned offers without opening real payments',async()=>{
+ const f=await setup();try{
+  const settings={invoicePrefix:'FAC',nextSequence:68,resetAnnually:false,numberingConfirmed:true,offers:[{kind:'appointment',id:SERVICE},{kind:'workshop',id:WORKSHOP}]};
+  let r=await f.handler(request('configure',{extra:{version:null,settings}}),f.env);assert.equal(r.status,200,await r.clone().text());let m=(await r.json()).model;assert.equal(m.nextSequence,68);assert.equal(m.enabled,false);assert.equal(m.offers.filter(o=>o.selected).length,2);assert.equal(f.calls.length,0);
+  assert.equal((await f.handler(request('configure',{extra:{version:null,settings}}),f.env)).status,409);
+  assert.equal((await f.handler(request('configure',{extra:{version:m.version,settings:{...settings,offers:[{kind:'appointment',id:B}]}}}),f.env)).status,409);
+  assert.equal((await f.handler(request('configure',{extra:{version:m.version,settings:{...settings,invoicePrefix:'TEST'}}}),f.env)).status,400);
+  await f.q('update naitea_live_payments_private.preferences set numbering_locked=true where professional_id=$1',[A]);
+  assert.equal((await f.handler(request('configure',{extra:{version:m.version,settings:{...settings,nextSequence:1}}}),f.env)).status,409);
+  r=await f.handler(request('configure',{extra:{version:m.version,settings:{...settings,offers:[]}}}),f.env);assert.equal(r.status,200);m=(await r.json()).model;assert.equal(m.offers.filter(o=>o.selected).length,0);assert.equal(m.nextSequence,68);assert.equal(f.emails.length,0);
+ }finally{await f.db.close();}
+});
+test('signed live account notifications refresh current capabilities, isolate modes and retain revoked owners without sending mail',async()=>{
+ const f=await setup();try{
+  await f.handler(request('connect'),f.env);const id=[...f.accounts.keys()][0];
+  const env={...f.env,NAITEA_STRIPE_CONNECT_LIVE_WEBHOOK_SECRET:'whsec_'+'c'.repeat(32),NAITEA_STRIPE_LIVE_WEBHOOK_SECRET:'whsec_'+'p'.repeat(32)};
+  const handler=createStripeLiveWebhook({fetchImpl:f.fetchImpl}),snapshot=createStripeLiveWebhook({fetchImpl:f.fetchImpl,kind:'snapshot'});
+  const event={id:'evt_'+randomUUID().replaceAll('-',''),type:'v2.core.account[requirements].updated',object:'v2.core.event',livemode:true,related_object:{id,type:'v2.core.account',url:'https://unrelated.example.test'}};f.state.events.set(event.id,event);
+  function signed(e,secret=env.NAITEA_STRIPE_CONNECT_LIVE_WEBHOOK_SECRET,age=0){const raw=JSON.stringify(e),time=Math.floor(Date.now()/1000)-age,signature=createHmac('sha256',secret).update(time+'.'+raw).digest('hex');return new Request(ORIGIN+'/api/stripe-connect-events',{method:'POST',headers:{'stripe-signature':'t='+time+',v1='+signature},body:raw});}
+  assert.equal((await handler(signed(event,env.NAITEA_STRIPE_LIVE_WEBHOOK_SECRET),env)).status,400);assert.equal((await handler(signed(event,undefined,600),env)).status,400);
+  f.state.active=true;let r=await handler(signed(event),env);assert.equal(r.status,200,await r.clone().text());assert.equal(await f.value('select card_status r from naitea_live_payments_private.connections where professional_id=$1',[A]),'active');
+  f.state.requirementsDue=true;await f.q("update naitea_access_private.members set status='suspended' where professional_id=$1",[A]);assert.equal((await handler(signed(event),env)).status,200);assert.equal(await f.value('select requirements_due r from naitea_live_payments_private.connections where professional_id=$1',[A]),true);
+  const before=f.calls.length;assert.equal((await handler(signed({...event,livemode:false}),env)).status,200);assert.equal(f.calls.length,before+1);
+  const ev={id:'evt_snapshot',livemode:true,type:'checkout.session.completed',account:id,data:{object:{}}};r=await snapshot(signed(ev,env.NAITEA_STRIPE_LIVE_WEBHOOK_SECRET),env);assert.equal(r.status,503);assert.equal((await r.json()).error,'LIVE_PAYMENT_PROCESSOR_PREPARING');assert.equal(f.emails.length,0);assert.equal(f.sessions.size,0);
+ }finally{await f.db.close();}
+});
