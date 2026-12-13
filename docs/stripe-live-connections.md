@@ -1,0 +1,42 @@
+# Préparer les paiements réels des familles
+
+L’espace `/parametres-paiements` prépare les trois catégories d’offres : accompagnements, ateliers et bons cadeaux. Il est réservé à la session courante d’une professionnelle invitée et active. Enregistrer cette préparation ne crée aucune réservation, facture, charge ou demande de remboursement. Les abonnements Naïtea restent une étape distincte.
+
+## Connexion Stripe
+
+Le compte plateforme autorisé est `acct_1Ugf7k6zY9AAE4g0`. Le serveur vérifie cette identité avant de créer un compte professionnel Accounts v2 français. Chaque professionnelle lance elle-même l’inscription hébergée par Stripe. Le compte dispose du Dashboard complet ; Stripe est responsable des frais et pertes ; aucune commission Naïtea n’est définie. Les capacités carte, virements et les exigences sont suivies séparément. Le retour navigateur ne prouve pas l’activation.
+
+Une tentative de création conserve un identifiant durable. Une réponse perdue réutilise la même clé d’idempotence. Une tentative non résolue de plus de 23 heures demande une vérification ; elle ne peut pas recréer silencieusement un compte après l’expiration de l’idempotence Stripe. Un compte associé ne peut pas être remplacé par le navigateur.
+
+Les données réelles sont dans `naitea_live_payments_private`, avec RLS forcée et aucun accès direct aux tables. Les comptes de test et l’ancien registre réel ne sont ni copiés ni modifiés. Les API publiques renvoient uniquement des états et des informations appartenant à la professionnelle, jamais les clés Stripe ou les identifiants de ses comptes connectés.
+
+## Configuration du serveur
+
+Cloudflare → `naitea-beta` → Production → Variables et secrets :
+
+- `NAITEA_STRIPE_LIVE_CONNECT_ENABLED=true` est versionné dans Wrangler ; les aperçus le désactivent.
+- `NAITEA_STRIPE_LIVE_SECRET_KEY` est un secret `rk_live_` ou `sk_live_` donnant les droits nécessaires à Accounts v2, Account Links et à la lecture des événements. Il doit appartenir à la plateforme ci-dessus. L’autorisation du connecteur Stripe dans ChatGPT ne renseigne pas ce secret serveur.
+- `NAITEA_STRIPE_CONNECT_LIVE_WEBHOOK_SECRET` est le secret de signature de la destination allégée `https://naitea.fr/api/stripe-connect-events`.
+- `NAITEA_STRIPE_LIVE_WEBHOOK_SECRET` est distinct : il appartient à la destination instantanée `https://naitea.fr/api/family-payment-webhook`.
+
+Ne pas copier les secrets dans Git ou dans une conversation. Les clés de test ne sont jamais acceptées pour ces routes. Le serveur requiert l’origine canonique `https://naitea.fr` et l’accès professionnel actif.
+
+## Destinations d’événements
+
+La destination allégée écoute **Votre compte** (`events_from=["@self"]`). Les objets Accounts v2 représentant les professionnelles appartiennent à la plateforme. Événements : `v2.core.account.updated`, `v2.core.account.closed`, `v2.core.account[configuration.merchant].updated`, `v2.core.account[configuration.merchant].capability_status_updated`, `v2.core.account[requirements].updated`, `v2.core.account[defaults].updated`.
+
+Chaque notification est vérifiée sur ses octets bruts, avec une tolérance de cinq minutes. Le serveur relit l’événement v2 et l’état actuel du compte ; une ancienne notification ne rétablit pas une capacité supprimée. Les URL présentes dans les événements ne sont jamais suivies. La réception peut mettre à jour un compte dont la professionnelle a été suspendue, sans lui réouvrir l’accès.
+
+La destination instantanée est prévue pour **Comptes connectés**, car les paiements sont des charges directes sur le compte de la professionnelle. Les événements Checkout, remboursements et litiges sont énumérés dans `server/stripe-live-webhooks.mjs`. Le processeur financier réel reste fermé dans cette étape : un événement réel connu n’est pas acquitté comme traité tant que ce processeur n’est pas raccordé. Les parcours Stripe de test existants continuent d’utiliser leur destination et leur secret de test.
+
+Une livraison de test signée avec le secret de la destination réelle prouve uniquement la réception du webhook. Elle ne modifie aucun paiement réel.
+
+## Facturation et ouverture
+
+La professionnelle choisit sa série, le prochain numéro encore disponible, sa politique de remise à zéro annuelle et les offres à proposer. Aucun prochain numéro n’est présélectionné. La série `TEST` est refusée ; les réglages utilisent une version pour détecter les modifications concurrentes. Le verrou de numérotation est prévu pour empêcher toute réinitialisation après émission d’un document réel.
+
+Les migrations initialisent `preferences.enabled=false` et `settings.enabled=false`. `NAITEA_FAMILY_PAYMENTS_LIVE_ENABLED` reste faux. La connexion et l’enregistrement des préférences ne disposent d’aucune commande qui active les paiements. Le raccordement du registre financier réel, des documents fiscaux et des parcours familles doit être validé avant cette ouverture ; les documents de test ne seront pas transformés en documents réels.
+
+## Vérification
+
+`tests/live-payment-connect.test.mjs` exerce des RPC PostgreSQL réels sur une base jetable : isolation, session, création incertaine, idempotence, statut, préférences et notifications signées. Tous les appels Stripe et Brevo y sont interceptés. La vérification navigateur couvre l’enregistrement et l’affichage à 1440, 390 et 320 pixels. Les migrations n’effectuent aucune reprise historique.

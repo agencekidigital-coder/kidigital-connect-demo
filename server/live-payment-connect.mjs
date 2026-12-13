@@ -1,0 +1,62 @@
+import {stripeLiveConfig,stripeLive,verifyLivePlatform,liveAccountState,ACCOUNT} from './stripe-live-config.mjs';
+import {familyRPC,UUID} from './family-booking-tools.mjs';
+import {bytes} from './public-workshop.mjs';
+const exact=(v,keys)=>v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).length===keys.length&&keys.every(k=>Object.hasOwn(v,k));
+const reply=(status,data)=>Response.json(data,{status,headers:{'Cache-Control':'private, no-store','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff'}});
+export function createLivePaymentConnectHandler({fetchImpl=globalThis.fetch}={}){return async(request,env)=>{
+ const c=stripeLiveConfig(env),url=new URL(request.url),bearer=request.headers.get('authorization')||'';
+ if(!c)return reply(423,{code:'LIVE_CONNECTION_PREPARING',available:false});
+ if(url.origin!==c.origin||url.search||request.headers.get('sec-fetch-site')==='cross-site'||!['GET','POST'].includes(request.method))return reply(400,{code:'INVALID_REQUEST'});
+ if(request.method==='GET'&&!bearer)return reply(200,{available:true,configured:!!c.key});
+ if(!/^Bearer [A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(bearer)||bearer.length>8200)return reply(401,{code:'AUTH_REQUIRED'});
+ if(request.method==='POST'&&(request.headers.get('origin')!==c.origin||(request.headers.get('content-type')||'').split(';')[0].trim()!=='application/json'))return reply(403,{code:'ORIGIN_FORBIDDEN'});
+ const db=familyRPC(c,fetchImpl);let stage='AUTH';
+ try{
+  const auth=await fetchImpl(c.url+'/auth/v1/user',{redirect:'manual',signal:AbortSignal.timeout(10000),headers:{apikey:c.publishableKey,Authorization:bearer,Accept:'application/json'}});
+  if(!auth.ok){auth.body?.cancel().catch(()=>{});return reply(401,{code:'AUTH_REQUIRED'});}
+  const user=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await bytes(auth,65536)));if(!UUID.test(user?.id||'')||user.is_anonymous===true)return reply(401,{code:'AUTH_REQUIRED'});
+  stage='ACCESS';
+  const readWorkspace=async()=>{
+   const r=await fetchImpl(c.url+'/rest/v1/rpc/naitea_live_payment_workspace',{method:'POST',redirect:'manual',signal:AbortSignal.timeout(12000),headers:{apikey:c.publishableKey,Authorization:bearer,'Content-Type':'application/json',Accept:'application/json'},body:'{}'});
+   if(!r.ok){r.body?.cancel().catch(()=>{});throw Error('Access required');}
+   const m=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await bytes(r,262144)));if(m?.owner!==user.id||!Array.isArray(m.offers))throw Error('Owner mismatch');return m;
+  };
+  const model=await readWorkspace();
+  if(request.method==='GET')return reply(200,{...model,platformConfigured:!!c.key,webhookConfigured:!!c.webhook,connectWebhookConfigured:!!c.connectWebhook});
+  const input=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await bytes(request,32768)));
+  if(input?.action==='configure'){
+   if(!exact(input,['action','version','settings'])||input.version!==null&&!UUID.test(input.version||'')||!exact(input.settings,['invoicePrefix','nextSequence','resetAnnually','numberingConfirmed','offers'])||typeof input.settings.invoicePrefix!=='string'||!/^[A-Z0-9][A-Z0-9-]{0,19}$/.test(input.settings.invoicePrefix)||/^TEST/.test(input.settings.invoicePrefix)||!Number.isInteger(input.settings.nextSequence)||input.settings.nextSequence<1||input.settings.nextSequence>999999||typeof input.settings.resetAnnually!=='boolean'||input.settings.numberingConfirmed!==true||!Array.isArray(input.settings.offers)||input.settings.offers.length>200||input.settings.offers.some(o=>!exact(o,['kind','id'])||!['appointment','workshop','gift'].includes(o.kind)||!UUID.test(o.id||'')))return reply(400,{code:'INVALID_PREFERENCES',message:'Vérifie la série, le prochain numéro et la sélection de tes offres.'});
+   const r=await fetchImpl(c.url+'/rest/v1/rpc/naitea_live_payment_configure',{method:'POST',redirect:'manual',signal:AbortSignal.timeout(12000),headers:{apikey:c.publishableKey,Authorization:bearer,'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({p_version:input.version,p_input:input.settings})});
+   if(!r.ok){r.body?.cancel().catch(()=>{});return reply(409,{code:'PREFERENCES_CHANGED',message:'Les informations ont changé. Actualise cet espace avant d’enregistrer à nouveau.'});}
+   const m=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await bytes(r,262144)));if(m?.owner!==user.id)throw Error('Owner mismatch');
+   return reply(200,{owner:user.id,model:{...m,platformConfigured:!!c.key,webhookConfigured:!!c.webhook,connectWebhookConfigured:!!c.connectWebhook}});
+  }
+  if(!exact(input,['action'])||!['connect','refresh','dashboard'].includes(input.action))return reply(400,{code:'INVALID_REQUEST'});
+  if(!c.key)return reply(409,{code:'PLATFORM_NOT_CONFIGURED',message:'Naïtea prépare la connexion Stripe réelle. Aucune information bancaire n’est demandée ici.'});
+  stage='PLATFORM';await verifyLivePlatform(c,fetchImpl);
+  await db('naitea_live_connection_worker',{p_action:'platform',p_owner:null,p_input:{platform:c.platform}});
+  const worker=(action,input={})=>db('naitea_live_connection_worker',{p_action:action,p_owner:user.id,p_input:input});
+  let connection=await worker('get'),id=connection?.account_id;
+  if(connection&&(!ACCOUNT.test(id||'')||connection.professional_id!==user.id||connection.platform_account!==c.platform))throw Error('Invalid connection');
+  if(!id){
+   if(input.action!=='connect')return reply(409,{code:'CONNECT_REQUIRED'});
+   const attempt=await worker('claim');if(!UUID.test(attempt?.id||'')||typeof attempt.requiresReview!=='boolean')throw Error('Invalid connection attempt');
+   if(attempt.requiresReview)return reply(409,{code:'CONNECTION_REVIEW_REQUIRED',message:'Une connexion précédente doit être retrouvée auprès de Stripe avant d’en créer une autre. Contacte Naïtea pour la vérifier.'});
+   stage='ACCOUNT_CREATE';
+   const a=await stripeLive(c,fetchImpl,'/v2/core/accounts',{idempotency:'naitea-live-connect-v2-'+attempt.id,json:{identity:{country:'FR'},dashboard:'full',configuration:{merchant:{capabilities:{card_payments:{requested:true}}}},defaults:{currency:'eur',responsibilities:{fees_collector:'stripe',losses_collector:'stripe'}},metadata:{naitea_connection:attempt.id},include:['configuration.merchant','defaults']}});
+   liveAccountState(a,a?.id);stage='ACCOUNT_BIND';connection=await worker('bind',{platform:c.platform,account:a.id});if(connection?.account_id!==a.id)throw Error('Account binding failed');id=a.id;
+  }
+  stage='ACCOUNT_STATUS';
+  const q=new URLSearchParams({'include[0]':'defaults','include[1]':'configuration.merchant','include[2]':'requirements'}),account=await stripeLive(c,fetchImpl,'/v2/core/accounts/'+id+'?'+q),state=liveAccountState(account,id);
+  await worker('status',{platform:c.platform,account:id,...state});
+  if(input.action==='refresh'||input.action==='connect'&&state.cardStatus==='active'&&!state.requirementsDue)return reply(200,{owner:user.id,status:state.cardStatus,model:await readWorkspace()});
+  stage=input.action==='dashboard'?'DASHBOARD':'ONBOARDING';
+  const back=c.origin+'/parametres-paiements',use_case=input.action==='dashboard'?{type:'account_dashboard',account_dashboard:{refresh_url:back}}:{type:'account_onboarding',account_onboarding:{collection_options:{fields:'eventually_due'},refresh_url:back,return_url:back}};
+  const link=await stripeLive(c,fetchImpl,'/v2/core/account_links',{json:{account:id,use_case}}),target=new URL(link.url);
+  if(!['https://connect.stripe.com','https://accounts.stripe.com','https://dashboard.stripe.com'].includes(target.origin)||target.username||target.password)throw Error('Invalid Stripe account link');
+  return reply(200,{owner:user.id,status:state.cardStatus,url:target.href});
+ }catch(error){
+  if(stage==='ACCESS')return reply(403,{code:'ACCESS_REQUIRED'});
+  return reply(503,{code:'LIVE_CONNECTION_UNCERTAIN',stage,...(Number.isInteger(error.status)?{stripeStatus:error.status}:{}),...(/^req_[A-Za-z0-9]{1,100}$/.test(error.reference||'')?{reference:error.reference}:{}),...(error.safeCode?{stripeCode:error.safeCode}:{}),message:error.safeReason||(error.status===401?'Stripe refuse la clé réelle configurée par Naïtea.':error.status===403?'La clé réelle de Naïtea n’a pas les droits nécessaires pour cette opération.':'La connexion Stripe doit être vérifiée. Rechargez ce même espace avant de recommencer.')});
+ }
+};}
