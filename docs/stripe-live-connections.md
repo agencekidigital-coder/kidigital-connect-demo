@@ -40,3 +40,9 @@ Les migrations initialisent `preferences.enabled=false` et `settings.enabled=fal
 ## Vérification
 
 `tests/live-payment-connect.test.mjs` exerce des RPC PostgreSQL réels sur une base jetable : isolation, session, création incertaine, idempotence, statut, préférences et notifications signées. Tous les appels Stripe et Brevo y sont interceptés. La vérification navigateur couvre l’enregistrement et l’affichage à 1440, 390 et 320 pixels. Les migrations n’effectuent aucune reprise historique.
+
+## Diagnostic du secret serveur
+
+`/api/deployment` renvoie un état fixe `stripeLiveKeyStatus` : `missing`, `test_key`, `publishable_key`, `webhook_secret`, `invalid_format`, `configured` ou `disabled`. Il ne renvoie ni la clé, ni sa longueur, ni un extrait. Les espaces et retours à la ligne autour d’une clé valide sont supprimés ; les retours à la ligne internes et clés masquées sont refusés.
+
+Avant de créer un compte professionnel, le bouton « Vérifier la connexion Stripe » effectue uniquement une lecture de l’identité de la plateforme avec la clé serveur. Il exige la session et l’invitation actives de la professionnelle ; aucune tentative de création, réservation ou opération financière n’est enregistrée par cette vérification. La présence d’une clé au bon format ne suffit pas à prouver ses droits.

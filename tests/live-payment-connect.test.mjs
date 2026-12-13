@@ -41,6 +41,7 @@ test('live configuration accepts only separate live credentials and the canonica
 test('an invited professional explicitly creates a separate live merchant, resumes onboarding and refreshes card status without enabling payments',async()=>{
  const f=await setup();try{
   let r=await f.handler(request(),f.env),m=await r.json();assert.equal(m.owner,A);assert.equal(m.connected,false);assert.equal(m.enabled,false);assert.equal(f.calls.length,0);assert(!JSON.stringify(m).includes('acct_'));
+  r=await f.handler(request('platform'),f.env);assert.equal(r.status,200);assert.equal((await r.json()).status,'PLATFORM_READY');assert.equal(f.accounts.size,0);assert.equal(await f.value('select count(*)::int r from naitea_live_payments_private.connection_attempts'),0);
   r=await f.handler(request('connect'),f.env);assert.equal(r.status,200,await r.clone().text());assert.match((await r.json()).url,/^https:\/\/connect.stripe.com/);assert.equal(f.accounts.size,1);
   await f.handler(request('connect'),f.env);assert.equal(f.accounts.size,1);assert.equal(f.calls.filter(c=>c.path==='/v2/core/accounts').length,1);
   f.state.active=true;r=await f.handler(request('refresh'),f.env);assert.equal(r.status,200);m=(await r.json()).model;assert.equal(m.connected,true);assert.equal(m.cardStatus,'active');assert.equal(m.enabled,false);assert.equal(m.numberingConfirmed,false);
