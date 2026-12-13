@@ -46,3 +46,9 @@ Les migrations initialisent `preferences.enabled=false` et `settings.enabled=fal
 `/api/deployment` renvoie un état fixe `stripeLiveKeyStatus` : `missing`, `test_key`, `publishable_key`, `webhook_secret`, `invalid_format`, `configured` ou `disabled`. Il ne renvoie ni la clé, ni sa longueur, ni un extrait. Les espaces et retours à la ligne autour d’une clé valide sont supprimés ; les retours à la ligne internes et clés masquées sont refusés.
 
 Avant de créer un compte professionnel, le bouton « Vérifier la connexion Stripe » effectue uniquement une lecture de l’identité de la plateforme avec la clé serveur. Il exige la session et l’invitation actives de la professionnelle ; aucune tentative de création, réservation ou opération financière n’est enregistrée par cette vérification. La présence d’une clé au bon format ne suffit pas à prouver ses droits.
+
+## Transactions PostgREST du chargement
+
+La fonction publique `naitea_live_payment_workspace` doit rester `VOLATILE` : le contrôle `require_member()` verrouille en lecture partagée la ligne de l’invitation active. [PostgREST exécute les RPC STABLE en transaction READ ONLY, même en POST](https://docs.postgrest.org/en/v13/references/transactions.html#access-mode-on-functions), ce qui interdit ce verrou et provoque `25006`. Cela ne modifie ni les droits ni les données de l’invitation. Les tests de connexion appliquent désormais ce choix de transaction selon la déclaration réelle de chaque RPC.
+
+Les erreurs de chargement, de schéma ou de disponibilité renvoient un état indisponible. Seules les erreurs explicites d’accès renvoient une invitation inactive ; une session révoquée demande une reconnexion. Aucun détail brut du fournisseur n’est renvoyé au navigateur.

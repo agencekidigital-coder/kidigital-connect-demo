@@ -8,9 +8,9 @@ import {stripeLiveConfig,stripeLiveKeyStatus,STRIPE_LIVE_PLATFORM} from '../serv
 const ORIGIN='https://naitea.fr';
 const request=(action=null,{token='a.a.a',extra={},origin=ORIGIN}={})=>new Request(ORIGIN+'/api/live-payment-connect',{method:action?'POST':'GET',headers:{...(token?{Authorization:'Bearer '+token}:{}),...(action?{Origin:origin,'Content-Type':'application/json'}:{})},...(action?{body:JSON.stringify({action,...extra})}:{})});
 async function setup(){
- const f=await fixture(),env={...f.env,NAITEA_BOOKING_ORIGIN:ORIGIN,NAITEA_STRIPE_LIVE_CONNECT_ENABLED:'true',NAITEA_STRIPE_LIVE_SECRET_KEY:'rk_live_'+'x'.repeat(32)},calls=[],accounts=new Map(),idempotency=new Map(),state={uncertain:false,foreignPlatform:false,unsafeLink:false,active:false,reject:false,requirementsDue:false,events:new Map()};
+ const f=await fixture({postgrestTransactions:true}),env={...f.env,NAITEA_BOOKING_ORIGIN:ORIGIN,NAITEA_STRIPE_LIVE_CONNECT_ENABLED:'true',NAITEA_STRIPE_LIVE_SECRET_KEY:'rk_live_'+'x'.repeat(32)},calls=[],accounts=new Map(),idempotency=new Map(),state={uncertain:false,foreignPlatform:false,unsafeLink:false,active:false,reject:false,requirementsDue:false,events:new Map(),workspaceFault:null};
  const fetchImpl=async(input,options={})=>{
-  const u=new URL(input);if(u.origin!=='https://api.stripe.com')return f.fetchImpl(input,options);
+  const u=new URL(input);if(u.origin!=='https://api.stripe.com'){if(state.workspaceFault&&u.pathname.endsWith('/rpc/naitea_live_payment_workspace'))return Response.json(state.workspaceFault.body,{status:state.workspaceFault.status});return f.fetchImpl(input,options);}
   const headers=new Headers(options.headers);assert.equal(headers.get('Authorization'),'Bearer '+env.NAITEA_STRIPE_LIVE_SECRET_KEY);calls.push({path:u.pathname,method:options.method,body:options.body,idempotency:headers.get('idempotency-key')});
   if(u.pathname==='/v1/account')return Response.json({id:state.foreignPlatform?'acct_WrongPlatform':STRIPE_LIVE_PLATFORM});
   if(u.pathname==='/v2/core/accounts'){
@@ -97,5 +97,17 @@ test('signed live account notifications refresh current capabilities, isolate mo
   f.state.requirementsDue=true;await f.q("update naitea_access_private.members set status='suspended' where professional_id=$1",[A]);assert.equal((await handler(signed(event),env)).status,200);assert.equal(await f.value('select requirements_due r from naitea_live_payments_private.connections where professional_id=$1',[A]),true);
   const before=f.calls.length;assert.equal((await handler(signed({...event,livemode:false}),env)).status,200);assert.equal(f.calls.length,before+1);
   const ev={id:'evt_snapshot',livemode:true,type:'checkout.session.completed',account:id,data:{object:{}}};r=await snapshot(signed(ev,env.NAITEA_STRIPE_LIVE_WEBHOOK_SECRET),env);assert.equal(r.status,503);assert.equal((await r.json()).error,'LIVE_PAYMENT_PROCESSOR_PREPARING');assert.equal(f.emails.length,0);assert.equal(f.sessions.size,0);
+ }finally{await f.db.close();}
+});
+
+test('workspace faults never claim an inactive invitation or expose provider details; expired sessions and suspended members remain refused',async()=>{
+ const f=await setup();try{
+  const secret=f.env.NAITEA_BOOKING_SUPABASE_SECRET;
+  for(const fault of [{status:405,body:{code:'25006',message:'read-only failure '+secret}},{status:403,body:{code:'42501',message:'permission denied for schema '+secret}}]){
+   f.state.workspaceFault=fault;const r=await f.handler(request(),f.env),body=await r.text();assert.equal(r.status,503);assert.equal(JSON.parse(body).code,'LIVE_WORKSPACE_UNAVAILABLE');assert(!body.includes(secret));assert(!body.includes('invitation'));assert(!body.includes('schema'));assert.equal(f.calls.length,0);
+  }
+  f.state.workspaceFault=null;
+  await f.q('delete from auth.sessions where user_id=$1',[A]);let r=await f.handler(request(),f.env);assert.equal(r.status,401);assert.equal((await r.json()).code,'AUTH_REQUIRED');
+  await f.q("update naitea_access_private.members set status='suspended' where professional_id=$1",[B]);r=await f.handler(request(null,{token:'b.b.b'}),f.env);assert.equal(r.status,403);assert.equal((await r.json()).code,'ACCESS_REQUIRED');assert.equal(f.calls.length,0);assert.equal(f.accounts.size,0);assert.equal(f.emails.length,0);
  }finally{await f.db.close();}
 });

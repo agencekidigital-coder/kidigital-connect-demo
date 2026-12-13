@@ -18,7 +18,15 @@ export function createLivePaymentConnectHandler({fetchImpl=globalThis.fetch}={})
   stage='ACCESS';
   const readWorkspace=async()=>{
    const r=await fetchImpl(c.url+'/rest/v1/rpc/naitea_live_payment_workspace',{method:'POST',redirect:'manual',signal:AbortSignal.timeout(12000),headers:{apikey:c.publishableKey,Authorization:bearer,'Content-Type':'application/json',Accept:'application/json'},body:'{}'});
-   if(!r.ok){r.body?.cancel().catch(()=>{});throw Error('Access required');}
+   if(!r.ok){
+    let failure;try{failure=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await bytes(r,16384)));}catch{}r.body?.cancel().catch(()=>{});
+    const error=Error('Workspace unavailable');
+    if(['42501','P0001'].includes(failure?.code)){
+     if(failure.message==='AUTH_REQUIRED')error.accessStatus=401;
+     else if(['BETA_ACCESS_REQUIRED','ACCESS_REQUIRED'].includes(failure.message))error.accessStatus=403;
+    }
+    throw error;
+   }
    const m=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await bytes(r,262144)));if(m?.owner!==user.id||!Array.isArray(m.offers))throw Error('Owner mismatch');return m;
   };
   const model=await readWorkspace();
@@ -57,7 +65,11 @@ export function createLivePaymentConnectHandler({fetchImpl=globalThis.fetch}={})
   if(!['https://connect.stripe.com','https://accounts.stripe.com','https://dashboard.stripe.com'].includes(target.origin)||target.username||target.password)throw Error('Invalid Stripe account link');
   return reply(200,{owner:user.id,status:state.cardStatus,url:target.href});
  }catch(error){
-  if(stage==='ACCESS')return reply(403,{code:'ACCESS_REQUIRED'});
+  if(stage==='ACCESS'){
+   if(error.accessStatus===401)return reply(401,{code:'AUTH_REQUIRED'});
+   if(error.accessStatus===403)return reply(403,{code:'ACCESS_REQUIRED'});
+   return reply(503,{code:'LIVE_WORKSPACE_UNAVAILABLE',message:'Ton espace de paiements est momentanément indisponible. Actualise la page pour réessayer.'});
+  }
   return reply(503,{code:'LIVE_CONNECTION_UNCERTAIN',stage,...(Number.isInteger(error.status)?{stripeStatus:error.status}:{}),...(/^req_[A-Za-z0-9]{1,100}$/.test(error.reference||'')?{reference:error.reference}:{}),...(error.safeCode?{stripeCode:error.safeCode}:{}),message:error.safeReason||(error.status===401?'Stripe refuse la clé réelle configurée par Naïtea.':error.status===403?'La clé réelle de Naïtea n’a pas les droits nécessaires pour cette opération.':'La connexion Stripe doit être vérifiée. Rechargez ce même espace avant de recommencer.')});
  }
 };}

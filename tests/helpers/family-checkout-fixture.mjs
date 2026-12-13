@@ -10,7 +10,7 @@ export const A='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',B='bbbbbbbb-bbbb-4bbb-8bbb
 export const SERVICE='cccccccc-cccc-4ccc-8ccc-000000000001',LINK='cccccccc-cccc-4ccc-8ccc-000000000002',RULE='cccccccc-cccc-4ccc-8ccc-000000000003',WORKSHOP='cccccccc-cccc-4ccc-8ccc-000000000004';
 export const ORIGIN='https://family-checkout.example.test';
 const sid=id=>id.slice(0,8)+'-2222-4222-8222-'+id.slice(-12);
-export async function fixture({database=null,email:testEmail='pro@example.test'}={}){
+export async function fixture({database=null,email:testEmail='pro@example.test',postgrestTransactions=false}={}){
  const db=database||await setup(),q=async(sql,args=[])=>(await db.query(sql,args)).rows,value=async(sql,args=[])=>(await q(sql,args))[0]?.r;
  const env={...baseEnv,NAITEA_BOOKING_ORIGIN:ORIGIN,NAITEA_FAMILY_STRIPE_TEST_ENABLED:'true',NAITEA_FAMILY_CHECKOUT_TEST_ENABLED:'true',NAITEA_STRIPE_TEST_SECRET_KEY:'rk_test_'+'s'.repeat(32),NAITEA_STRIPE_TEST_WEBHOOK_SECRET:'whsec_'+'s'.repeat(32)};
  const calls=[],emails=[],sessions=new Map(),refunds=new Map(),idempotency=new Map(),accounts=new Map([['acct_FamilyA',true],['acct_FamilyB',true]]);
@@ -47,14 +47,17 @@ export async function fixture({database=null,email:testEmail='pro@example.test'}
    if(name==='naitea_family_checkout_worker'&&args.p_action==='bind'&&state.failBindOnce){state.failBindOnce=false;return Response.json({message:'Synthetic storage failure'},{status:503});}
    const keys=definitions[name];if(!keys)throw Error('Unexpected SQL RPC '+name);
    try{
+    const volatility=postgrestTransactions?await value("select p.provolatile r from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname=$1 and p.pronargs=$2",[name,keys.length]):'v';
+    if(!volatility)throw Error('Missing RPC declaration');
     const result=await db.transaction(async tx=>{
+     if(volatility!=='v')await tx.exec('set transaction read only');
      const server=headers.get('apikey')===env.NAITEA_BOOKING_SUPABASE_SECRET,anonymous=headers.get('apikey')===env.SUPABASE_PUBLISHABLE_KEY;
      if(!owner&&!server&&!anonymous)throw Error('Wrong provider credential');
      await tx.query("select set_config('request.jwt.claims',$1,true)",[owner?JSON.stringify({sub:owner,session_id:sid(owner),role:'authenticated',aal:'aal1',is_anonymous:false}):JSON.stringify({role:server?'service_role':'anon'})]);
      await tx.exec(owner?'set local role authenticated':server?'set local role service_role':'set local role anon');
      return(await tx.query('select public.'+name+'('+keys.map((_,i)=>'$'+(i+1)).join(',')+') r',keys.map(k=>args[k]??null))).rows[0].r;
     });return Response.json(result);
-   }catch(error){calls.push({sqlError:name,message:error.message,where:error.where});return Response.json({message:error.message},{status:400});}
+   }catch(error){calls.push({sqlError:name,code:error.code,message:error.message,where:error.where});return Response.json({code:error.code||null,message:error.message},{status:error.code==='42501'?403:400});}
   }
   if(u.hostname==='challenges.cloudflare.com')return Response.json({success:true,hostname:new URL(ORIGIN).hostname,action:({'appointment-challenge':'appointment_booking','gift-challenge':'gift_checkout'})[new URLSearchParams(options.body).get('response')]||'workshop_booking'});
   if(u.origin==='https://api.brevo.com'){
