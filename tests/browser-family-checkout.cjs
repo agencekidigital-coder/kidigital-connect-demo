@@ -2,7 +2,7 @@
 const {chromium}=require('playwright');
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const PUBLIC=path.resolve(__dirname,'../dist/public');
-const OUT='/workspace/artifacts/naitea-family-checkout-2026-12-09';
+const INVOICES=process.env.NAITEA_VERIFY_FAMILY_DOCUMENTS==='true',OUT=INVOICES?'/workspace/artifacts/naitea-family-booking-invoices':'/workspace/artifacts/naitea-family-checkout-2026-12-09';
 const sdk=`export function createClient(){const f=window,callbacks=new Set();const user=()=>f.__owner?{id:f.__owner,email:f.__owner.startsWith('a')?'pro@example.test':'other@example.test'}:null;const session=()=>user()?{user:user(),access_token:f.__owner.startsWith('a')?'a.a.a':'b.b.b'}:null;f.__switchUser=id=>{f.__owner=id;for(const cb of callbacks)cb(id?'SIGNED_IN':'SIGNED_OUT',session());};return{auth:{getUser:async()=>({data:{user:user()}}),getSession:async()=>({data:{session:session()}}),onAuthStateChange:fn=>(callbacks.add(fn),{data:{subscription:{unsubscribe(){callbacks.delete(fn)}}}})}}}`;
 const escape=v=>v.replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;');
 (async()=>{
@@ -14,6 +14,8 @@ const escape=v=>v.replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<
   for(const width of [1440,390,320]){
    console.log('viewport',width);
    const f=await fixture();
+   if(INVOICES){const {emptyBillingProfile}=await import('../server/test-invoice-model.mjs');await f.q('insert into public.naitea_billing_profiles(professional_id,details) values($1,$2)',[A,{...emptyBillingProfile(),name:'Camille Exemple',entity:'ei',street:'1 rue Fictive',postalCode:'69001',city:'Lyon',email:'seller@example.test',siren:'732829320',taxRegime:'taxed',vatId:'FR44732829320'}]);}
+
    const previousFetch=globalThis.fetch;globalThis.fetch=f.fetchImpl;
    const worker=(await import('../cloudflare/worker.mjs?browser='+width)).default;
    const env={...f.env,ASSETS:{fetch:async request=>{
@@ -39,7 +41,7 @@ const escape=v=>v.replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<
       if(req.method()==='POST'){
        const action=new URLSearchParams(req.postData()).get('action');assert(['pay','cancel'].includes(action));
        if(action==='pay'){
-        session.status='complete';session.payment_status='paid';session.payment_intent='pi_Browser'+width;
+        session.status='complete';session.payment_status='paid';session.payment_intent='pi_Browser'+width+session.client_reference_id.replaceAll('-','');
         assert.equal((await f.event(session)).status,200);assert.equal((await f.event(session)).status,200);
        }
        return redirect(route,action==='pay'?session._back:session._cancel);
@@ -62,6 +64,7 @@ const escape=v=>v.replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<
    try{
     await page.goto(ORIGIN+'/paiements-test');await page.locator('#familyCheckoutSection').waitFor();
     assert.equal(await page.locator('#familyCheckoutOffers a').count(),2);
+    if(INVOICES){await page.getByRole('button',{name:'Activer les factures automatiques',exact:true}).click();await page.getByRole('button',{name:'Désactiver les factures automatiques',exact:true}).waitFor();await screenshot('automatic-invoice-setting');}
     const appointmentLink=await page.locator('#familyCheckoutOffers a').filter({hasText:'Soutien parental'}).getAttribute('href');
     const query=new URLSearchParams({date:f.day});
     await page.goto(ORIGIN+appointmentLink+'?'+query);
@@ -70,6 +73,7 @@ const escape=v=>v.replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<
     await page.locator('[name=first_name]').fill('Parent');await page.locator('[name=last_name]').fill('Exemple');
     await page.locator('[name=parent_email]').fill('pro@example.test');await page.locator('[name=phone]').fill('0612345678');
     await page.locator('[name=coparent][value=unsure]').check();
+    if(INVOICES){await page.locator('[name=billing_street]').fill('12 rue Exemple');await page.locator('[name=billing_postal_code]').fill('75001');await page.locator('[name=billing_city]').fill('Paris');}
     for(const name of ['privacy_ack','policy_ack','ack','payment_test_ack'])await page.locator('[name='+name+']').check();
     await screenshot('appointment-form');
     await page.locator('form').filter({has:page.locator('[name=payment_test_ack]')}).locator('button[type=submit]').click();
@@ -77,11 +81,14 @@ const escape=v=>v.replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<
     await page.getByRole('heading',{name:'Réservation de test confirmée',exact:true}).waitFor();
     assert.match(await page.locator('.naitea-booking-recap').innerText(),/27,00/);assert.match(await page.locator('.naitea-booking-recap').innerText(),/63,00/);
     assert.equal(f.sessions.size,1);assert.equal(f.emails.length,1);await screenshot('appointment-confirmed');
+    if(INVOICES)assert.equal(f.emails[0].attachment.length,1);
     await page.goto(ORIGIN+'/paiements-test');await page.locator('#familyCheckoutRows article').waitFor();
     const card=page.locator('#familyCheckoutRows article').filter({hasText:'Soutien parental'});
+    if(INVOICES){const downloaded=page.waitForEvent('download');await card.getByRole('button',{name:/Facture d’acompte TEST-.*PDF/}).click();const file=await downloaded;assert.match(file.suggestedFilename(),/^TEST-\d{4}-\d{6}\.pdf$/);await file.saveAs(OUT+'/invoice-'+width+'.pdf');assert.equal(fs.readFileSync(OUT+'/invoice-'+width+'.pdf').toString('base64'),f.emails[0].attachment[0].content);}
     await card.locator('summary').click();await card.getByRole('button',{name:'Confirmer le remboursement et l’annulation',exact:true}).click();
     await card.getByText('Paiement remboursé et réservation annulée',{exact:true}).waitFor();
     assert.equal(f.emails.length,2);assert.equal(await f.value("select status r from public.naitea_appointments limit 1"),'cancelled');
+    if(INVOICES){assert.equal(f.emails[1].attachment.length,1);await card.getByRole('button',{name:/Avoir TEST-.*PDF/}).waitFor();}
     await screenshot('owner-refunded');
     // Choosing another account must clear the former owner's booking and links.
     await page.evaluate(id=>window.__switchUser(id),B);
@@ -93,9 +100,14 @@ const escape=v=>v.replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<
     await page.locator('[name=first_name]').fill('Parent');await page.locator('[name=last_name]').fill('Exemple');
     await page.locator('[name=parent_email]').fill('pro@example.test');await page.locator('[name=phone]').fill('0612345678');
     await page.locator('[name=seats]').selectOption('2');
+    if(INVOICES){await page.locator('[name=billing_opposed]').check();assert.equal(await page.locator('[name=billing_street]').isDisabled(),true);}
     for(const name of ['privacy_ack','policy_ack','ack','payment_test_ack'])await page.locator('[name='+name+']').check();
     await screenshot('workshop-form');
     await page.getByRole('button',{name:'Continuer vers le paiement sécurisé',exact:true}).click();
+    if(INVOICES){
+     await page.getByRole('button',{name:'Payer avec une carte de test',exact:true}).click();await page.getByRole('heading',{name:'Réservation de test confirmée',exact:true}).waitFor();assert.equal(f.emails.length,3);assert.equal(f.emails[2].attachment.length,1);assert.equal(await f.value('select public.naitea_available_workshop_seats($1) r',[WORKSHOP]),0);
+     await page.goto(ORIGIN+'/paiements-test');const workshopCard=page.locator('#familyCheckoutRows article').filter({hasText:'Atelier parental'});await workshopCard.locator('summary').click();await workshopCard.getByRole('button',{name:'Confirmer le remboursement et l’annulation',exact:true}).click();await workshopCard.getByText('Paiement remboursé et réservation annulée',{exact:true}).waitFor();assert.equal(f.emails.length,4);assert.equal(f.emails[3].attachment.length,1);assert.equal(await f.value('select public.naitea_available_workshop_seats($1) r',[WORKSHOP]),2);await screenshot('workshop-invoice-and-credit');
+    }else{
     await page.getByRole('button',{name:'Revenir sans payer',exact:true}).click();
     await page.getByRole('heading',{name:'Paiement en attente',exact:true}).waitFor();
     assert.equal(await f.value('select public.naitea_available_workshop_seats($1) r',[WORKSHOP]),0);
@@ -103,19 +115,22 @@ const escape=v=>v.replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<
     await page.getByRole('heading',{name:'Paiement non finalisé',exact:true}).waitFor();
     assert.equal(await f.value('select public.naitea_available_workshop_seats($1) r',[WORKSHOP]),2);assert.equal(f.emails.length,2);
     await screenshot('workshop-released');
+    }
     await f.q("update public.naitea_workshops set payment_mode='choice',deposit_cents=null where id=$1",[WORKSHOP]);
     await page.goto(ORIGIN+'/atelier/'+f.workshopSlug+'/reserver');
     await page.locator('[name=payment_method][value=onsite]').check();
     assert.equal(await page.locator('[name=payment_test_ack]').isDisabled(),true);
     assert.equal(await page.locator('[name=payment_test_ack]').isVisible(),false);
+    if(INVOICES){assert.equal(await page.locator('[data-family-billing]').isVisible(),false);assert.equal(await page.locator('[data-family-billing]').evaluate(e=>e.disabled),true);assert.equal(await page.evaluate(()=>new FormData(document.querySelector('.naitea-booking-form')).has('billing_street')),false);}
     await page.locator('[name=payment_method][value=online]').check();
     assert.equal(await page.locator('[name=payment_test_ack]').isEnabled(),true);
     assert.equal(await page.locator('[name=payment_test_ack]').getAttribute('required'),'');
+    if(INVOICES){assert.equal(await page.locator('[data-family-billing]').isVisible(),true);assert.equal(await page.locator('[data-family-billing]').evaluate(e=>e.disabled),false);}
     await page.goto(ORIGIN+appointmentLink+'?embed=1&'+query);
     await page.locator('.naitea-book-time').first().click();await page.locator('.naitea-mode-choice').first().click();
     assert.equal(await page.locator('form').count(),0);assert.equal(await page.locator('.cf-turnstile').count(),0);
     assert(await page.getByRole('link',{name:/Continuer/}).count());await screenshot('embedded-selection');
-    reports.push({width,appointmentDepositConfirmed:true,oneConfirmationEmail:true,fullRefundCancelsAndFreesSlot:true,accountSwitchClearsPriorOwner:true,workshopDetailOpensNormalForm:true,twoSeatHold:true,cancelReturnKeepsHold:true,explicitAbandonFreesSeats:true,iframeSelectionOnly:true,noHorizontalOverflow:true});
+    reports.push({width,automaticInvoice:INVOICES,archivedDownload:INVOICES,refundCredit:INVOICES,appointmentDepositConfirmed:true,oneConfirmationEmail:true,fullRefundCancelsAndFreesSlot:true,accountSwitchClearsPriorOwner:true,workshopDetailOpensNormalForm:true,twoSeatHold:true,paidWorkshopInvoiceAndCredit:INVOICES,cancelReturnKeepsHold:!INVOICES,explicitAbandonFreesSeats:!INVOICES,iframeSelectionOnly:true,noHorizontalOverflow:true});
    }catch(error){await page.screenshot({path:OUT+'/failure-'+width+'.png',fullPage:true});fs.writeFileSync(OUT+'/failure.html',await page.content());console.error('page',page.url(),'body',(await page.locator('body').innerText()).slice(0,2000),'SQL errors',f.calls.filter(c=>c.sqlError),'console errors',consoleErrors);throw error;}
    finally{globalThis.fetch=previousFetch;await context.close();await f.db.close();}
   }
