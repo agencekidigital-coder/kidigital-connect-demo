@@ -3,6 +3,13 @@ import {familyRPC,UUID} from './family-booking-tools.mjs';
 import {bytes} from './public-workshop.mjs';
 const exact=(v,keys)=>v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).length===keys.length&&keys.every(k=>Object.hasOwn(v,k));
 const reply=(status,data)=>Response.json(data,{status,headers:{'Cache-Control':'private, no-store','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff'}});
+async function recordDiagnostic(c,fetchImpl,owner,stage,error){
+ if(!UUID.test(owner||'')||!['PLATFORM','ACCOUNT_CREATE','ACCOUNT_BIND','ACCOUNT_STATUS','ONBOARDING','DASHBOARD'].includes(stage))return;
+ try{
+  const r=await fetchImpl(c.url+'/rest/v1/rpc/naitea_live_connection_diagnostic',{method:'POST',redirect:'manual',signal:AbortSignal.timeout(3000),headers:{apikey:c.service,'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({p_owner:owner,p_input:{stage,status:Number.isInteger(error.status)&&error.status>=400&&error.status<=599?error.status:null,code:error.safeCode??null,parameter:error.safeParameter??null,message:error.safeMessage??null,requestId:/^req_[A-Za-z0-9]{1,100}$/.test(error.reference||'')?error.reference:null}})});
+  r.body?.cancel().catch(()=>{});
+ }catch{}
+}
 export function createLivePaymentConnectHandler({fetchImpl=globalThis.fetch}={}){return async(request,env)=>{
  const c=stripeLiveConfig(env),url=new URL(request.url),bearer=request.headers.get('authorization')||'';
  if(!c)return reply(423,{code:'LIVE_CONNECTION_PREPARING',available:false});
@@ -10,7 +17,7 @@ export function createLivePaymentConnectHandler({fetchImpl=globalThis.fetch}={})
  if(request.method==='GET'&&!bearer)return reply(200,{available:true,configured:!!c.key});
  if(!/^Bearer [A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(bearer)||bearer.length>8200)return reply(401,{code:'AUTH_REQUIRED'});
  if(request.method==='POST'&&(request.headers.get('origin')!==c.origin||(request.headers.get('content-type')||'').split(';')[0].trim()!=='application/json'))return reply(403,{code:'ORIGIN_FORBIDDEN'});
- const db=familyRPC(c,fetchImpl);let stage='AUTH';
+ const db=familyRPC(c,fetchImpl);let stage='AUTH',actor=null;
  try{
   const auth=await fetchImpl(c.url+'/auth/v1/user',{redirect:'manual',signal:AbortSignal.timeout(10000),headers:{apikey:c.publishableKey,Authorization:bearer,Accept:'application/json'}});
   if(!auth.ok){auth.body?.cancel().catch(()=>{});return reply(401,{code:'AUTH_REQUIRED'});}
@@ -29,7 +36,7 @@ export function createLivePaymentConnectHandler({fetchImpl=globalThis.fetch}={})
    }
    const m=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await bytes(r,262144)));if(m?.owner!==user.id||!Array.isArray(m.offers))throw Error('Owner mismatch');return m;
   };
-  const model=await readWorkspace();
+  const model=await readWorkspace();actor=user.id;
   if(request.method==='GET')return reply(200,{...model,platformConfigured:!!c.key,webhookConfigured:!!c.webhook,connectWebhookConfigured:!!c.connectWebhook});
   const input=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await bytes(request,32768)));
   if(input?.action==='configure'){
@@ -71,6 +78,7 @@ export function createLivePaymentConnectHandler({fetchImpl=globalThis.fetch}={})
    if(error.accessStatus===403)return reply(403,{code:'ACCESS_REQUIRED'});
    return reply(503,{code:'LIVE_WORKSPACE_UNAVAILABLE',message:'Ton espace de paiements est momentanément indisponible. Actualise la page pour réessayer.'});
   }
+  await recordDiagnostic(c,fetchImpl,actor,stage,error);
   return reply(503,{code:'LIVE_CONNECTION_UNCERTAIN',stage,...(Number.isInteger(error.status)?{stripeStatus:error.status}:{}),...(/^req_[A-Za-z0-9]{1,100}$/.test(error.reference||'')?{reference:error.reference}:{}),...(error.safeCode?{stripeCode:error.safeCode}:{}),message:error.safeReason||(error.status===401?'Stripe refuse la clé réelle configurée par Naïtea.':error.status===403?'La clé réelle de Naïtea n’a pas les droits nécessaires pour cette opération.':'La connexion Stripe doit être vérifiée. Rechargez ce même espace avant de recommencer.')});
  }
 };}

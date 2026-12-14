@@ -8,14 +8,15 @@ import {stripeLiveConfig,stripeLiveKeyStatus,STRIPE_LIVE_PLATFORM} from '../serv
 const ORIGIN='https://naitea.fr';
 const request=(action=null,{token='a.a.a',extra={},origin=ORIGIN}={})=>new Request(ORIGIN+'/api/live-payment-connect',{method:action?'POST':'GET',headers:{...(token?{Authorization:'Bearer '+token}:{}),...(action?{Origin:origin,'Content-Type':'application/json'}:{})},...(action?{body:JSON.stringify({action,...extra})}:{})});
 async function setup(){
- const f=await fixture({postgrestTransactions:true}),env={...f.env,NAITEA_BOOKING_ORIGIN:ORIGIN,NAITEA_STRIPE_LIVE_CONNECT_ENABLED:'true',NAITEA_STRIPE_LIVE_SECRET_KEY:'rk_live_'+'x'.repeat(32)},calls=[],accounts=new Map(),idempotency=new Map(),state={uncertain:false,foreignPlatform:false,unsafeLink:false,active:false,reject:false,requirementsDue:false,events:new Map(),workspaceFault:null,detailsSubmitted:true};
+ const f=await fixture({postgrestTransactions:true}),env={...f.env,NAITEA_BOOKING_ORIGIN:ORIGIN,NAITEA_STRIPE_LIVE_CONNECT_ENABLED:'true',NAITEA_STRIPE_LIVE_SECRET_KEY:'rk_live_'+'x'.repeat(32)},calls=[],accounts=new Map(),idempotency=new Map(),state={uncertain:false,foreignPlatform:false,unsafeLink:false,active:false,reject:false,failure:null,diagnosticFault:false,requirementsDue:false,events:new Map(),workspaceFault:null,detailsSubmitted:true};
  const fetchImpl=async(input,options={})=>{
-  const u=new URL(input);if(u.origin!=='https://api.stripe.com'){if(state.workspaceFault&&u.pathname.endsWith('/rpc/naitea_live_payment_workspace'))return Response.json(state.workspaceFault.body,{status:state.workspaceFault.status});return f.fetchImpl(input,options);}
+  const u=new URL(input);if(u.origin!=='https://api.stripe.com'){if(state.workspaceFault&&u.pathname.endsWith('/rpc/naitea_live_payment_workspace'))return Response.json(state.workspaceFault.body,{status:state.workspaceFault.status});if(state.diagnosticFault&&u.pathname.endsWith('/rpc/naitea_live_connection_diagnostic'))throw Error('Synthetic unavailable diagnostic');return f.fetchImpl(input,options);}
   const headers=new Headers(options.headers);assert.equal(headers.get('Authorization'),'Bearer '+env.NAITEA_STRIPE_LIVE_SECRET_KEY);calls.push({path:u.pathname,method:options.method,body:options.body,idempotency:headers.get('idempotency-key')});
   if(u.pathname==='/v1/account')return Response.json({id:state.foreignPlatform?'acct_WrongPlatform':STRIPE_LIVE_PLATFORM,details_submitted:state.detailsSubmitted,charges_enabled:false,payouts_enabled:false,individual:{email:'private-platform@example.test'},requirements:{currently_due:['individual.dob.day','external_account']}});
   if(u.pathname==='/v2/core/accounts'){
    const body=JSON.parse(options.body);assert.equal(body.dashboard,'full');assert.equal(body.defaults.responsibilities.fees_collector,'stripe');assert.equal(body.defaults.responsibilities.losses_collector,'stripe');assert(!Object.hasOwn(body,'type'));assert.equal(body.identity.country,'FR');
    if(state.reject)return Response.json({error:{message:env.NAITEA_STRIPE_LIVE_SECRET_KEY}},{status:400,headers:{'request-id':'req_LiveConnect'}});
+   if(state.failure)return Response.json(state.failure,{status:400,headers:{'request-id':'req_LiveDetails'}});
    const key=headers.get('idempotency-key');let account=idempotency.get(key);
    if(!account){account={id:'acct_Live'+(accounts.size+1),livemode:true,dashboard:'full',defaults:body.defaults,configuration:{merchant:{capabilities:{card_payments:{status:'inactive'},stripe_balance:{payouts:{status:'inactive'}}}}},metadata:body.metadata};accounts.set(account.id,account);idempotency.set(key,account);}
    if(state.uncertain){state.uncertain=false;throw Error('Synthetic lost creation response');}return Response.json(account);
@@ -80,6 +81,23 @@ test('live connections require the current member session, exact origin and boun
   await f.q("update naitea_access_private.members set status='suspended' where professional_id=$1",[A]);assert.equal((await f.handler(request('connect'),f.env)).status,403);assert.equal(f.calls.length,0);
   const m=await(await f.handler(request(null,{token:'b.b.b'}),f.env)).json();assert.equal(m.owner,B);assert.equal(m.connected,false);assert.equal(m.offers.length,0);
   for(const name of ['connections','connection_attempts','preferences','offers','settings'])await assert.rejects(f.db.transaction(async tx=>{await tx.exec('set local role service_role');return tx.query('select * from naitea_live_payments_private.'+name);}),/permission denied/);
+ }finally{await f.db.close();}
+});
+test('live connection failures retain a redacted private diagnostic without exposing it or changing an uncertain account attempt',async()=>{
+ const f=await setup();try{
+  f.state.failure={error:{code:'account_create_activation_required',param:'defaults[currency]',message:'provider_detail '+f.env.NAITEA_STRIPE_LIVE_SECRET_KEY+' '+f.env.NAITEA_BOOKING_SUPABASE_SECRET+' private@example.test +33 6 12 34 56 78 https://private.example/token'}};
+  let r=await f.handler(request('connect'),f.env),body=await r.text();assert.equal(r.status,503);assert.equal(JSON.parse(body).stripeStatus,400);assert.equal(JSON.parse(body).reference,'req_LiveDetails');assert(!/provider_detail|private@example|rk_live_|sb_secret_/.test(body));
+  const [d]=await f.q('select * from naitea_live_payments_private.connection_diagnostics where professional_id=$1',[A]);
+  assert.equal(d.stage,'ACCOUNT_CREATE');assert.equal(d.stripe_status,400);assert.equal(d.stripe_code,'account_create_activation_required');assert.equal(d.stripe_parameter,'defaults.currency');assert.equal(d.stripe_request_id,'req_LiveDetails');assert(d.stripe_message.includes('provider_detail'));assert(d.stripe_message.includes('[masqué]'));assert(!/rk_live_|sb_secret_|private@|0612345678|https:/.test(d.stripe_message));
+  assert.equal(d.attempt_id,await f.value('select id r from naitea_live_payments_private.connection_attempts where professional_id=$1',[A]));
+  const workspace=await(await f.handler(request(),f.env)).text();assert(!/provider_detail|req_LiveDetails|stripe_message/.test(workspace));
+  f.state.diagnosticFault=true;r=await f.handler(request('connect'),f.env);assert.equal(r.status,503);assert.equal((await r.json()).reference,'req_LiveDetails');assert.equal(await f.value('select count(*)::int r from naitea_live_payments_private.connection_diagnostics'),1);
+  const creates=f.calls.filter(c=>c.path==='/v2/core/accounts');assert.equal(creates.length,2);assert.equal(creates[0].idempotency,creates[1].idempotency);assert.equal(f.accounts.size,0);assert.equal(f.emails.length,0);assert.equal(f.sessions.size,0);
+  for(const role of ['anon','authenticated','service_role'])await assert.rejects(f.db.transaction(async tx=>{await tx.exec('set local role '+role);return tx.query('select * from naitea_live_payments_private.connection_diagnostics');}),/permission denied/);
+  for(const role of ['anon','authenticated'])await assert.rejects(f.db.transaction(async tx=>{await tx.exec('set local role '+role);return tx.query("select public.naitea_live_connection_diagnostic($1,'{}')",[A]);}),/permission denied/);
+  const input={stage:'ACCOUNT_CREATE',status:400,code:null,parameter:null,message:'A redacted failure',requestId:'req_Valid'};
+  for(const extra of [{message:f.env.NAITEA_STRIPE_LIVE_SECRET_KEY},{status:400.5},{message:'x'.repeat(601)},{unexpected:true}])await assert.rejects(f.q('select public.naitea_live_connection_diagnostic($1,$2)',[A,{...input,...extra}]),/INVALID_REQUEST/);
+  await f.q("update naitea_access_private.members set status='suspended' where professional_id=$1",[A]);await assert.rejects(f.q('select public.naitea_live_connection_diagnostic($1,$2)',[A,input]),/ACCESS_REQUIRED/);
  }finally{await f.db.close();}
 });
 
