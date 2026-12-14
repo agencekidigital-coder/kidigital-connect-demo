@@ -3,9 +3,27 @@ import {createHmac,randomUUID} from 'node:crypto';
 import {createStripeLiveWebhook} from '../server/stripe-live-webhooks.mjs';
 import assert from 'node:assert/strict';
 import {fixture,A,B,SERVICE,WORKSHOP} from './helpers/family-checkout-fixture.mjs';
-import {createLivePaymentConnectHandler} from '../server/live-payment-connect.mjs';
+import {createLivePaymentConnectHandler,paymentWorkspace} from '../server/live-payment-connect.mjs';
 import {stripeLiveConfig,stripeLiveKeyStatus,STRIPE_LIVE_PLATFORM} from '../server/stripe-live-config.mjs';
 const ORIGIN='https://naitea.fr';
+test('workspace separates saved setup, notification delivery and actual opening of family payments',()=>{
+ const ready={connected:true,cardStatus:'active',payoutStatus:'active',requirementsDue:false,
+  billingReady:true,numberingConfirmed:true,familyReady:true,offers:[{selected:true}],
+  platformVerified:true,snapshotReceived:true,connectReceived:true,paymentsReady:true,enabled:true};
+ const config={key:'redacted',connectWebhook:'connect',webhook:'payment'};
+ const model=(m={},c={},flag='true')=>paymentWorkspace({...ready,...m},{...config,...c},{NAITEA_FAMILY_PAYMENTS_LIVE_ENABLED:flag});
+ for(const [changes,expected] of [
+  [{connected:false},'account'],[{payoutStatus:'pending'},'account'],[{requirementsDue:true},'account'],
+  [{numberingConfirmed:false},'billing'],[{billingReady:false},'billing'],[{familyReady:false},'family'],
+  [{offers:[{selected:false}]},'offers'],[{platformVerified:false},'notifications'],
+  [{snapshotReceived:false},'verification'],[{connectReceived:false},'verification'],
+  [{paymentsReady:false},'closed'],[{enabled:false},'closed'],[{},'open']
+ ])assert.equal(model(changes).opening,expected);
+ assert.equal(model({},{webhook:null}).opening,'notifications');
+ assert.equal(model({},{key:null}).opening,'platform');
+ assert.equal(model({},{},'false').opening,'closed');
+ assert(!JSON.stringify(model()).includes('redacted'));
+});
 const request=(action=null,{token='a.a.a',extra={},origin=ORIGIN}={})=>new Request(ORIGIN+'/api/live-payment-connect',{method:action?'POST':'GET',headers:{...(token?{Authorization:'Bearer '+token}:{}),...(action?{Origin:origin,'Content-Type':'application/json'}:{})},...(action?{body:JSON.stringify({action,...extra})}:{})});
 async function setup(){
  const f=await fixture({postgrestTransactions:true}),env={...f.env,NAITEA_BOOKING_ORIGIN:ORIGIN,NAITEA_STRIPE_LIVE_CONNECT_ENABLED:'true',NAITEA_STRIPE_LIVE_SECRET_KEY:'rk_live_'+'x'.repeat(32)},calls=[],accounts=new Map(),idempotency=new Map(),state={uncertain:false,foreignPlatform:false,unsafeLink:false,active:false,reject:false,failure:null,diagnosticFault:false,requirementsDue:false,events:new Map(),workspaceFault:null,detailsSubmitted:true};
@@ -124,7 +142,11 @@ test('signed live account notifications refresh current capabilities, isolate mo
   f.state.active=true;let r=await handler(signed(event),env);assert.equal(r.status,200,await r.clone().text());assert.equal(await f.value('select card_status r from naitea_live_payments_private.connections where professional_id=$1',[A]),'active');
   f.state.requirementsDue=true;await f.q("update naitea_access_private.members set status='suspended' where professional_id=$1",[A]);assert.equal((await handler(signed(event),env)).status,200);assert.equal(await f.value('select requirements_due r from naitea_live_payments_private.connections where professional_id=$1',[A]),true);
   const before=f.calls.length;assert.equal((await handler(signed({...event,livemode:false}),env)).status,200);assert.equal(f.calls.length,before+1);
-  const ev={id:'evt_snapshot',livemode:true,type:'checkout.session.completed',account:id,data:{object:{}}};r=await snapshot(signed(ev,env.NAITEA_STRIPE_LIVE_WEBHOOK_SECRET),env);assert.equal(r.status,503);assert.equal((await r.json()).error,'LIVE_PAYMENT_PROCESSOR_PREPARING');assert.equal(f.emails.length,0);assert.equal(f.sessions.size,0);
+  const ev={id:'evt_snapshot',livemode:true,type:'checkout.session.completed',account:id,data:{object:{}}};
+  r=await snapshot(signed(ev,env.NAITEA_STRIPE_LIVE_WEBHOOK_SECRET),env);
+  assert.equal(r.status,503);
+  assert.equal((await r.json()).error,'LIVE_WEBHOOK_UNCERTAIN');
+  assert.equal(f.emails.length,0);assert.equal(f.sessions.size,0);
  }finally{await f.db.close();}
 });
 
