@@ -158,7 +158,7 @@ naiteaLoadAuth();`);
       landingLastmod = git(['log', '-1', '--format=%cI', '--', ...landingSources]) || null;
     }
   } catch {}
-  fs.writeFileSync(path.join(ROOT,'dist','build-info.json'),JSON.stringify({commit, landingLastmod, landingFingerprint})+'\n');
+  fs.writeFileSync(path.join(ROOT,'dist','build-info.json'),JSON.stringify({commit, landingLastmod, landingFingerprint, builtAt: Date.now()})+'\n');
   return manifest;
 }
 if (require.main === module) {
