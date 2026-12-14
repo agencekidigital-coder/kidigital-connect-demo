@@ -3,6 +3,21 @@ import {familyRPC,UUID} from './family-booking-tools.mjs';
 import {bytes} from './public-workshop.mjs';
 const exact=(v,keys)=>v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).length===keys.length&&keys.every(k=>Object.hasOwn(v,k));
 const reply=(status,data)=>Response.json(data,{status,headers:{'Cache-Control':'private, no-store','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff'}});
+// Public-facing status for the signed-in professional. Never use presentation
+// state as an authorization for creating a charge.
+export function paymentWorkspace(m,c,env){
+ const settings={platformConfigured:!!c.key,webhookConfigured:!!c.webhook,connectWebhookConfigured:!!c.connectWebhook};
+ let opening='closed';
+ if(!c.key)opening='platform';
+ else if(!m.connected||m.cardStatus!=='active'||m.payoutStatus!=='active'||m.requirementsDue!==false)opening='account';
+ else if(!m.billingReady||!m.numberingConfirmed)opening='billing';
+ else if(!m.familyReady)opening='family';
+ else if(!m.offers.some(o=>o.selected===true))opening='offers';
+ else if(!m.platformVerified||!c.webhook||!c.connectWebhook)opening='notifications';
+ else if(!m.snapshotReceived||!m.connectReceived)opening='verification';
+ else if(env.NAITEA_FAMILY_PAYMENTS_LIVE_ENABLED==='true'&&m.paymentsReady===true&&m.enabled===true)opening='open';
+ return {...m,...settings,opening};
+}
 async function recordDiagnostic(c,fetchImpl,owner,stage,error){
  if(!UUID.test(owner||'')||!['PLATFORM','ACCOUNT_CREATE','ACCOUNT_BIND','ACCOUNT_STATUS','ONBOARDING','DASHBOARD'].includes(stage))return;
  try{
@@ -37,14 +52,14 @@ export function createLivePaymentConnectHandler({fetchImpl=globalThis.fetch}={})
    const m=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await bytes(r,262144)));if(m?.owner!==user.id||!Array.isArray(m.offers))throw Error('Owner mismatch');return m;
   };
   const model=await readWorkspace();actor=user.id;
-  if(request.method==='GET')return reply(200,{...model,platformConfigured:!!c.key,webhookConfigured:!!c.webhook,connectWebhookConfigured:!!c.connectWebhook});
+  if(request.method==='GET')return reply(200,paymentWorkspace(model,c,env));
   const input=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await bytes(request,32768)));
   if(input?.action==='configure'){
    if(!exact(input,['action','version','settings'])||input.version!==null&&!UUID.test(input.version||'')||!exact(input.settings,['invoicePrefix','nextSequence','resetAnnually','numberingConfirmed','offers'])||typeof input.settings.invoicePrefix!=='string'||!/^[A-Z0-9][A-Z0-9-]{0,19}$/.test(input.settings.invoicePrefix)||/^TEST/.test(input.settings.invoicePrefix)||!Number.isInteger(input.settings.nextSequence)||input.settings.nextSequence<1||input.settings.nextSequence>999999||typeof input.settings.resetAnnually!=='boolean'||input.settings.numberingConfirmed!==true||!Array.isArray(input.settings.offers)||input.settings.offers.length>200||input.settings.offers.some(o=>!exact(o,['kind','id'])||!['appointment','workshop','gift'].includes(o.kind)||!UUID.test(o.id||'')))return reply(400,{code:'INVALID_PREFERENCES',message:'Vérifie la série, le prochain numéro et la sélection de tes offres.'});
    const r=await fetchImpl(c.url+'/rest/v1/rpc/naitea_live_payment_configure',{method:'POST',redirect:'manual',signal:AbortSignal.timeout(12000),headers:{apikey:c.publishableKey,Authorization:bearer,'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({p_version:input.version,p_input:input.settings})});
    if(!r.ok){r.body?.cancel().catch(()=>{});return reply(409,{code:'PREFERENCES_CHANGED',message:'Les informations ont changé. Actualise cet espace avant d’enregistrer à nouveau.'});}
    const m=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await bytes(r,262144)));if(m?.owner!==user.id)throw Error('Owner mismatch');
-   return reply(200,{owner:user.id,model:{...m,platformConfigured:!!c.key,webhookConfigured:!!c.webhook,connectWebhookConfigured:!!c.connectWebhook}});
+   return reply(200,{owner:user.id,model:paymentWorkspace(m,c,env)});
   }
   if(!exact(input,['action'])||!['connect','refresh','dashboard','platform'].includes(input.action))return reply(400,{code:'INVALID_REQUEST'});
   if(!c.key)return reply(409,{code:'PLATFORM_NOT_CONFIGURED',message:'Naïtea prépare la connexion Stripe réelle. Aucune information bancaire n’est demandée ici.'});
@@ -66,7 +81,7 @@ export function createLivePaymentConnectHandler({fetchImpl=globalThis.fetch}={})
   stage='ACCOUNT_STATUS';
   const q=new URLSearchParams({'include[0]':'defaults','include[1]':'configuration.merchant','include[2]':'requirements'}),account=await stripeLive(c,fetchImpl,'/v2/core/accounts/'+id+'?'+q),state=liveAccountState(account,id);
   await worker('status',{platform:c.platform,account:id,...state});
-  if(input.action==='refresh'||input.action==='connect'&&state.cardStatus==='active'&&!state.requirementsDue)return reply(200,{owner:user.id,status:state.cardStatus,model:await readWorkspace()});
+  if(input.action==='refresh'||input.action==='connect'&&state.cardStatus==='active'&&state.payoutStatus==='active'&&!state.requirementsDue)return reply(200,{owner:user.id,status:state.cardStatus,model:paymentWorkspace(await readWorkspace(),c,env)});
   stage=input.action==='dashboard'?'DASHBOARD':'ONBOARDING';
   const back=c.origin+'/parametres-paiements',use_case=input.action==='dashboard'?{type:'account_dashboard',account_dashboard:{refresh_url:back}}:{type:'account_onboarding',account_onboarding:{collection_options:{fields:'eventually_due'},refresh_url:back,return_url:back}};
   const link=await stripeLive(c,fetchImpl,'/v2/core/account_links',{json:{account:id,use_case}}),target=new URL(link.url);

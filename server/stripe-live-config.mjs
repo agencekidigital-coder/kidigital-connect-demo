@@ -17,8 +17,13 @@ export function stripeLiveConfig(env={}){
  const c=publicConfig.readPublicConfig(env),service=env.NAITEA_BOOKING_SUPABASE_SECRET;
  if(!c||!/^sb_secret_[A-Za-z0-9_-]{20,200}$/.test(service||''))return null;
  const keyStatus=stripeLiveKeyStatus(env),key=keyStatus==='configured'?env.NAITEA_STRIPE_LIVE_SECRET_KEY.trim():null;
- const secret=value=>/^whsec_[A-Za-z0-9]{16,250}$/.test(value||'')?value:null;
- return{...c,service,key,keyStatus,origin:'https://naitea.fr',platform:STRIPE_LIVE_PLATFORM,live:true,webhook:secret(env.NAITEA_STRIPE_LIVE_WEBHOOK_SECRET),connectWebhook:secret(env.NAITEA_STRIPE_CONNECT_LIVE_WEBHOOK_SECRET),brevo:env.NAITEA_BOOKING_BREVO_KEY,sender:env.NAITEA_BOOKING_SENDER};
+ const secret=value=>typeof value==='string'&&/^whsec_[A-Za-z0-9]{16,250}$/.test(value.trim())?value.trim():null;
+ const testSecret=secret(env.NAITEA_STRIPE_TEST_WEBHOOK_SECRET);
+ const connectSecret=secret(env.NAITEA_STRIPE_CONNECT_LIVE_WEBHOOK_SECRET);
+ const connectWebhook=connectSecret===testSecret?null:connectSecret;
+ const paymentSecret=secret(env.NAITEA_STRIPE_LIVE_WEBHOOK_SECRET);
+ const webhook=paymentSecret===connectWebhook||paymentSecret===testSecret?null:paymentSecret;
+ return{...c,service,key,keyStatus,origin:'https://naitea.fr',platform:STRIPE_LIVE_PLATFORM,live:true,webhook,connectWebhook,brevo:env.NAITEA_BOOKING_BREVO_KEY,sender:env.NAITEA_BOOKING_SENDER};
 }
 export async function stripeLive(c,fetchImpl,path,{account,json,params,idempotency}={}){
  if(!c?.key||!/^\/(?:v1|v2)\/[A-Za-z0-9_/?=&%.[\]-]+$/.test(path)||account!==undefined&&!ACCOUNT.test(account))throw Error('Live Stripe configuration unavailable');

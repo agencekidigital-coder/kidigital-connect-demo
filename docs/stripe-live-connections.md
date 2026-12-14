@@ -27,19 +27,27 @@ La destination allégée écoute **Votre compte** (`events_from=["@self"]`). Les
 
 Chaque notification est vérifiée sur ses octets bruts, avec une tolérance de cinq minutes. Le serveur relit l’événement v2 et l’état actuel du compte ; une ancienne notification ne rétablit pas une capacité supprimée. Les URL présentes dans les événements ne sont jamais suivies. La réception peut mettre à jour un compte dont la professionnelle a été suspendue, sans lui réouvrir l’accès.
 
-La destination instantanée est prévue pour **Comptes connectés**, car les paiements sont des charges directes sur le compte de la professionnelle. Les événements Checkout, remboursements et litiges sont énumérés dans `server/stripe-live-webhooks.mjs`. Le processeur financier réel reste fermé dans cette étape : un événement réel connu n’est pas acquitté comme traité tant que ce processeur n’est pas raccordé. Les parcours Stripe de test existants continuent d’utiliser leur destination et leur secret de test.
+La destination instantanée **Naïtea — paiements des familles** écoute les **comptes connectés** (`@accounts`, version `2026-11-18.endive`). Les paiements sont des charges directes sur le compte de la professionnelle. Les onze événements de Checkout, remboursement et litige sont énumérés dans `server/stripe-live-webhooks.mjs`. Les parcours de test gardent leur propre destination. Le serveur refuse le même secret pour plusieurs usages.
 
-Une livraison de test signée avec le secret de la destination réelle prouve uniquement la réception du webhook. Elle ne modifie aucun paiement réel.
+Une livraison de test signée par la destination réelle prouve uniquement la réception du webhook. Elle ne modifie aucun paiement réel. Une requête GET renvoie 423 si la configuration serveur est incomplète et 405 si la route attend une notification POST signée. Le second résultat ne garantit ni la signature ni la livraison.
+
+## Vérification des paiements
+
+Chaque commande doit être enregistrée côté serveur avec son compte professionnel, son montant en centimes et son identifiant de session Checkout. La session porte l’identifiant de commande dans `client_reference_id`. La session et son PaymentIntent portent tous deux `naitea_kind=naitea_live_family_v1` et `naitea_order_id` dans leurs métadonnées. Une notification seule ne peut créer ni associer une commande. Les ventes extérieures à Naïtea restent hors du registre.
+
+Le serveur relit la session sur le compte connecté, avec le PaymentIntent et la charge. Il vérifie l’identité, le montant en euros et la capture, puis relit les remboursements de la charge. Les doublons sont filtrés par identifiant d’événement. Une mise à jour concurrente impose une nouvelle lecture. Une donnée incohérente ou indisponible renvoie 503 à Stripe pour une nouvelle tentative. Un paiement tardif, un remboursement partiel ou un litige impose une vérification. La fermeture des ventes ne coupe pas la réception pour les commandes existantes.
+
+Le registre privé conserve pour chaque notification liée à une commande son identifiant, son type, la commande et la date de réception. Il ne conserve ni le corps de la notification ni les informations de carte. L’affichage de la page de retour ne peut valider aucun paiement.
 
 ## Facturation et ouverture
 
 La professionnelle choisit sa série, le prochain numéro encore disponible, sa politique de remise à zéro annuelle et les offres à proposer. Aucun prochain numéro n’est présélectionné. La série `TEST` est refusée ; les réglages utilisent une version pour détecter les modifications concurrentes. Le verrou de numérotation est prévu pour empêcher toute réinitialisation après émission d’un document réel.
 
-Les migrations initialisent `preferences.enabled=false` et `settings.enabled=false`. `NAITEA_FAMILY_PAYMENTS_LIVE_ENABLED` reste faux. La connexion et l’enregistrement des préférences ne disposent d’aucune commande qui active les paiements. Le raccordement du registre financier réel, des documents fiscaux et des parcours familles doit être validé avant cette ouverture ; les documents de test ne seront pas transformés en documents réels.
+Les migrations initialisent `preferences.enabled=false` et `settings.enabled=false`. `NAITEA_FAMILY_PAYMENTS_LIVE_ENABLED` reste faux. La connexion et l’enregistrement des préférences ne disposent d’aucune commande qui active les paiements. L’espace professionnel indique séparément la préparation, la configuration des notifications et l’ouverture effective. Il reste à raccorder la création des commandes, les réservations, l’émission des bons et les documents réels avant l’ouverture. Les documents de test garderont leur statut de test.
 
 ## Vérification
 
-`tests/live-payment-connect.test.mjs` exerce des RPC PostgreSQL réels sur une base jetable : isolation, session, création incertaine, idempotence, statut, préférences et notifications signées. Tous les appels Stripe et Brevo y sont interceptés. La vérification navigateur couvre l’enregistrement et l’affichage à 1440, 390 et 320 pixels. Les migrations n’effectuent aucune reprise historique.
+`tests/live-payment-connect.test.mjs` et `tests/live-family-payment-events.test.mjs` vérifient les RPC PostgreSQL sur une base jetable. Ils couvrent les sessions, l’isolation des comptes, la configuration, les notifications signées et la mise à jour de commandes fictives. Tous les appels Stripe et Brevo y sont interceptés. La vérification navigateur couvre l’enregistrement et l’affichage à 1440, 390 et 320 pixels. Les migrations n’effectuent aucune reprise historique.
 
 ## Diagnostic du secret serveur
 
