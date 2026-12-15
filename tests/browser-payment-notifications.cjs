@@ -56,7 +56,7 @@ export function createClient(){
       if (!['GET', 'HEAD', 'OPTIONS'].includes(request.method())) writes.push({ method: request.method(), path: url.pathname });
       if (url.origin === 'https://cdn.jsdelivr.net') return route.fulfill({ contentType: 'text/javascript', body: sdk });
       if (url.origin !== new URL(BASE).origin) { forbidden.push({ origin: url.origin, path: url.pathname }); return route.abort(); }
-      if (url.pathname === '/api/deployment') return route.fulfill({ json: { accountProfile: true, workshopPersistence: true, workshopPublication: true, realBookings: true, workshopCheckoutConfigured: true } });
+      if (url.pathname === '/api/deployment') return route.fulfill({ json: { accountProfile: true, workshopPersistence: true, workshopPublication: true, realBookings: true, workshopCheckoutConfigured: false, familyBeta: true, familyStripeTest: true, familyCheckoutTest: true, giftCheckoutTest: true, liveFamilyCheckout: false } });
       if (url.pathname === '/api/public-config') return route.fulfill({ json: { url: 'https://fixtureproject.supabase.co', publishableKey: 'sb_publishable_' + 'p'.repeat(30) } });
       if (url.pathname === '/api/workshops') return route.fulfill({ json: { workshops: [] } });
       if (url.pathname === '/api/payment-notifications') {
@@ -88,7 +88,7 @@ export function createClient(){
       assert.match(await centre(page).innerText(), /50(?:,00)?[\s\u00a0\u202f]*€/);
       assert.match(await centre(page).innerText(), /35(?:,00)?[\s\u00a0\u202f]*€/);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false);
-      const modal = page.getByRole('dialog');
+      const modal = page.locator('#modalHost').getByRole('region', { name: 'Notifications' });
       assert.equal(await modal.evaluate(el => el.scrollWidth > el.clientWidth + 1), false);
       await page.screenshot({ path: path.join(OUT, 'notifications-' + viewport.width + '.png') });
       f.byOwner[A.id][0].title = maliciousTitle;
@@ -127,6 +127,21 @@ export function createClient(){
       f.setStatus(200);
       await page.locator('[data-private-notifications="refresh"]').click();
       await centre(page).getByText('Accompagnement sommeil B', { exact: true }).waitFor();
+      f.setStatus(423);
+      await page.locator('[data-private-notifications="refresh"]').click();
+      await centre(page).getByText(/ne sont pas activées/).waitFor();
+      assert.doesNotMatch(await centre(page).innerText(),/Aucun débit|Accompagnement sommeil B|Aucun paiement|Impossible de charger/);
+      f.setStatus(200);
+      const gift = notification('gift', newBookingA, 'Bon à offrir', 7500, 0);
+      gift.startsAt = null;
+      const refund = notification('workshop', workshopA, 'Atelier remboursé', 2000, 0);
+      refund.id = 'refund:' + refund.id; refund.refunded = true;
+      f.byOwner[B.id] = [gift, refund];
+      await page.locator('[data-private-notifications="refresh"]').click();
+      await centre(page).getByText(/Bon cadeau acheté/).waitFor();
+      await centre(page).getByText(/Remboursement confirmé/).waitFor();
+      assert.equal(await centre(page).locator('a[href="/paiements-test#giftCheckoutSection"]').count(), 1);
+      assert.equal(await modal.evaluate(el => el.scrollWidth > el.clientWidth + 1), false);
       // An old account's response may finish after sign-out; it must remain hidden.
       f.holdNext();
       await page.locator('[data-private-notifications="refresh"]').click();
@@ -144,7 +159,7 @@ export function createClient(){
       assert(!JSON.stringify(values).includes('Accompagnement sommeil B'));
       assert(!JSON.stringify(values).includes('5000'));
       assert(f.records.every(r => r.method === 'GET' && [A.id, B.id].includes(r.owner)));
-      results.push({ viewport, route: '/pro', checks: ['private-centre', 'test-label', 'amounts-and-balance', 'xss-safe', 'read-persistence', 'new-payment-announcement', 'duplicates-deduplicated', 'account-isolation', 'wrong-owner-rejected', 'api-failure-visible', 'late-logout-response-rejected', 'ids-only-local-storage', 'responsive'], requests: f.records.length });
+      results.push({ viewport, route: '/pro', checks: ['private-centre', 'test-label', 'amounts-and-balance', 'xss-safe', 'read-persistence', 'new-payment-announcement', 'disabled-feed', 'gift-and-refund', 'duplicates-deduplicated', 'account-isolation', 'wrong-owner-rejected', 'api-failure-visible', 'late-logout-response-rejected', 'ids-only-local-storage', 'responsive'], requests: f.records.length });
     }
     assert.deepEqual(errors, []);
     assert.deepEqual(forbidden, []);

@@ -2,7 +2,7 @@
 (function (root) {
   'use strict';
   const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-  const EVENT_ID = /^(workshop|appointment):[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  const EVENT_ID = /^(?:live:)?(?:refund:)?(workshop|appointment|gift|trial):[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   const MAX_ITEMS = 100, MAX_READ = 5000;
   const STORAGE_PREFIX = 'naitea-payment-notifications-read-v1:';
   const money = cents => new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' }).format(cents / 100);
@@ -24,12 +24,18 @@
     return rows.filter(row => !identifiers.has(row.id)).length;
   }
   function validatePayload(payload, owner) {
-    if (!payload || typeof payload.ownerId !== 'string' || payload.ownerId.toLowerCase() !== owner || payload.mode !== 'test' || !Array.isArray(payload.notifications) || payload.notifications.length > MAX_ITEMS || typeof payload.hasMore !== 'boolean') throw Error('Invalid notifications');
-    const unique = new Map();
+    if (!payload || typeof payload.ownerId !== 'string' || payload.ownerId.toLowerCase() !== owner || !['test', 'live'].includes(payload.mode) || !Array.isArray(payload.notifications) || payload.notifications.length > MAX_ITEMS || typeof payload.hasMore !== 'boolean') throw Error('Invalid notifications');
+    const unique = new Map(), live = payload.mode === 'live';
     for (const row of payload.notifications) {
-      if (!row || !['workshop', 'appointment'].includes(row.kind) || typeof row.bookingId !== 'string' || !UUID.test(row.bookingId) || typeof row.id !== 'string' || row.id.toLowerCase() !== row.kind + ':' + row.bookingId.toLowerCase() || typeof row.title !== 'string' || !row.title.trim() || row.title.length > 250 || !Number.isSafeInteger(row.amountCents) || row.amountCents < 50 || !Number.isSafeInteger(row.balanceDueCents) || row.balanceDueCents < 0 || typeof row.occurredAt !== 'string' || !Number.isFinite(Date.parse(row.occurredAt)) || typeof row.startsAt !== 'string' || !Number.isFinite(Date.parse(row.startsAt))) throw Error('Invalid notification');
-      if(Object.hasOwn(row,'isDeposit')&&typeof row.isDeposit!=='boolean')throw Error('Invalid payment type');
-      const item = { id: row.id.toLowerCase(), kind: row.kind, bookingId: row.bookingId.toLowerCase(), title: row.title, amountCents: row.amountCents, balanceDueCents: row.balanceDueCents, occurredAt: row.occurredAt, startsAt: row.startsAt,...(typeof row.isDeposit==='boolean'?{isDeposit:row.isDeposit}:{}) };
+      if (!row || !['workshop', 'appointment', 'gift', 'trial'].includes(row.kind) || (live && row.kind === 'trial') || typeof row.bookingId !== 'string' || !UUID.test(row.bookingId)) throw Error('Invalid booking');
+      if (['refunded', 'isDeposit'].some(field => Object.hasOwn(row, field) && typeof row[field] !== 'boolean')) throw Error('Invalid payment type');
+      const id = (live ? 'live:' : '') + (row.refunded ? 'refund:' : '') + row.kind + ':' + row.bookingId.toLowerCase();
+      if (typeof row.id !== 'string' || row.id.toLowerCase() !== id || typeof row.title !== 'string' || !row.title.trim() || row.title.length > 250 ||
+          !Number.isSafeInteger(row.amountCents) || row.amountCents < 50 || !Number.isSafeInteger(row.balanceDueCents) || row.balanceDueCents < 0 ||
+          ((row.refunded || row.kind === 'gift') && (row.balanceDueCents || row.isDeposit)) ||
+          typeof row.occurredAt !== 'string' || !Number.isFinite(Date.parse(row.occurredAt)) ||
+          (row.kind === 'gift' ? row.startsAt !== null : typeof row.startsAt !== 'string' || !Number.isFinite(Date.parse(row.startsAt)))) throw Error('Invalid notification');
+      const item = { id, kind: row.kind, bookingId: row.bookingId.toLowerCase(), title: row.title, amountCents: row.amountCents, balanceDueCents: row.balanceDueCents, occurredAt: row.occurredAt, startsAt: row.startsAt, refunded: row.refunded === true, isDeposit: row.isDeposit ?? row.balanceDueCents > 0 };
       if (!unique.has(item.id)) unique.set(item.id, item);
     }
     return { notifications: [...unique.values()].sort((a, b) => Date.parse(b.occurredAt) - Date.parse(a.occurredAt) || a.id.localeCompare(b.id)), hasMore: payload.hasMore };
@@ -40,7 +46,7 @@
     let storage;
     try { storage = deps.storage === undefined ? browser.localStorage : deps.storage; } catch { storage = null; }
     let started = false, destroyed = false, client = null, subscription = null, owner = null;
-    let rows = [], read = [], hasMore = false, loaded = false, loading = false, message = '';
+    let mode = null, rows = [], read = [], hasMore = false, loaded = false, loading = false, message = '';
     let generation = 0, inFlight = null, pollTimer = null, clientTimer = null, deferredTimer = null, announcementTimer = null, attempts = 0;
     const workspace = () => !destroyed && deps.isWorkspace();
     const visible = () => workspace() && (!doc || doc.visibilityState !== 'hidden');
@@ -61,13 +67,14 @@
       inFlight?.controller.abort(); inFlight = null; loading = false;
     }
     function clearOwner() {
-      abort(); owner = null; rows = []; read = []; loaded = false; hasMore = false; message = '';
+      abort(); owner = null; rows = []; read = []; loaded = false; mode = null; hasMore = false; message = '';
       browser.clearTimeout(announcementTimer); announcementTimer = null;
       closeOwnModal();
       const status = doc?.getElementById('naiteaPaymentNotificationsStatus');
       if (status) { status.textContent = ''; status.hidden = true; }
     }
-    function announce(count) {
+    function announce(additions) {
+      const count = additions.length;
       if (!doc?.body || !visible() || !count) return;
       let status = doc.getElementById('naiteaPaymentNotificationsStatus');
       if (!status) {
@@ -75,7 +82,10 @@
         status.setAttribute('role', 'status'); status.setAttribute('aria-live', 'polite'); doc.body.append(status);
       }
       status.hidden = false;
-      status.textContent = count === 1 ? 'Un nouveau paiement de test a été confirmé.' : count + ' nouveaux paiements de test ont été confirmés.';
+      const suffix = mode === 'test' ? ' de test' : '';
+      status.textContent = count === 1
+        ? (additions[0].refunded ? 'Un remboursement' : 'Un nouveau paiement') + suffix + ' a été confirmé.'
+        : count + ' nouvelles opérations' + suffix + ' ont été confirmées.';
       browser.clearTimeout(announcementTimer);
       announcementTimer = browser.setTimeout(() => {
         status.textContent = ''; status.hidden = true; announcementTimer = null;
@@ -96,32 +106,42 @@
       const refreshButton = button(loading ? 'Actualisation…' : 'Actualiser', 'refresh');
       refreshButton.disabled = loading;
       const all = button('Tout marquer comme lu', 'read-all');
+      all.title = 'Le marquage comme lu s’applique à cet appareil.';
       all.disabled = !owner || !unreadCount(rows, read);
-      toolbar.append(refreshButton, all, text('span', loaded ? unreadCount(rows, read) + ' non lue(s)' : ''));
+      const count = unreadCount(rows, read);
+      toolbar.append(refreshButton);
+      if (loaded && rows.length) toolbar.append(all, text('span', count === 0 ? 'Tout est lu' : count + (count > 1 ? ' non lues' : ' non lue')));
       const status = text('p', message || (loading && !loaded ? 'Chargement des paiements…' : !owner ? 'Connecte-toi pour retrouver tes notifications.' : ''), 'fine');
-      status.setAttribute('role', 'status');
+      status.setAttribute('role', 'status'); status.hidden = !status.textContent;
       const list = text('div', '', 'v8-news');
       const identifiers = new Set(read);
       for (const row of rows) {
         const item = text('article', '', identifiers.has(row.id) ? '' : 'unread');
         item.dataset.paymentNotificationId = row.id;
         const body = text('div', '');
-        body.append(text('strong', ((row.isDeposit??row.balanceDueCents>0) ? 'Acompte reçu' : 'Paiement reçu') + ' (test) · ' + money(row.amountCents)));
+        const label = row.refunded ? 'Remboursement confirmé' : row.kind === 'gift' ? 'Bon cadeau acheté' : row.kind === 'trial' ? 'Essai de paiement' : row.isDeposit ? 'Acompte reçu' : 'Paiement reçu';
+        body.append(text('strong', label + (mode === 'test' ? ' (test)' : '') + ' · ' + money(row.amountCents)));
         body.append(text('p', row.title));
         const date = text('time', new Date(row.occurredAt).toLocaleString('fr-FR', { dateStyle: 'medium', timeStyle: 'short' }));
         date.dateTime = row.occurredAt; body.append(date);
-        if (row.balanceDueCents > 0) body.append(text('p', 'Reste à régler : ' + money(row.balanceDueCents)));
+        if (row.balanceDueCents > 0) body.append(text('p', (mode === 'test' ? 'Solde simulé · ' : 'Reste à régler · ') + money(row.balanceDueCents)));
         const actions = text('div', '', 'v8-toolbar');
         const one = button(identifiers.has(row.id) ? 'Lu' : 'Marquer comme lu', 'read-one', row.id);
         one.disabled = identifiers.has(row.id);
-        actions.append(one, button(row.kind === 'workshop' ? 'Voir mes ateliers' : 'Voir le rendez-vous', 'visit', row.id));
+        actions.append(one);
+        if (row.kind === 'gift' || row.kind === 'trial' || row.refunded) {
+          const link = text('a', row.kind === 'trial' ? 'Voir mes essais' : 'Voir le suivi', 'btn secondary small');
+          link.href = mode === 'live' ? '/parametres-paiements#liveSales' : '/paiements-test#' +
+            (row.kind === 'gift' ? 'giftCheckoutSection' : row.kind === 'trial' ? 'paymentTestTrials' : 'familyCheckoutSection');
+          actions.append(link);
+        } else actions.append(button(row.kind === 'workshop' ? 'Voir mes ateliers' : 'Voir le rendez-vous', 'visit', row.id));
         item.append(body, actions); list.append(item);
       }
-      if (loaded && !rows.length) list.append(text('p', 'Aucun paiement confirmé pour le moment.'));
-      host.replaceChildren(toolbar, status, list);
-      if (hasMore) host.append(text('p', 'Les 100 paiements confirmés les plus récents sont affichés.', 'fine'));
-      host.append(text('p', 'Paiements de test uniquement. Aucun argent réel encaissé.', 'fine'));
-      host.append(text('p', 'Le statut lu est mémorisé sur cet appareil.', 'fine'));
+      if (loaded && !message && !rows.length) list.append(text('p', 'Aucun paiement confirmé pour le moment.'));
+      host.replaceChildren(toolbar, status);
+      if (loaded && mode === 'test') host.append(text('p', 'Mode test · Aucun débit réel.', 'fine'));
+      host.append(list);
+      if (hasMore) host.append(text('p', 'Les 100 opérations les plus récentes sont affichées.', 'fine'));
       if (focusAction) {
         const controls = [...host.querySelectorAll('[data-private-notifications]')];
         const next = controls.find(control => !control.disabled && control.dataset.privateNotifications === focusAction && control.dataset.id === focusId)
@@ -178,18 +198,22 @@
         if (!current(task)) return;
         const session = result?.data?.session, user = session?.user;
         if (result?.error || !user?.id || !UUID.test(user.id) || user.is_anonymous || !session.access_token) {
-          owner = null; rows = []; read = []; loaded = false; hasMore = false;
+          owner = null; rows = []; read = []; loaded = false; mode = null; hasMore = false;
           message = 'Connecte-toi pour retrouver tes notifications.'; return;
         }
         const uid = user.id.toLowerCase();
         if (owner !== uid) {
-          owner = uid; rows = []; read = readStored(); loaded = false; hasMore = false;
+          owner = uid; rows = []; read = readStored(); loaded = false; mode = null; hasMore = false;
         }
         const response = await fetchImpl('/api/payment-notifications', { method: 'GET', credentials: 'omit', cache: 'no-store', signal: task.controller.signal, headers: { Authorization: 'Bearer ' + session.access_token } });
         if (!current(task) || owner !== uid) return;
         if (response.status === 401 || response.status === 403) {
-          rows = []; read = []; owner = null; loaded = false; hasMore = false;
+          rows = []; read = []; owner = null; loaded = false; mode = null; hasMore = false;
           message = 'Ta session doit être vérifiée. Reconnecte-toi.'; return;
+        }
+        if (response.status === 423) {
+          rows = []; loaded = false; mode = null; hasMore = false;
+          message = 'Les notifications de paiement ne sont pas activées pour le moment.'; return;
         }
         if (!response.ok) throw Error('Notifications unavailable');
         const payload = await response.json();
@@ -197,12 +221,13 @@
         let verified;
         try { verified = validatePayload(payload, uid); }
         catch {
-          rows = []; read = []; owner = null; loaded = false; hasMore = false;
+          rows = []; read = []; owner = null; loaded = false; mode = null; hasMore = false;
           throw Error('Notifications unavailable');
         }
-        const previous = new Set(rows.map(row => row.id)), initial = !loaded;
+        const previous = new Set(rows.map(row => row.id)), initial = !loaded || mode !== payload.mode;
+        mode = payload.mode;
         rows = verified.notifications; hasMore = verified.hasMore; loaded = true; message = '';
-        if (!initial) announce(rows.filter(row => !previous.has(row.id) && !read.includes(row.id)).length);
+        if (!initial) announce(rows.filter(row => !previous.has(row.id) && !read.includes(row.id)));
       } catch (error) {
         if (current(task) && error?.name !== 'AbortError') message = 'Impossible de charger les paiements. Réessaie avec Actualiser.';
       } finally {
@@ -231,7 +256,7 @@
     }
     function open() {
       if (!workspace()) return;
-      deps.showModal('Notifications', 'Paiements confirmés en mode test.', '<section id="naiteaPaymentNotifications"></section>');
+      deps.showModal('Notifications', 'Paiements et remboursements confirmés.', '<section id="naiteaPaymentNotifications"></section>');
       paint(); ownModal()?.querySelector('button')?.focus(); refresh();
     }
     function click(event) {
