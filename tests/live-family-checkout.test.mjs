@@ -17,7 +17,7 @@ async function setup(){
  await q('update naitea_live_payments_private.settings set enabled=true,platform_account=$1,connect_delivery_at=now(),snapshot_delivery_at=now()',[platform]);
  await q("insert into naitea_live_payments_private.connections(professional_id,platform_account,account_id,card_status,payout_status,requirements_due) values ($1,$2,$3,'active','active',false)",[A,platform,account]);
  await q("insert into naitea_live_payments_private.preferences(professional_id,enabled,invoice_prefix,next_sequence,numbering_confirmed) values ($1,true,'FAC',1,true)",[A]);
- await q("insert into naitea_live_payments_private.offers values ($1,'appointment',$2,true),($1,'workshop',$3,true),($1,'gift',$4,true)",[A,SERVICE,WORKSHOP,f.slug]);
+ await q("insert into naitea_live_payments_private.offers(professional_id,kind,offer_id,enabled,approved) values ($1,'appointment',$2,true,true),($1,'workshop',$3,true,true),($1,'gift',$4,true,true)",[A,SERVICE,WORKSHOP,f.slug]);
  const rpc=(act,x={})=>value('select public.naitea_live_checkout($1,$2) r',[act,x]);
  const policy=(await value('select naitea_family_private.policy($1) r',[A])).version;
  const draft=(kind,x={})=>({kind,input:{request:randomUUID(),email:'parent@example.test',returnHash:randomUUID().replaceAll('-','')+'a'.repeat(32),billing:address,liveAck:true,
@@ -365,5 +365,58 @@ test('live bell never includes trial payments, unsettled orders or gift-only red
   const refunded=await get();assert.equal(refunded.length,1);
   assert.deepEqual(Notifications.readIdentifiers([refunded[0].id]),['live:refund:gift:'+buy.id]);
   assert.equal(refunded[0].refunded,true);
+ }finally{await f.db.close()}
+});
+
+test('only approved offers can go live, including after saving new selections',async()=>{
+ const f=await setup();
+ try{
+  const {env,pro,gift,submit,posts,fetchImpl}=mock(f);
+  await f.q("delete from naitea_live_payments_private.offers where kind='workshop'");
+  const initial=await (await pro()).json();
+  assert.equal(initial.opening,'open',errors(f));
+  const settings={invoicePrefix:'FAC',nextSequence:1,resetAnnually:false,numberingConfirmed:true,
+   offers:[{id:SERVICE,kind:'appointment'},{id:f.slug,kind:'gift'},{id:WORKSHOP,kind:'workshop'}]};
+  const result=await pro({action:'configure',version:initial.version,settings});
+  assert.equal(result.status,200,errors(f));
+  const m=(await result.json()).model;
+  assert.equal(m.offers.find(o=>o.kind==='workshop').selected,true);
+  assert.deepEqual(m.offers.filter(o=>o.available).map(o=>o.kind).sort(),['appointment','gift']);
+  assert.equal((await (await pro(null,true)).json()).offers.some(o=>o.available),false);
+  assert.equal(await liveContext(env,fetchImpl,'workshop',f.workshopSlug),null);
+  assert.equal((await submit('workshop')).status,423);
+  assert.equal((await (await gift()).json()).live,true);
+  assert.equal((await (await gift()).json()).available,true);
+  assert.equal((await liveContext(env,fetchImpl,'appointment',LINK)).offer,SERVICE);
+  for(const role of ['anon','authenticated','service_role']){
+   assert.equal(await f.value("select has_column_privilege($1,'naitea_live_payments_private.offers','approved','UPDATE') r",[role]),false);
+  }
+  await f.q("update naitea_live_payments_private.offers set approved=false where kind='appointment'");
+  assert.equal((await (await pro()).json()).opening,'closed');
+  assert.equal((await (await gift()).json()).available,false);
+  assert.equal((await submit('appointment')).status,423);
+  assert.equal(posts.length,0);
+ }finally{await f.db.close()}
+});
+
+test('the separate workshop trial never requests a live payment or changes the live appointment and gift',async()=>{
+ const f=await setup();
+ try{
+  const {env,pro,gift,submit,posts,fetchImpl}=mock(f);
+  env.NAITEA_FAMILY_WORKSHOPS_TEST_ONLY='true';
+  const w=(await (await pro()).json()).offers.find(o=>o.kind==='workshop');
+  assert.equal(w.available,false);
+  assert.equal(w.testOnly,true);
+  assert.equal(await liveContext(env,fetchImpl,'workshop',f.workshopSlug),null);
+  const page=await createBookingHandler({fetchImpl})(new Request(origin+'/atelier/'+f.workshopSlug+'/reserver'),env,f.workshopSlug);
+  const html=await page.text();
+  assert.equal(page.status,200,errors(f));
+  assert.match(html,/payment_test_ack/);
+  assert.doesNotMatch(html,/payment_live_ack/);
+  assert.notEqual((await submit('workshop')).status,303);
+  assert.equal((await liveContext(env,fetchImpl,'appointment',LINK)).live,true);
+  assert.equal((await (await gift()).json()).live,true);
+  assert.equal(posts.length,0);
+  assert.equal(await f.value('select count(*)::int r from naitea_live_payments_private.orders'),0);
  }finally{await f.db.close()}
 });

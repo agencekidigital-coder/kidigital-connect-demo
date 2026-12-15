@@ -43,7 +43,7 @@ Le registre privé conserve pour chaque notification liée à une commande son i
 
 La professionnelle choisit sa série, le prochain numéro encore disponible, sa politique de remise à zéro annuelle et les offres à proposer. Aucun prochain numéro n’est présélectionné. La série `TEST` est refusée ; les réglages utilisent une version pour détecter les modifications concurrentes. Le premier document verrouille la série. L’attribution des numéros et la mise à jour de la réservation partagent une transaction.
 
-Les migrations initialisent `preferences.enabled=false` et `settings.enabled=false`. `NAITEA_FAMILY_PAYMENTS_LIVE_ENABLED` reste faux. La connexion et l’enregistrement des préférences ne disposent d’aucune commande qui active les paiements. L’espace professionnel indique séparément la préparation, la configuration des notifications et l’ouverture effective. Les documents de test gardent leur mention de test.
+Les migrations initialisent `preferences.enabled=false` et `settings.enabled=false`. Le Worker de production utilise `NAITEA_FAMILY_PAYMENTS_LIVE_ENABLED=true` pour les accompagnements et les bons cadeaux. Les aperçus restent désactivés. `NAITEA_FAMILY_WORKSHOPS_TEST_ONLY=true` conserve le parcours de test des ateliers, avec sa propre confirmation et ses clés de test. L’espace professionnel indique séparément la préparation, la configuration des notifications et l’ouverture effective. Les documents de test gardent leur mention de test.
 
 ## Parcours des familles
 
@@ -58,7 +58,9 @@ Dans `/parametres-paiements`, la professionnelle peut consulter ses 100 dernièr
 ## Exploitation
 
 - Avant toute ouverture, contrôler les deux réceptions signées sur les destinations de production, la capacité de paiement et de virement, la série de factures, les offres choisies et le profil vendeur. Ne jamais renseigner les dates de réception à la main. Le HTTP 200 de la destination de test ne valide pas celle de production.
-- Chaque nouvelle commande exige le réglage de production du Worker, l’ouverture globale dans la base et l’activation individuelle de la professionnelle. L’activation du parcours réel empêche tout repli automatique sur un paiement fictif.
+- Chaque nouvelle commande exige le réglage de production du Worker, l’ouverture globale dans la base, l’activation individuelle de la professionnelle et l’autorisation de l’offre. Un échec du parcours réel ne déclenche jamais une commande fictive.
+- La migration `20261215155127_live_offer_activation.sql` laisse les autorisations fermées. Seul un opérateur peut positionner `offers.approved` sur les lignes précises de la professionnelle, par catégorie et identifiant d’offre. Vérifier le compte Stripe, la version des préférences et la liste des offres sélectionnées avant d’ouvrir les trois niveaux dans une même transaction. Vérifier ensuite les pages publiques et les offres autorisées via `can_sell`. Ne pas créer de transaction bancaire pour contrôler l’ouverture.
+- Dans « Mes paiements », la sélection `offers.enabled` permet à la professionnelle de suspendre et rétablir les offres autorisées. Toute nouvelle offre reste fermée par défaut. La boutique doit conserver au moins un accompagnement éligible. Pour retirer l’autorisation d’une offre, retirer son approbation sans toucher aux commandes existantes.
 - Si la création de session reste incertaine, le minuteur recherche la commande sur le compte connecté sans initier de deuxième paiement. Contrôler les commandes encore en attente après les tentatives de rapprochement dans Stripe et dans le registre. Ne jamais relancer une vente pour résoudre une réponse perdue.
 - Pour suspendre les nouvelles ventes après ouverture, fermer `settings.enabled` en conservant le Worker, les clés, les webhooks et les envois opérationnels pour les commandes en cours. Ne pas supprimer les tables ou renuméroter les pièces.
 

@@ -74,7 +74,7 @@ export function selectAppointmentPayment(mode,selection){if(mode==='choice'){if(
 export function renderAppointmentForm(s,link,day,c,requestKey,today=dayOf(),calendar=null,embed=false,start='',choice='',billingEnabled=false){
  const provider=c.professionalPath?'<a href="'+esc(c.professionalPath)+'">'+esc(s.business_name)+'</a>':esc(s.business_name);
  const {groups,group,selected}=bookingSelection(s.slots,start,choice),path=publicPath(link);
- const real=c.mode==='family',policy=real?familyPolicyFields(c.familyPolicy,c.familyPaymentTest):'',visit=real&&selected?.modality==='home'?visitAddressFields():'';
+ const real=c.mode==='family',policy=real?familyPolicyFields(c.familyPolicy,c.familyPaymentTest,c.liveCheckout):'',visit=real&&selected?.modality==='home'?visitAddressFields():'';
  const href=(params,frame=embed)=>esc(calendarHref(link,params,frame))+'#naitea-reservation';
  const cal=renderAppointmentCalendar(link,day,calendar?.month||day.slice(0,7),calendar?.availability||(groups.length?[{date:day,modalities:[...new Set(s.slots.filter(validSlot).map(v=>v.modality))]}]:[]),today,embed);
  const times='<section class="naitea-slot-details"><h3>'+esc(longDay(day))+'</h3><p>2. Choisissez votre horaire</p>'+(groups.length?'<div class="naitea-book-time-grid">'+groups.map(g=>'<a class="naitea-book-time'+(group?.start===g.start?' is-selected':'')+'" href="'+href({date:day,time:g.start})+'"'+(group?.start===g.start?' aria-current="true"':'')+'>'+esc(time(g.start))+'</a>').join('')+'</div>':'<p>Aucun créneau disponible ce jour. Choisissez une autre date.</p>')+'</section>';

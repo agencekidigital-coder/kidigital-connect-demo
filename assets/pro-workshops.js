@@ -995,7 +995,7 @@ function create(d){
       const response=await fetch('/api/deployment',{cache:'no-store',credentials:'omit'});
       if(!response.ok)return;
       const flags=await response.json();if(!flags.workshopPersistence)return;
-      privacyMode=flags.privacyWorkspace===true;preparationOnly=flags.preparationOnly===true;familyBeta=flags.familyBeta===true;liveFamilyCheckout=!preparationOnly&&flags.liveFamilyCheckout===true;familyCheckoutConfigured=liveFamilyCheckout||!preparationOnly&&flags.familyCheckoutTest===true;familyProfile=flags.familyProfile===true;profileEditable=flags.publicProfilePersistence===true;publication=flags.workshopPublication===true;manualEnabled=!preparationOnly&&flags.realBookings===true;checkoutConfigured=!liveFamilyCheckout&&!preparationOnly&&flags.workshopCheckoutConfigured===true;receiptsConfigured=checkoutConfigured;
+      privacyMode=flags.privacyWorkspace===true;preparationOnly=flags.preparationOnly===true;familyBeta=flags.familyBeta===true;liveFamilyCheckout=!preparationOnly&&flags.liveWorkshopCheckout===true;familyCheckoutConfigured=liveFamilyCheckout||!preparationOnly&&flags.familyCheckoutTest===true;familyProfile=flags.familyProfile===true;profileEditable=flags.publicProfilePersistence===true;publication=flags.workshopPublication===true;manualEnabled=!preparationOnly&&flags.realBookings===true;checkoutConfigured=!liveFamilyCheckout&&!preparationOnly&&flags.workshopCheckoutConfigured===true;receiptsConfigured=checkoutConfigured;
       enabled=true;if(d.isPage())decorate();
       let attempts=0;
       timer=setInterval(()=>{

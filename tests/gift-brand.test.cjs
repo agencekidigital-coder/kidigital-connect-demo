@@ -24,3 +24,19 @@ test('legacy imported documents keep their exact shape while fonts are strictly 
  const old=T.normalize({image,fields:[]});assert(!Object.hasOwn(old,'fonts'));assert.deepEqual(T.normalize(old),old);
  const d=T.normalize({...old,fonts:[...brand.fontAssets,{role:'serif',family:'Other',src:'/api/font?family=Other&weight=400'},{role:'sans',family:'bad',src:'javascript:alert(1)'}]});assert.deepEqual(d.fonts,brand.fontAssets);
 });
+
+test('live gift preview, paid voucher and studio samples have distinct notices on all formats',()=>{
+ const issued={...gift,code:'NTA-'+'A'.repeat(32)};
+ const designs=[P.giftDesign({template:'classic'}), ...['original','a6-landscape'].map(f=>({...design(),format:S.format(f,'imported')}))];
+ for(const d of designs){
+  const preview=S.render(d,{...gift,code:'À venir'},'Une prestation',false,'preview');
+  assert.match(preview,/Aperçu avant paiement/);
+  assert.doesNotMatch(preview,/fictif|sans valeur réelle|démonstration/i);
+  const card=S.render(d,issued,'Une prestation',false,'issued');
+  assert.ok(card.includes(issued.code));
+  assert.match(card,/À utiliser sur Naïtea/);
+  assert.doesNotMatch(card,/fictif|sans valeur réelle|démonstration|avant paiement/i);
+  assert.match(S.render(d,issued,'Une prestation'),/sans valeur réelle/);
+  assert.match(S.render(d,gift,'Une prestation',false,'issued'),/sans valeur réelle/);
+ }
+});

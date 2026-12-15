@@ -95,8 +95,8 @@
   if(m.motif==='festive')return[80,230,790,925].map((x,i)=>`<path d="M${x} 12V${i%2?72:120}" stroke="${c}" stroke-width="2"/><path d="M${x} ${i%2?72:120}l8 17 18 2-13 12 4 18-17-9-17 9 4-18-13-12 18-2z" fill="${c}" opacity=".6"/>`).join('');
   return'';
  }
- function render(d,gift,label='',editable=false){
-  if(d.template==='imported'&&(!T.normalize(d.imported).image||format(d.format,d.template).id==='original'))return T.render(gift,{...d.imported,fonts:Brand.fonts(d.fonts?.length?d.fonts:d.imported?.fonts)},label,editable);
+ function render(d,gift,label='',editable=false,mode='demo'){
+  if(d.template==='imported'&&(!T.normalize(d.imported).image||format(d.format,d.template).id==='original'))return T.render(gift,{...d.imported,fonts:Brand.fonts(d.fonts?.length?d.fonts:d.imported?.fonts)},label,editable,mode);
   const m=model(d,gift.professional||''),v=values(gift,label),warnings=[],clip='gift-clip-'+(++renderId)+'-';
   const layers=m.layers.map((l,i)=>{
    const b={x:l.x*10,y:l.y*m.h/100,width:l.width*10,height:l.height*m.h/100};
@@ -108,7 +108,7 @@
    if(editable)body+=`<rect class="gift-layer-outline naitea-gift-field-zone" x="${b.x}" y="${b.y}" width="${b.width}" height="${b.height}" fill="transparent"/>`;
    return`<g${attr}>${body}</g>`;
   }).join('');
-  const footerY=m.h*.86,footerText=[v.amount+' · Code '+v.code,'Valable jusqu’au '+v.expires+' · Bon de démonstration sans valeur réelle.'];
+  const footerY=m.h*.86,footerText=[v.amount+' · Code '+v.code,'Valable jusqu’au '+v.expires+' · '+T.giftNotice(v,mode)];
   return`<article class="naitea-gift-art gift-studio-art"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 ${m.h}" class="naitea-imported-gift-canvas" role="img" aria-label="Carte cadeau ${m.width} par ${m.height} millimètres"><rect width="1000" height="${m.h}" fill="${m.background}"/>${motifSVG(m)}${layers}${m.coordinate?`<rect data-gift-coordinate-space x="${m.coordinate.x}" y="${m.coordinate.y}" width="${m.coordinate.width}" height="${m.coordinate.height}" fill="none"/>`:''}<rect x="0" y="${footerY}" width="1000" height="${m.h-footerY}" fill="#fffdf9"/><text fill="#590425" font-size="16" font-family="&quot;Source Sans 3&quot;, Arial">${footerText.map((s,i)=>`<tspan x="30" y="${footerY+28+i*26}">${i===0?esc(v.amount)+' · Code <tspan class="naitea-gift-code">'+esc(v.code)+'</tspan>':esc(s)}</tspan>`).join('')}</text></svg>${warnings.length?'<p role="status" class="naitea-gift-template-warning">Agrandis la zone de texte avant de télécharger : '+esc(warnings.join(', '))+'.</p>':''}</article>`;
  }
  function privateImages(d){const m=model(d);return m.layers.some(l=>l.type==='image'&&!publicImage(l.src))||(m.fonts||[]).some(f=>f.src.startsWith('data:'));}
@@ -121,12 +121,12 @@
  async function density(blob){
   const bytes=new Uint8Array(await blob.arrayBuffer()),chunk=new Uint8Array(21),v=new DataView(chunk.buffer);v.setUint32(0,9);chunk.set([112,72,89,115],4);v.setUint32(8,11811);v.setUint32(12,11811);chunk[16]=1;v.setUint32(17,crc(chunk.slice(4,17)));return new Blob([bytes.slice(0,33),chunk,bytes.slice(33)],{type:'image/png'});
  }
- async function exportPNG(d,gift,label=''){
+ async function exportPNG(d,gift,label='',mode='demo'){
   await ensureFonts(d);
-  if(d.template==='imported'&&format(d.format,d.template).id==='original')return T.exportGift(gift,{...d.imported,fonts:Brand.fonts(d.fonts?.length?d.fonts:d.imported?.fonts)},label);
+  if(d.template==='imported'&&format(d.format,d.template).id==='original')return T.exportGift(gift,{...d.imported,fonts:Brand.fonts(d.fonts?.length?d.fonts:d.imported?.fonts)},label,mode);
   const m=model(d),v=values(gift,label);await ensureFonts(m);for(const l of m.layers)if(['text','field'].includes(l.type)&&T.layout(l,content(l,v),m.h,undefined,m.fonts).overflow)throw Error('Agrandis la zone de texte avant de télécharger.');
   // Rasterize the same inert SVG used by the preview, embedding only validated local image bytes.
-  const doc=new DOMParser().parseFromString(render(d,gift,label),'text/html'),svg=doc.querySelector('svg');
+  const doc=new DOMParser().parseFromString(render(d,gift,label,false,mode),'text/html'),svg=doc.querySelector('svg');
   for(const im of svg.querySelectorAll('image')){const src=im.getAttribute('href');if(src.startsWith('/')){if(!publicImage(src)&&!T.safeImage(src))throw Error('Photo non autorisée.');const response=await fetch(src,{redirect:'error'});if(!response.ok)throw Error('Photo indisponible.');const blob=await response.blob();const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(blob);});im.setAttribute('href',data);}}
   const fontResponse=await fetch('/assets/landing/SourceSans3-Variable.woff2',{redirect:'error'});if(!fontResponse.ok)throw Error('Police indisponible.');
   const fontBytes=new Uint8Array(await fontResponse.arrayBuffer());let binary='';for(const b of fontBytes)binary+=String.fromCharCode(b);const style=document.createElementNS('http://www.w3.org/2000/svg','style');let extraFonts='';for(const f of m.fonts||[]){try{let data=f.src;if(!data.startsWith('data:')){const r=await fetch(f.src,{redirect:'error'});if(!r.ok)continue;const b=await r.arrayBuffer();if(b.byteLength>2200000)continue;data=await new Promise(resolve=>{const fr=new FileReader();fr.onload=()=>resolve(fr.result);fr.readAsDataURL(new Blob([b],{type:f.src.endsWith('.ttf')?'font/ttf':'font/woff2'}));});}extraFonts+='@font-face{font-family:'+JSON.stringify(f.family)+';src:url('+data+');font-weight:400}';}catch{}}style.textContent=extraFonts+'@font-face{font-family:\'Source Sans 3\';src:url(data:font/woff2;base64,'+btoa(binary)+') format(\"woff2\");font-weight:200 900}';svg.prepend(style);
