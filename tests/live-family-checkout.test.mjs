@@ -90,7 +90,7 @@ import {createRequire} from 'node:module';
 import {liveCheckoutConfig,liveContext,startLiveCheckout,recoverLiveCheckout} from '../server/live-checkout.mjs';
 
 // All third parties are intercepted. The test only talks to its private SQL fixture.
-function mock(f){
+function mock(f,{rejectCheckout=false}={}){
  const secret='whsec_'+'m'.repeat(32);
  const env={...f.env,NAITEA_ENVIRONMENT:'production',NAITEA_BOOKING_ORIGIN:origin,NAITEA_COHORT_ACCESS_ENABLED:'true',
   NAITEA_STRIPE_LIVE_CONNECT_ENABLED:'true',NAITEA_FAMILY_PAYMENTS_LIVE_ENABLED:'true',
@@ -111,6 +111,11 @@ function mock(f){
   if(opts.method==='POST'){
    assert.ok(opts.headers['Idempotency-Key']);const p=new URLSearchParams(opts.body);posts.push(p);
    if(path==='/v1/checkout/sessions'){
+    // Endive rejects this legacy request field, even though it still appears in responses.
+    if(rejectCheckout||[...p.keys()].some(k=>k==='payment_method_types'||k.startsWith('payment_method_types[')))
+     return Response.json({error:{code:'parameter_unknown',param:'payment_method_types',message:'private Stripe detail'}},{status:400,headers:{'request-id':'req_EndiveExample'}});
+    assert.deepEqual(p.getAll('allowed_payment_method_types[0]'),['card']);
+    assert.match(p.get('integration_identifier'),/^naitea-family-live-[a-z]{8}$/);
     const id='cs_live_Trial'+(sessions.length+1),ref=p.get('client_reference_id');
     assert.equal(p.get('payment_intent_data[metadata][naitea_order_id]'),ref);
     assert.equal(p.get('metadata[naitea_kind]'),LIVE_ORDER_KIND);
@@ -167,7 +172,8 @@ test('real gift routes with simulated Stripe, signed events, private receipt, PD
   const s=sessions[0],id=s.client_reference_id,token=new URL(start.tracking,origin).searchParams.get('suivi');
   assert.equal(s.amount_total,6000);assert.equal(start.url,s.url);assert.ok(!posts[0].toString().includes('transfer_data'));
   const read=async()=> (await gift(null,token)).json();
-  assert.equal((await read()).gift,null);
+  const pending=await read();
+  assert.equal(pending.gift,null);assert.equal(pending.canManageCheckout,true);assert.equal(pending.missingSession,false);
   await send(s);await send(s);
   const receipt=await read();assert.match(receipt.gift.code,/^NTA-/);assert.equal(receipt.gift.recipient,body.recipient);
   assert.equal((await (await gift({action:'redemption',link:null,code:receipt.gift.code})).json()).balanceCents,6000);
@@ -244,6 +250,7 @@ test('full online payment, no price override and reusing a request never creates
   const a=await submit('appointment',data),b=await submit('appointment',data);
   assert.equal(a.status,303,errors(f));assert.equal(b.headers.get('Location'),a.headers.get('Location'),errors(f));
   assert.equal(sessions.length,1);assert.equal(sessions[0].amount_total,9000);
+  assert.equal(a.headers.get('Location'),sessions[0].url);
   await send(sessions[0]);await scheduledFamilyMail(env,{fetchImpl});
   assert.equal(mails.length,1);assert.doesNotMatch(pdfText(mails[0].attachment[0]),/acompte|simul|démonstration/i);
   assert.equal(await f.value("select balance_due_cents r from public.naitea_appointments where id=$1",[sessions[0].client_reference_id]),0);
@@ -290,6 +297,38 @@ test('live publication and family booking links do not require a Stripe test acc
    assert.deepEqual(permissions,{own:true,foreign:false});
    await db.query('update public.naitea_workshops set title=title where id=$1',[WORKSHOP]);
   });
+ }finally{await f.db.close()}
+});
+
+test('a refused Checkout does not invite a second purchase, expose Stripe data or offer a missing session',async t=>{
+ const f=await setup();
+ const warnings=t.mock.method(console,'warn',()=>{});
+ try{
+  const {env,fetchImpl,submit,gift,sessions,posts,mails}=mock(f,{rejectCheckout:true});
+  await f.q("update public.naitea_services set payment_mode='online',deposit_cents=null where id=$1",[SERVICE]);
+  const res=await submit('appointment',{payment_quote:'online:'});
+  assert.equal(res.status,303,errors(f));
+  const follow=new URL(res.headers.get('Location'),origin);
+  assert.equal(follow.origin,origin);
+  const html=await (await createFamilyCheckoutReturnHandler({fetchImpl})(new Request(follow),env)).text();
+  assert.match(html,/Lien de paiement indisponible/);
+  assert.match(html,/Montant prévu par carte/);
+  assert.match(html,/Actualiser le suivi/);
+  assert.doesNotMatch(html,/Reprendre le paiement|req_EndiveExample|private Stripe detail/);
+  await f.q("update naitea_gift_private.models set document=jsonb_set(document,'{config,min}','10') where public_slug=$1",[f.slug]);
+  const body=f.input({amount:1000,privacy:'gift-live-v1',billing:address,email:'parent@example.test',test:false});
+  const start=await (await gift(body)).json();
+  assert.equal(start.uncertain,true,errors(f));
+  const token=new URL(start.tracking,origin).searchParams.get('suivi');
+  for(const action of ['verify','resume','abandon']){
+   const row=await (await gift({action},token)).json();
+   assert.equal(row.state,'pending');assert.equal(row.gift,null);
+   assert.equal(row.canManageCheckout,false);assert.equal(row.missingSession,true);
+   assert.equal(row.url,undefined);assert.doesNotMatch(JSON.stringify(row),/req_EndiveExample|private Stripe detail/);
+  }
+  assert.deepEqual(posts.map(p=>p.get('line_items[0][price_data][unit_amount]')),['9000','1000']);
+  assert.equal(sessions.length,0);assert.equal(mails.length,0);
+  assert.deepEqual(warnings.mock.calls.map(c=>c.arguments[1]),Array(2).fill({stage:'create',status:400,reference:'req_EndiveExample',code:'parameter_unknown'}));
  }finally{await f.db.close()}
 });
 

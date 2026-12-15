@@ -1,4 +1,4 @@
-import {liveRequested,liveCheckoutConfig,liveContext,liveRPC,lookupLive,startLiveCheckout} from './live-checkout.mjs';
+import {liveRequested,liveCheckoutConfig,liveContext,liveRPC,lookupLive,startLiveCheckout,canManageCheckout} from './live-checkout.mjs';
 import {stripeSandboxConfig} from './stripe-sandbox-config.mjs';
 import {bookingConfig} from './booking-config.mjs';
 import {familyRPC,UUID,HEX} from './family-booking-tools.mjs';
@@ -100,6 +100,7 @@ async function liveReceipt(env,fetchImpl,token,action){
  const ready=o.fulfilled&&!o.cancelled&&o.state==='paid'&&!refund;
  if(ready&&!/^NTA-[A-F0-9]{32}$/.test(o.code))throw Error('Missing voucher');
  return respond(200,{live:true,document,redemptionAvailable:true,refund,emailState:o.mail,
+  canManageCheckout:canManageCheckout(o),missingSession:o.state==='pending'&&!o.session_id,
   state:o.state==='processing'?'pending':o.state,...(url?{url}:{}),
   gift:ready?{status:'active',issuedAt:o.paid_at,transactions:[],recipient:o.details.recipient,buyerName:o.details.sender,
    message:o.details.message,valueCents:o.amount_cents,balanceCents:o.balance||0,offerId:o.service||'',offerTitle:o.title,
