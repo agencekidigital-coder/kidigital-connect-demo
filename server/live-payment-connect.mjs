@@ -1,3 +1,5 @@
+import {refundLive,liveCheckoutConfig} from './live-checkout.mjs';
+import {liveAttachment} from './live-payment-documents.mjs';
 import {stripeLiveConfig,stripeLive,readLivePlatform,liveAccountState,ACCOUNT} from './stripe-live-config.mjs';
 import {familyRPC,UUID} from './family-booking-tools.mjs';
 import {bytes} from './public-workshop.mjs';
@@ -16,7 +18,7 @@ export function paymentWorkspace(m,c,env){
  else if(!m.platformVerified||!c.webhook||!c.connectWebhook)opening='notifications';
  else if(!m.snapshotReceived||!m.connectReceived)opening='verification';
  else if(env.NAITEA_FAMILY_PAYMENTS_LIVE_ENABLED==='true'&&m.paymentsReady===true&&m.enabled===true)opening='open';
- return {...m,...settings,opening};
+ return {...m,...settings,opening,refundsAvailable:!!liveCheckoutConfig(env)};
 }
 async function recordDiagnostic(c,fetchImpl,owner,stage,error){
  if(!UUID.test(owner||'')||!['PLATFORM','ACCOUNT_CREATE','ACCOUNT_BIND','ACCOUNT_STATUS','ONBOARDING','DASHBOARD'].includes(stage))return;
@@ -54,6 +56,20 @@ export function createLivePaymentConnectHandler({fetchImpl=globalThis.fetch}={})
   const model=await readWorkspace();actor=user.id;
   if(request.method==='GET')return reply(200,paymentWorkspace(model,c,env));
   const input=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await bytes(request,32768)));
+  if(input?.action==='document'){
+   if(!exact(input,['action','id','event'])||!UUID.test(input.id)||!['confirmed','cancelled'].includes(input.event))return reply(400,{code:'INVALID_REQUEST'});
+   const doc=await liveAttachment(c,fetchImpl,user.id,input.id,input.event);
+   return doc?reply(200,{owner:user.id,file:doc.file}):reply(404,{code:'NOT_FOUND'});
+  }
+  if(input?.action==='refund'){
+   if(!exact(input,['action','id','amount'])||!UUID.test(input.id)||!Number.isSafeInteger(input.amount)||input.amount<0)return reply(400,{code:'INVALID_REQUEST'});
+   if(!liveCheckoutConfig(env))return reply(423,{code:'CLOSED',message:'Le remboursement en ligne est désactivé.'});
+   try{
+    const result=await refundLive(env,fetchImpl,user.id,input.id,input.amount);
+    if(!result)return reply(409,{code:'UNAVAILABLE',message:'Vérifie le montant et le statut de cette commande avant de continuer.'});
+    return reply(200,{owner:user.id,...result});
+   }catch{return reply(503,{code:'CHECK_REFUND',message:'Vérifie le remboursement dans Stripe avant toute autre action.'});}
+  }
   if(input?.action==='configure'){
    if(!exact(input,['action','version','settings'])||input.version!==null&&!UUID.test(input.version||'')||!exact(input.settings,['invoicePrefix','nextSequence','resetAnnually','numberingConfirmed','offers'])||typeof input.settings.invoicePrefix!=='string'||!/^[A-Z0-9][A-Z0-9-]{0,19}$/.test(input.settings.invoicePrefix)||/^TEST/.test(input.settings.invoicePrefix)||!Number.isInteger(input.settings.nextSequence)||input.settings.nextSequence<1||input.settings.nextSequence>999999||typeof input.settings.resetAnnually!=='boolean'||input.settings.numberingConfirmed!==true||!Array.isArray(input.settings.offers)||input.settings.offers.length>200||input.settings.offers.some(o=>!exact(o,['kind','id'])||!['appointment','workshop','gift'].includes(o.kind)||!UUID.test(o.id||'')))return reply(400,{code:'INVALID_PREFERENCES',message:'Vérifie la série, le prochain numéro et la sélection de tes offres.'});
    const r=await fetchImpl(c.url+'/rest/v1/rpc/naitea_live_payment_configure',{method:'POST',redirect:'manual',signal:AbortSignal.timeout(12000),headers:{apikey:c.publishableKey,Authorization:bearer,'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({p_version:input.version,p_input:input.settings})});

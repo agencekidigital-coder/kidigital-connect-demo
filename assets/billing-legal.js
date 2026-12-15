@@ -52,6 +52,7 @@
     if (doc.type === 'credit') return 'Avoir';
     if (doc.legal?.tax?.previouslyTaxedCents) return doc.legal.tax.taxableCents ? 'Facture du complément' : 'Attestation d’utilisation du bon';
     if (doc.type === 'gift' && doc.legal?.tax?.mode !== 'single') return 'Reçu d’achat de bon cadeau';
+    if(doc.legal?.live && doc.reservationBalanceCents>0)return 'Facture d’acompte';
     return doc.type === 'gift' ? 'Facture de bon cadeau' : 'Facture';
   }
   function snapshot(doc, purchase, sellerInfo) {
@@ -70,7 +71,7 @@
     return `<article class="billing-invoice"><header><div><strong>${esc(s.tradeName || s.name || d.seller.name || 'Professionnelle')}</strong><p>${esc(sellerName(s) || 'Identité légale à compléter')}</p></div><div><h2>${documentTitle(d)}</h2><p><strong>${esc(d.number)}</strong><br>Émise le ${new Date(d.issuedAt).toLocaleDateString('fr-FR', { timeZone: 'Europe/Paris' })}</p></div></header><p class="billing-demo-stamp">Démonstration · sans valeur fiscale</p><div class="billing-invoice-parties"><section><h3>Émettrice</h3><p>${esc(sellerName(s) || d.seller.name)}<br>${esc(address(s) || 'Adresse professionnelle à compléter').replace(/\n/g, '<br>')}<br>${esc(s.email || d.seller.email)}</p><p>${s.siren ? 'SIREN : ' + esc(s.siren) : 'SIREN à renseigner'}${s.siret ? '<br>SIRET : ' + esc(s.siret) : ''}${s.register ? '<br>' + esc(s.register) : ''}${s.entity === 'company' ? '<br>Capital social : ' + esc(s.capital) + ' €' : ''}${s.vatId ? '<br>TVA : ' + esc(s.vatId) : ''}</p></section><section><h3>Facturé à</h3><p>${esc(b.name)}<br>${b.addressOpposed ? 'Adresse non communiquée à la demande de l’acheteur.' : esc(address(b) || 'Adresse de facturation à compléter').replace(/\n/g, '<br>')}<br>${esc(b.email)}</p>${b.orderNumber ? '<p>Bon de commande : ' + esc(b.orderNumber) + '</p>' : ''}</section></div><dl class="billing-invoice-meta"><div><dt>${d.kind === 'gift' ? 'Date d’achat du bon' : 'Date de la prestation'}</dt><dd>${esc(l.serviceDate)}</dd></div><div><dt>Échéance</dt><dd>Paiement comptant</dd></div><div><dt>Référence</dt><dd>${esc(l.reference)}</dd></div></dl><div class="billing-invoice-table"><table><thead><tr><th>Désignation</th><th>Qté</th><th>${taxed ? 'Prix unitaire HT' : 'Valeur du bon'}</th><th>TVA</th><th>Total</th></tr></thead><tbody><tr><td>${esc((t.previouslyTaxedCents ? 'Complément : ' : '') + d.title)}${d.kind === 'gift' ? '<small>' + esc(l.coveredService) + (l.recipient ? '<br>Pour ' + esc(l.recipient) : '') + '</small>' : ''}</td><td>1</td><td>${euro(taxed ? t.netCents : d.totalCents)}</td><td>${t.rate !== null ? String(t.rate).replace('.', ',') + ' %' : 'Non facturée'}</td><td>${euro(amount(d))}</td></tr></tbody></table></div><div class="billing-invoice-totals">${taxed ? `<p><span>Total HT${t.previouslyTaxedCents ? ' du complément' : ''}</span><strong>${euro(t.netCents)}</strong></p><p><span>TVA${t.rate !== null ? ' ' + t.rate + ' %' : ''}</span><strong>${euro(t.vatCents)}</strong></p>` : ''}<p class="billing-grand-total"><span>${taxed ? 'Total TTC' : 'Montant du bon'}</span><strong>${euro(amount(d))}</strong></p>${d.giftCents && !t.previouslyTaxedCents ? '<p><span>Réglé par bon cadeau</span><strong>' + euro(d.giftCents) + '</strong></p>' : ''}<p><span>${d.type === 'credit' ? 'Remboursement simulé' : 'Paiement simulé'}</span><strong>${euro(d.paidCents)}</strong></p><p><span>${d.type === 'credit' ? 'Solde de l’avoir simulé' : 'Net à payer'}</span><strong>0,00 €</strong></p></div><footer>${t.previouslyTaxedCents ? '<p>Montant initial de la prestation : ' + euro(d.totalCents) + ' ; part couverte par un bon à usage unique déjà facturé : ' + euro(t.previouslyTaxedCents) + '. Ce document porte uniquement sur le complément.</p>' : ''}<p>${esc(t.mention)}</p><p>${esc(l.nature)}. ${esc(l.paymentTerms)} ${esc(s.discount)}</p>${s.vatOnDebits && s.taxRegime === 'taxed' ? '<p>Option pour le paiement de la taxe d’après les débits.</p>' : ''}${d.originalId ? '<p>Avoir intégral relatif au document ' + esc(d.originalId) + '. Aucun remboursement réel.</p>' : ''}${l.giftExpiresAt ? '<p>Validité du bon : ' + new Date(l.giftExpiresAt).toLocaleDateString('fr-FR') + '.</p>' : ''}${s.extra ? '<p>' + esc(s.extra) + '</p>' : ''}${l.missing.length ? '<p class="billing-invoice-incomplete">Informations à compléter : ' + esc(l.missing.join(', ')) + '.</p>' : ''}<p class="fine">Paiement et email simulés. Document réservé aux tests, sans valeur comptable ou fiscale.</p></footer></article>`;
   }
   // Layout uses actual embedded-font widths. All untrusted PDF text stays hex-encoded.
-  function streams(doc, hex, fonts) {
+  function streams(doc, hex, fonts, live = false) {
     const d = hydrate(doc), l = d.legal, s = l.seller, b = l.buyer, t = l.tax, pages = []; let stream = '', y = 790;
     const cp = { '€': 128, '’': 146, '‘': 145, '“': 147, '”': 148, '–': 150, '—': 151, 'œ': 156, 'Œ': 140, '…': 133, '\u202f': 32, '\u00a0': 32 };
     const width = (v, size, bold) => [...String(v)].reduce((sum, c) => { const code = cp[c] ?? c.charCodeAt(0); return sum + ((fonts?.[bold ? 'bold' : 'regular']?.widths?.[code - 32] || 500) / 1000 * size); }, 0);
@@ -84,8 +85,8 @@
     const paragraph = (v, size = 10, bold = false, indent = 48, max = 499) => { for (const line of wrap(v, max, size, bold)) { if (y < 110) next(); text(line, indent, y, size, bold); y -= size + 4; } y -= 5; };
     text(s.tradeName || s.name || d.seller.name || 'Professionnelle', 48, y, 19, true, '.35 .016 .145'); y -= 28;
     paragraph(documentTitle(d), 25, true); paragraph(d.number, 11, true); paragraph('Date d’émission : ' + new Date(d.issuedAt).toLocaleDateString('fr-FR', { timeZone: 'Europe/Paris' }));
-    if((d.connectedTest||d.giftTest)&&l.paidAt)paragraph((d.type==='credit'?'Date du règlement d’origine : ':'Date de paiement : ')+new Date(l.paidAt.length===10?l.paidAt+'T12:00:00Z':l.paidAt).toLocaleDateString('fr-FR',{timeZone:'Europe/Paris'}));
-    rect(48, y - 24, 499, 24); text('DÉMONSTRATION · SANS VALEUR FISCALE', 58, y - 16, 10, true, '.35 .016 .145'); y -= 45;
+    if((live||d.connectedTest||d.giftTest)&&l.paidAt)paragraph((d.type==='credit'?'Date du règlement d’origine : ':'Date de paiement : ')+new Date(l.paidAt.length===10?l.paidAt+'T12:00:00Z':l.paidAt).toLocaleDateString('fr-FR',{timeZone:'Europe/Paris'}));
+    if(!live){rect(48, y - 24, 499, 24); text('DÉMONSTRATION · SANS VALEUR FISCALE', 58, y - 16, 10, true, '.35 .016 .145'); y -= 45;}
     const top = y;
     text('ÉMETTRICE', 48, y, 9, true); y -= 19;
     paragraph(sellerName(s) || d.seller.name, 10, true, 48, 230); paragraph(address(s) || 'Adresse professionnelle à compléter', 10, false, 48, 230); paragraph(s.email || d.seller.email, 10, false, 48, 230);
@@ -94,9 +95,9 @@
     const leftBottom = y; y = top; text('FACTURÉ À', 318, y, 9, true); y -= 19;
     paragraph(b.name, 10, true, 318, 229); paragraph(b.addressOpposed ? 'Adresse non communiquée à la demande de l’acheteur.' : address(b) || 'Adresse de facturation à compléter', 10, false, 318, 229); paragraph(b.email, 10, false, 318, 229); if (b.orderNumber) paragraph('Bon de commande : ' + b.orderNumber, 9, false, 318, 229);
     y = Math.min(y, leftBottom) - 12; rule(y + 6); y -= 12;
-    paragraph((d.kind === 'gift' ? 'Date d’achat du bon' : d.connectedTest?'Date prévue de la prestation':'Date de la prestation') + ' : ' + l.serviceDate + ' · Échéance : paiement comptant', 10); paragraph('Référence : ' + l.reference, 9);
+    paragraph((d.kind === 'gift' ? 'Date d’achat du bon' : live||d.connectedTest?'Date prévue de la prestation':'Date de la prestation') + ' : ' + l.serviceDate + ' · Échéance : paiement comptant', 10); paragraph('Référence : ' + l.reference, 9);
     if(d.connectedTest){paragraph('Montant de la prestation : '+euro(d.serviceTotalCents)+' ; règlements antérieurs pris en compte : '+euro(d.previousPaidCents)+'. Ce document porte uniquement sur '+euro(d.totalCents)+'.',9);}
-    if(d.bookingTest&&d.type!=='credit'&&d.reservationBalanceCents>0)paragraph('Reste à régler sur place pour cette réservation : '+euro(d.reservationBalanceCents)+'. Ce solde n’est pas encaissé ni facturé par ce document.',10,true);
+    if((live||d.bookingTest)&&d.type!=='credit'&&d.reservationBalanceCents>0)paragraph('Reste à régler sur place pour cette réservation : '+euro(d.reservationBalanceCents)+'. Ce solde n’est pas encaissé ni facturé par ce document.',10,true);
     if (y < 280) next();
     rect(48, y - 24, 499, 26, '.35 .016 .145'); text('Désignation', 58, y - 15, 9, true, '1 1 1'); text('Qté', 317, y - 15, 9, true, '1 1 1'); text(t.netCents === null ? 'Valeur' : 'P.U. HT', 350, y - 15, 9, true, '1 1 1'); text('TVA', 425, y - 15, 9, true, '1 1 1'); text('Total', 490, y - 15, 9, true, '1 1 1'); y -= 43;
     const rowY = y; paragraph((t.previouslyTaxedCents ? 'Complément : ' : '') + d.title, 11, true, 58, 247); if (d.kind === 'gift') { paragraph(l.coveredService, 10, false, 58, 247); if (l.recipient) paragraph('Pour ' + l.recipient, 9, false, 58, 247); }
@@ -104,16 +105,16 @@
     const total = (label, amount, large = false) => { if (y < 145) next(); text(label, 305, y, large ? 12 : 10, large); text(euro(amount), 476, y, large ? 13 : 11, true); y -= large ? 27 : 21; };
     y -= 12; if (t.netCents !== null) { total('Total HT' + (t.previouslyTaxedCents ? ' du complément' : ''), t.netCents); total('TVA' + (t.rate !== null ? ' ' + t.rate + ' %' : ''), t.vatCents); }
     total(t.netCents !== null ? 'Total TTC' : 'Montant du bon', amount(d), true);
-    if (d.giftCents && !t.previouslyTaxedCents) total('Réglé par bon cadeau', d.giftCents);
-    total(d.type === 'credit' ? 'Remboursement simulé' : 'Règlement simulé', d.paidCents); total('Net à payer', 0, true); y -= 8;
+    if (d.giftCents && !t.previouslyTaxedCents) total(live&&d.type==='credit'?'Bon cadeau recrédité':'Réglé par bon cadeau', d.giftCents);
+    if(!live||d.paidCents)total(live?(d.type==='credit'?'Remboursé par carte':'Réglé par carte'):d.type === 'credit' ? 'Remboursement simulé' : 'Règlement simulé', d.paidCents); total('Net à payer', 0, true); y -= 8;
     paragraph(t.mention, 9); paragraph(l.nature + '. ' + l.paymentTerms + ' ' + s.discount, 9);
     if (t.previouslyTaxedCents) paragraph('Montant initial de la prestation : ' + euro(d.totalCents) + '. Bon à usage unique déjà facturé lors de son émission : ' + euro(t.previouslyTaxedCents) + '. Le présent document porte uniquement sur le complément.', 9);
     if (s.vatOnDebits && s.taxRegime === 'taxed') paragraph('Option pour le paiement de la taxe d’après les débits.', 9);
     if (l.giftExpiresAt) paragraph('Validité du bon : ' + new Date(l.giftExpiresAt).toLocaleDateString('fr-FR'), 9);
-    if (d.originalId) paragraph('Avoir intégral relatif au document ' + d.originalId + '. Aucun remboursement réel.', 9);
+    if (d.originalId) paragraph('Avoir intégral relatif au document ' + d.originalId + (live?'.':'. Aucun remboursement réel.'), 9);
     if (s.extra) paragraph(s.extra, 9);
     if (l.missing.length) paragraph('Informations à compléter : ' + l.missing.join(', ') + '.', 9);
-    paragraph(d.giftTest||d.bookingTest?'Paiement Stripe de test. Document transmis par Naïtea, sans valeur comptable ou fiscale.':'Paiement et envoi simulés. Document réservé aux tests, sans valeur comptable ou fiscale.', 9);
+    if(!live)paragraph(d.giftTest||d.bookingTest?'Paiement Stripe de test. Document transmis par Naïtea, sans valeur comptable ou fiscale.':'Paiement et envoi simulés. Document réservé aux tests, sans valeur comptable ou fiscale.', 9);
     pages.push(stream); return pages;
   }
   return { seller, buyer, validIdentifier, missing, tax, snapshot, hydrate, amount, documentTitle, sellerName, address, preview, streams, FRANCHISE, MULTIPLE };

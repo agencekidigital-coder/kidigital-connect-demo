@@ -48,6 +48,8 @@ import {createFamilyBookingSettingsHandler,familyBookingSetupEnabled} from '../s
 import {createBookingConnectionCheckHandler} from '../server/booking-connection-check.mjs';
 import {createBookingEmailTestHandler} from '../server/booking-email-test.mjs';
 import {createFamilyNoticeHandler} from '../server/family-notice.mjs';
+import {recoverLiveCheckout,liveRequested} from '../server/live-checkout.mjs';
+import {scheduledLiveGifts} from '../server/live-payment-documents.mjs';
 import {scheduledFamilyMail,dispatchFamilyMail} from '../server/family-mail.mjs';
 import fontHandler from '../api/font.js';
 import {createWorkshopDescriptionHandler,workshopAIConfigured,serviceAIConfigured} from '../server/workshop-description.mjs';
@@ -344,7 +346,7 @@ async function route(request, env, ctx, pathname, setSchema) {
   if (pathname === '/api/deployment') {
     const persistence = env.NAITEA_AUTH_ENABLED === 'true' && env.NAITEA_WORKSHOPS_ENABLED === 'true' && !!publicConfig.readPublicConfig(env);
     const familyBeta=bookingConfig(env)?.mode==='family'&&url.origin===bookingConfig(env).origin;
-    return json({ ...capabilities, stripeLiveConnect:!!stripeLiveConfig(env)?.key,stripeLiveKeyStatus:stripeLiveConfig(env)?.keyStatus||'disabled',livePaymentSetup:!!stripeLiveConfig(env),familyStripeTest:!!stripeSandboxConfig(env),familyCheckoutTest:familyCheckoutEnabled(env),giftModelPublication:giftModelsConfigured(env),giftCheckoutTest:giftCheckoutEnabled(env),giftRedemptionTest:giftRedemptionEnabled(env), privacyWorkspace:privacyEnabled(env), privacyProfessionalPreparation:!privacyEnabled(env)&&privacyProfessionalPreparationEnabled(env), privacyAdministration:privacyEnabled(env)||privacyAdminPreparationEnabled(env), remoteAI:workshopAIConfigured(env)||serviceAIConfigured(env),workshopDescriptionAI:workshopAIConfigured(env),serviceDescriptionAI:serviceAIConfigured(env),googleCalendarConfigured:calendarConfigured(env),commit:buildInfo.commit, businessData:persistence?'account-business-data':'fictional-browser-only', preparationOnly: preparationOnly(env), professionalSetup: preparationOnly(env) && persistence && accessEnabled(env), servicePersistence: persistence, publicProfilePersistence: persistence, familyProfile:familyProfileEnabled(env), familyProfileReadOnly:familyProfileEnabled(env)&&!familyBeta, familyBookingSetup:familyBookingSetupEnabled(env),familyBeta, publicFamilyProfileConfigured:publicFamilyProfileConfigured(env), professionalDataExport:accountExportEnabled(env), privacyNoticeVersion:PRIVACY_VERSION, billingProfileSetup:billingSetupEnabled(env),
+    return json({ ...capabilities, stripeLiveConnect:!!stripeLiveConfig(env)?.key,stripeLiveKeyStatus:stripeLiveConfig(env)?.keyStatus||'disabled',livePaymentSetup:!!stripeLiveConfig(env),familyStripeTest:!!stripeSandboxConfig(env),liveFamilyCheckout:liveRequested(env),familyCheckoutTest:familyCheckoutEnabled(env),giftModelPublication:giftModelsConfigured(env),giftCheckoutTest:giftCheckoutEnabled(env),giftRedemptionTest:giftRedemptionEnabled(env), privacyWorkspace:privacyEnabled(env), privacyProfessionalPreparation:!privacyEnabled(env)&&privacyProfessionalPreparationEnabled(env), privacyAdministration:privacyEnabled(env)||privacyAdminPreparationEnabled(env), remoteAI:workshopAIConfigured(env)||serviceAIConfigured(env),workshopDescriptionAI:workshopAIConfigured(env),serviceDescriptionAI:serviceAIConfigured(env),googleCalendarConfigured:calendarConfigured(env),commit:buildInfo.commit, businessData:persistence?'account-business-data':'fictional-browser-only', preparationOnly: preparationOnly(env), professionalSetup: preparationOnly(env) && persistence && accessEnabled(env), servicePersistence: persistence, publicProfilePersistence: persistence, familyProfile:familyProfileEnabled(env), familyProfileReadOnly:familyProfileEnabled(env)&&!familyBeta, familyBookingSetup:familyBookingSetupEnabled(env),familyBeta, publicFamilyProfileConfigured:publicFamilyProfileConfigured(env), professionalDataExport:accountExportEnabled(env), privacyNoticeVersion:PRIVACY_VERSION, billingProfileSetup:billingSetupEnabled(env),
       cohortAccess:accessEnabled(env), testInvoicesAvailable:checkoutEnabled(env)&&url.origin===bookingConfig(env)?.origin, testInvoicesConfigured:testInvoicesEnabled(env)&&url.origin===bookingConfig(env)?.origin, manualReceiptsConfigured:manualReceiptsEnabled(env)&&url.origin===bookingConfig(env)?.origin, workshopCheckoutConfigured:checkoutEnabled(env)&&url.origin===bookingConfig(env)?.origin, realBookings: !!bookingConfig(env) && url.origin===bookingConfig(env).origin, workshopPublication: (!preparationOnly(env)||familyProfileEnabled(env)) && env.NAITEA_PUBLICATION_ENABLED === 'true' && persistence, workshopPersistence: persistence, accountProfile: env.NAITEA_AUTH_ENABLED === 'true' && env.NAITEA_PROFILE_ENABLED === 'true' && !!publicConfig.readPublicConfig(env) });
   }
   if (pathname === '/api/public-config') {
@@ -431,6 +433,10 @@ export default {
     });
   },
   async scheduled(_event,env,ctx){ctx.waitUntil(scheduledFamilyMail(env));ctx.waitUntil(scheduledCalendarSync(env));ctx.waitUntil(scheduledPrivacy(env));
+    if(liveRequested(env)){
+      ctx.waitUntil(recoverLiveCheckout(env).catch(()=>console.error('Live checkout reconciliation unavailable')));
+      ctx.waitUntil(scheduledLiveGifts(env).catch(()=>console.error('Live gift mail unavailable')));
+    }
     ctx.waitUntil(checkStripeEnvironment(env,buildInfo,_event?.scheduledTime));
     ctx.waitUntil(runIndexNow(env, buildInfo).then(result => {
       if (result?.verified || result?.deferred) console.info('IndexNow', result);

@@ -1,3 +1,4 @@
+import {liveAttachment} from './live-payment-documents.mjs';
 import {bookingConfig} from './booking-config.mjs';
 import {familyRPC,UUID,validFamilyPolicy} from './family-booking-tools.mjs';
 import {esc} from './public-workshop.mjs';
@@ -20,6 +21,15 @@ export async function dispatchFamilyMail({config,fetchImpl=globalThis.fetch,owne
     const text='Votre professionnelle : '+policy.controller_name+' · '+policy.contact_email+'\nAnnulation et report : '+policy.cancellation+(policy.cancellation_url?'\n'+policy.cancellation_url:'')+'\nVos données et vos droits : '+notice;
     const footer='<p style="padding:16px;color:#590425;font:14px/22px Arial,sans-serif">'+esc(text).replace(/\n/g,'<br>')+'</p>';
     m.htmlContent=m.htmlContent.replace('</body>',footer+'</body>');m.textContent+='\n\n'+text;
+   }
+   if(job.model.live_order&&job.event_kind!=='video_ready'){
+    const a=await liveAttachment(config,fetchImpl,job.professional_id,job.model.live_order,job.event_kind,job.email);
+    if(!a)throw Error('Missing document');
+    m.attachment=[a.file];
+    if(job.event_kind==='cancelled')m.subject=a.lines.some(line=>line.includes('remboursé'))?'Naïtea — remboursement de votre réservation':'Naïtea — annulation et recrédit de votre bon cadeau';
+    const note=[...a.lines,a.label+' en pièce jointe'].join('\n');
+    m.htmlContent=m.htmlContent.replace('</body>','<p style="padding:16px;color:#590425;font:16px/24px Arial,sans-serif">'+esc(note).replace(/\n/g,'<br>')+'</p></body>');
+    m.textContent+='\n\n'+note;
    }
    const response=await fetchImpl('https://api.brevo.com/v3/smtp/email',{method:'POST',redirect:'manual',signal:AbortSignal.timeout(8000),headers:{'api-key':config.brevo,'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({sender:{name:'Naïtea',email:config.sender},to:[{email:job.email}],...(typeof job.reply_to==='string'&&job.reply_to.length<=254&&EMAIL.test(job.reply_to)?{replyTo:{email:job.reply_to}}:{}),headers:{idempotencyKey:job.id},...m})});
    if(response.ok){state='accepted';response.body?.cancel().catch(()=>{});}

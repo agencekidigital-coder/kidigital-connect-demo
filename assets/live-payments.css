@@ -10,3 +10,10 @@
 .live-summary li::before{content:'';flex:none;width:16px;height:16px;box-sizing:border-box;border-radius:50%;border:2px solid #ac7553}
 .live-summary li[data-ready=true]::before{background:#38624e url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 8l3 3 5-6' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/16px no-repeat;border:0}
 @media(max-width:680px){.live-summary{padding:20px}.live-summary ul{grid-template-columns:1fr;gap:10px}}
+#liveSalesList article{border-top:1px solid #dfc7b5;padding:20px 0;overflow-wrap:anywhere}
+#liveSalesList h3{margin:8px 0}
+#liveSalesList small{color:#76525c}
+#liveSalesList article div{display:flex;flex-wrap:wrap;gap:10px}
+#liveSalesList .tester-button{background:#fffaf2;color:#590425;border:1px solid currentColor;font-size:16px}
+#liveSalesList .tester-button:hover{background:#f4e3d8}
+#liveSalesNotice{min-height:1.5em}

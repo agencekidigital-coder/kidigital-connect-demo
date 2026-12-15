@@ -33,10 +33,11 @@
     return { id: 'billing-' + doc.id, invoiceId: doc.id, to: doc.buyer.email, subject: Legal.documentTitle(doc) + ' ' + doc.number, body: `Bonjour ${doc.buyer.name},\n\nVotre ${doc.type === 'credit' ? 'avoir' : 'document d’achat'} de démonstration ${doc.number} pour « ${doc.title} » est préparé.\nMontant du document fictif : ${euro(Legal.amount(doc))}.\n\nLe PDF est disponible dans Facturation et dans la confirmation d’achat. Ce document est sans valeur fiscale. Aucun débit, remboursement ni email réel.\n\n${doc.seller.name}`, attachments: [{ name: doc.number + '.pdf', type: 'application/pdf', documentId: doc.id }], status: 'Préparé, non envoyé', date: doc.issuedAt };
   }
   // Hex-encoded WinAnsi text keeps user input out of PDF operators.
-  function pdfBytes(doc, fonts = globalThis.NaiteaBillingFonts) {
+  function pdfBytes(doc, fonts = globalThis.NaiteaBillingFonts, issued = false) {
+    const live = issued === true && doc.legal?.live === true && !doc.giftTest && !doc.connectedTest && !doc.bookingTest;
     const cp = { '€': 128, '’': 146, '‘': 145, '“': 147, '”': 148, '–': 150, '—': 151, 'œ': 156, 'Œ': 140, '…': 133, '\u202f': 32, '\u00a0': 32 };
     const hex = value => Array.from(String(value)).map(c => (cp[c] ?? (c.charCodeAt(0) <= 255 ? c.charCodeAt(0) : 63)).toString(16).padStart(2, '0')).join('');
-    const streams = Legal.streams(doc, hex, fonts);
+    const streams = Legal.streams(doc, hex, fonts, live);
     const objects = [
       '<< /Type /Catalog /Pages 2 0 R >>',
       `<< /Type /Pages /Kids [${streams.map((_, i) => (5 + i * 2) + ' 0 R').join(' ')}] /Count ${streams.length} >>`,
@@ -44,7 +45,7 @@
       '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>',
     ];
     streams.forEach((content, i) => {
-      content += `BT /F1 9 Tf 1 0 0 1 48 65 Tm <${hex(doc.number + ' · Page ' + (i + 1) + '/' + streams.length + ' · Démonstration, sans valeur fiscale')}> Tj ET\n`;
+      content += `BT /F1 9 Tf 1 0 0 1 48 65 Tm <${hex(doc.number + ' · Page ' + (i + 1) + '/' + streams.length + (live ? '' : ' · Démonstration, sans valeur fiscale'))}> Tj ET\n`;
       objects.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${6 + i * 2} 0 R >>`);
       objects.push('<< /Length ' + content.length + ' >>\nstream\n' + content + 'endstream');
     });

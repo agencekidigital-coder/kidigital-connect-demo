@@ -1,3 +1,4 @@
+import {liveRequested,liveContext,startLiveCheckout,lookupLive,liveCheckoutConfig} from './live-checkout.mjs';
 import {stripeSandboxConfig} from './stripe-sandbox-config.mjs';
 import {bookingConfig} from './booking-config.mjs';
 import {familyRPC,UUID,HEX} from './family-booking-tools.mjs';
@@ -27,10 +28,13 @@ export async function accountReady(env,fetchImpl,account){
  if(a?.id!==account||a.livemode!==false||a.dashboard!=='full'||a.defaults?.responsibilities?.fees_collector!=='stripe'||a.defaults?.responsibilities?.losses_collector!=='stripe'||a.configuration?.merchant?.capabilities?.card_payments?.status!=='active')throw Error('Stripe account not ready');
 }
 export async function familyCheckoutContext(env,fetchImpl,kind,link){
+ if(liveRequested(env))return liveContext(env,fetchImpl,kind,link);
  if(!familyCheckoutEnabled(env))return null;const c=configFor(env),value=await familyRPC(c,fetchImpl)('naitea_family_checkout_context',{p_kind:kind,p_link:link});
  if(value===null)return null;if(!UUID.test(value?.owner||'')||!UUID.test(value.offer||'')||!ACCOUNT.test(value.account||'')||typeof value.recipient!=='string'||!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(value.recipient))throw Error('Invalid checkout context');return value;
 }
-export function familyCheckoutFields(){return '<label class="naitea-booking-consent"><input type="checkbox" name="payment_test_ack" value="yes" required> Je teste ce parcours avec une carte Stripe de test et l’adresse de connexion de la professionnelle. Aucun argent réel ne sera débité ; cette réservation de test occupera le créneau ou les places jusqu’à son annulation.</label>';}
+export function familyCheckoutFields(context){
+ if(context?.live)return '<label class="naitea-booking-consent"><input type="checkbox" name="payment_live_ack" value="yes" required> Je confirme ma réservation et le montant à régler selon le mode de paiement choisi.</label>';
+ return '<label class="naitea-booking-consent"><input type="checkbox" name="payment_test_ack" value="yes" required> Je teste ce parcours avec une carte Stripe de test et l’adresse de connexion de la professionnelle. Aucun argent réel ne sera débité ; cette réservation de test occupera le créneau ou les places jusqu’à son annulation.</label>';}
 export function familyCheckoutBillingFields(context){return context?.invoice===true?reservationBillingFields().replace('<fieldset','<fieldset data-family-billing'):'';}
 export async function familyCheckoutToken(secret,kind,offer,request){
  if(!['appointment','workshop'].includes(kind)||!UUID.test(offer)||!UUID.test(request))throw Error('Invalid return token input');
@@ -89,6 +93,18 @@ async function recover(c,env,db,fetchImpl,row,{expire=false,now=Date.now()}={}){
  return{row,url:session.status==='open'&&session.payment_status==='unpaid'?safeCheckoutURL(session.url):null};
 }
 export async function startFamilyCheckout({env,fetchImpl=globalThis.fetch,kind,input,context}){
+ if(liveRequested(env)){
+  if(!context?.live||input.testAck||!input.liveAck)return page(409,'Vérifiez votre réservation','Rouvrez la fiche et confirmez votre choix de règlement.');
+  const {testAck,...order}=input;
+  try{
+   const result=await startLiveCheckout(env,fetchImpl,kind,context,order);
+   if(result.error){
+    const reason={FULL:'Ce créneau ou ces places viennent d’être réservés.',GIFT_UNAVAILABLE:'Le bon est indisponible ou déjà utilisé.',GIFT_CHANGED:'Le solde du bon a changé. Appliquez-le à nouveau.',GIFT_SMALL_BALANCE:'Pour un complément inférieur à 0,50 €, choisissez le paiement sur place.',CHANGED:'Le tarif a changé. Rouvrez la fiche.',ALREADY_REQUESTED:'Vérifiez votre première réservation avant de réessayer.'};
+    return page(409,'Réservation non confirmée',reason[result.error]||'Ces conditions ne sont plus disponibles. Rouvrez la fiche.');
+   }
+   return new Response(null,{status:303,headers:{Location:result.url||result.tracking,'Cache-Control':'private, no-store','Referrer-Policy':'no-referrer'}});
+  }catch{return page(503,'Vérification en cours','Vérifiez votre réservation avec la professionnelle avant de recommencer.');}
+ }
  if(!familyCheckoutEnabled(env)||!context)return page(423,'Paiement non ouvert','Le paiement en ligne de test n’est pas ouvert pour cette offre.');
  if(input.testAck!==true||input.email!==context.recipient)return page(403,'Parcours de test','Utilisez l’adresse de connexion confirmée de la professionnelle et une carte Stripe de test. Aucune réservation n’a été créée.');
  const c=configFor(env),db=familyRPC(c,fetchImpl),token=await familyCheckoutToken(c.webhook,kind,input.offer,input.request);let row;
@@ -121,7 +137,34 @@ function renderTracking(row,token){
  const mailStatus=row.state==='paid'&&!row.gift_cancelled&&!row.review_required&&row.refund_status!=='succeeded'?'<p>'+({accepted:'La confirmation a été acceptée par le service d’envoi. Vérifiez votre boîte e-mail.',waiting:'La confirmation par e-mail est en préparation.',sending:'La confirmation par e-mail est à vérifier.',uncertain:'L’envoi de l’e-mail reste à vérifier. Aucun second envoi automatique.',failed:'La confirmation par e-mail n’a pas pu être envoyée.'}[row.mail_state]||'')+'</p>':'';
  return page(200,title,message,recap+mailStatus+actions+backLink(row));
 }
+async function liveReturn(request,env,fetchImpl){
+ const u=new URL(request.url),q=u.searchParams,c=liveCheckoutConfig(env);
+ const token=q.get('commande'),kind=q.get('type');
+ if(!c||u.origin!==c.origin||!HEX.test(token||'')||!['appointment','workshop'].includes(kind)||q.size!==2||!['GET','POST'].includes(request.method))
+  return page(404,'Suivi indisponible','Vérifiez le lien reçu.');
+ try{
+  let action='view';
+  if(request.method==='POST'){
+   if(request.headers.get('origin')!==u.origin||request.headers.get('sec-fetch-site')==='cross-site'||!request.headers.get('content-type')?.startsWith('application/x-www-form-urlencoded'))return page(403,'Opération refusée','Rouvrez le lien de suivi.');
+   action=new URLSearchParams(new TextDecoder().decode(await bytes(request,256))).get('operation');
+   if(!['resume','abandon'].includes(action))return page(400,'Choix invalide','Revenez au suivi.');
+  }
+  const result=await lookupLive(env,fetchImpl,kind,token,action);
+  if(!result)return page(404,'Suivi introuvable','Vérifiez le lien reçu.');
+  if(result.url)return new Response(null,{status:303,headers:{Location:result.url,'Cache-Control':'private, no-store','Referrer-Policy':'no-referrer'}});
+  const o=result.order,review=o.review_required||o.refund_pending||o.refundRequested&&!o.cancelled;
+  const title=review?'Règlement à vérifier':o.cancelled?'Réservation annulée':o.fulfilled?'Réservation confirmée':'Confirmation en attente';
+  const date=new Intl.DateTimeFormat('fr-FR',{dateStyle:'long',timeStyle:'short',timeZone:'Europe/Paris'}).format(new Date(o.starts_at));
+  const balance=o.total_cents-o.gift_cents-o.amount_cents;
+  const info=review?'Contactez la professionnelle avant tout nouveau paiement.':o.cancelled?
+   (o.refunded_cents?'Remboursement confirmé de '+money(o.refunded_cents)+'. ':'')+(o.gift_cents?'La somme réservée sur le bon a été libérée.':''):
+   o.fulfilled?'Un récapitulatif de votre réservation vous sera envoyé par e-mail.':'La réservation sera confirmée après vérification par Stripe. Si vous avez payé, actualisez ce suivi sans repayer.';
+  const buttons=!review&&!o.cancelled&&!o.fulfilled?'<p><a class="btn" href="'+esc(u.pathname+u.search)+'">Actualiser le suivi</a></p>'+(o.state==='pending'&&o.session_id?'<form method="post"><button class="btn" name="operation" value="resume">Reprendre le paiement</button> <button class="btn secondary" name="operation" value="abandon">Annuler cette demande</button></form>':''):'';
+  return page(200,title,info,'<h2>'+esc(o.title)+'</h2><p>'+esc(date)+' · '+esc(money(o.total_cents))+'</p>'+(!o.cancelled?'<p>'+(o.gift_cents?'Bon cadeau · '+money(o.gift_cents)+'<br>':'')+(o.amount_cents?'Carte bancaire · '+money(o.amount_cents)+'<br>':'')+'Solde sur place · '+money(balance)+'</p>':'')+buttons);
+ }catch{return page(503,'Vérification en cours','Actualisez cette page avant toute nouvelle tentative.');}
+}
 export function createFamilyCheckoutReturnHandler({fetchImpl=globalThis.fetch,now=Date.now}={}){return async(request,env)=>{
+ if(new URL(request.url).searchParams.has('commande'))return liveReturn(request,env,fetchImpl);
  const c=configFor(env),url=new URL(request.url);if(!c||!c.webhook||url.origin!==c.origin)return page(423,'Suivi indisponible','Le suivi des paiements de test n’est pas disponible.');
  const token=url.searchParams.get('t');if(!HEX.test(token||'')||url.searchParams.getAll('t').length!==1||[...url.searchParams.keys()].some(k=>!['t','cancel'].includes(k))||url.searchParams.getAll('cancel').length>1||!['GET','POST'].includes(request.method))return page(400,'Lien de suivi invalide','Reprenez le lien de suivi de votre réservation.');
  if(request.method==='POST'&&(request.headers.get('origin')!==url.origin||request.headers.get('sec-fetch-site')==='cross-site'||(request.headers.get('content-type')||'').split(';')[0].trim()!=='application/x-www-form-urlencoded'))return page(403,'Opération refusée','Rouvrez le suivi depuis son lien.');
