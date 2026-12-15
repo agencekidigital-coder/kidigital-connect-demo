@@ -1,3 +1,7 @@
+import {liveCheckoutConfig,liveRequested} from './live-checkout.mjs';
+import {stripeSandboxConfig} from './stripe-sandbox-config.mjs';
+import {familyCheckoutEnabled} from './family-checkout.mjs';
+import {giftCheckoutEnabled} from './gift-checkout.mjs';
 import {bookingConfig} from './booking-config.mjs';
 import {checkoutEnabled,readJSON} from './workshop-checkout.mjs';
 import {declaredBalance,manualTargetFields} from './manual-balance.mjs';
@@ -45,11 +49,51 @@ function notification(row,kind,owner){
   };
 }
 
+// Use the member's session for both identity checks. No service credentials,
+// Stripe calls, customer details or bearer links are needed to render the bell.
+async function familyFeed(c,env,fetchImpl,authorization,owner,live){
+  const flags={p_live:live,p_bookings:!live&&familyCheckoutEnabled(env),p_gifts:!live&&giftCheckoutEnabled(env)};
+  const response=await fetchImpl(c.url+'/rest/v1/rpc/naitea_my_payment_notifications',{
+    method:'POST',redirect:'manual',signal:AbortSignal.timeout(10000),body:JSON.stringify(flags),
+    headers:{apikey:c.publishableKey,Authorization:authorization,Accept:'application/json','Content-Type':'application/json'}
+  });
+  if(!response.ok){
+    if(response.status===401||response.status===403){
+      response.body?.cancel().catch(()=>{});
+      return fail(response.status,'AUTH_REQUIRED');
+    }
+    response.body?.cancel().catch(()=>{});
+    throw Error('Notifications unavailable');
+  }
+  const data=await readJSON(response,262144),mode=live?'live':'test';
+  if(data?.ownerId!==owner||data.mode!==mode||!Array.isArray(data.notifications)||data.notifications.length>LIMIT+1)throw Error('Invalid feed');
+  const kinds=live?['appointment','workshop','gift']:['trial',...(flags.p_bookings?['appointment','workshop']:[]),...(flags.p_gifts?['gift']:[])];
+  const seen=new Set(),notifications=[];
+  for(const row of data.notifications){
+    const kind=row?.kind,bookingId=row?.bookingId;
+    if(!kinds.includes(kind)||typeof bookingId!=='string'||!UUID.test(bookingId)
+      ||!cents(row.amountCents)||row.amountCents<50||!cents(row.balanceDueCents)
+      ||typeof row.isDeposit!=='boolean'||typeof row.refunded!=='boolean'
+      ||((kind==='gift'||row.refunded)&&(row.balanceDueCents!==0||row.isDeposit)))throw Error('Invalid settlement');
+    const key=kind+':'+bookingId;
+    if(seen.has(key))throw Error('Conflicting payment');
+    seen.add(key);
+    const id=(live?'live:':'')+(row.refunded?'refund:':'')+key;
+    notifications.push({id,kind,bookingId,title:title(row.title),amountCents:row.amountCents,
+      balanceDueCents:row.balanceDueCents,isDeposit:row.isDeposit,refunded:row.refunded,
+      occurredAt:date(row.occurredAt),startsAt:kind==='gift'?null:date(row.startsAt)});
+  }
+  return reply(200,{ownerId:owner,mode,notifications:notifications.slice(0,LIMIT),hasMore:notifications.length>LIMIT});
+}
+
 export function createPaymentNotificationsHandler({fetchImpl=globalThis.fetch}={}){
   return async(request,env={})=>{
     if(request.method!=='GET')return reply(405,{error:'METHOD_NOT_ALLOWED'},{Allow:'GET'});
     const c=bookingConfig(env),url=new URL(request.url);
-    if(!c||!checkoutEnabled(env)||url.origin!==c.origin)return fail(423,'PAYMENT_NOTIFICATIONS_DISABLED');
+    const live=liveRequested(env);
+    const family=c?.mode==='family'&&(live||env.NAITEA_FAMILY_STRIPE_TEST_ENABLED==='true');
+    const enabled=live?!!liveCheckoutConfig(env):family?!!stripeSandboxConfig(env)?.webhook:checkoutEnabled(env);
+    if(!c||!enabled||url.origin!==c.origin)return fail(423,'PAYMENT_NOTIFICATIONS_DISABLED');
     // No caller-supplied owner, payment ID, URL or database filter is accepted.
     if(url.search)return fail(400,'INVALID_REQUEST');
     const origin=request.headers.get('origin');
@@ -68,6 +112,7 @@ export function createPaymentNotificationsHandler({fetchImpl=globalThis.fetch}={
       const user=await readJSON(authResponse,65536);
       if(!object(user)||!UUID.test(user.id||'')||user.is_anonymous===true)return fail(401,'AUTH_REQUIRED');
       const owner=user.id;
+      if(family)return await familyFeed(c,env,fetchImpl,'Bearer '+match[1],owner,live);
       const read=async(table,select,ownerPath,idColumn)=>{
         const target=new URL('/rest/v1/'+table,c.url);
         const params={select,state:'eq.paid',settled_at:'not.is.null',[ownerPath]:'eq.'+owner,order:'settled_at.desc,'+idColumn+'.asc',limit:String(LIMIT+1)};

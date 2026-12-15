@@ -75,6 +75,8 @@ test('gift balance, expired hold release, on-site complement and cancellation wi
  }finally{await f.db.close()}
 });
 
+import {createPaymentNotificationsHandler} from '../server/payment-notifications.mjs';
+import Notifications from '../assets/pro-notifications.js';
 import {createGiftCheckoutHandler} from '../server/gift-checkout.mjs';
 import {createBookingHandler} from '../server/bookings.mjs';
 import {createPublicAppointmentHandler} from '../server/public-appointments.mjs';
@@ -337,4 +339,31 @@ test('native PostgreSQL serializes competing redemptions of a live gift',async t
   assert.equal(await f.value("select count(*)::int r from public.naitea_appointments where status='confirmed'"),1);
   assert.equal((await f.rpc('gift',{code})).balanceCents,0);
  }finally{await Promise.all(clients.map(c=>c.end()));await f.db.close()}
+});
+
+test('live bell never includes trial payments, unsettled orders or gift-only redemptions',async()=>{
+ const f=await setup();
+ try{
+  const {env,fetchImpl}=mock(f);
+  const handler=createPaymentNotificationsHandler({fetchImpl});
+  const get=async(token='a.a.a')=>{
+   const r=await handler(new Request(origin+'/api/payment-notifications',{headers:{Authorization:'Bearer '+token}}),env);
+   assert.equal(r.status,200,errors(f));
+   const data=await r.json();assert.equal(data.mode,'live');
+   assert.doesNotMatch(JSON.stringify(data),/cs_live_|acct_|pi_|NTA-|example\.test/);
+   return Notifications.validatePayload(data,token==='a.a.a'?A:B).notifications;
+  };
+  const buy=await f.hold(f.draft('gift'));assert.deepEqual(await get(),[]);
+  await f.pay(buy);
+  const code=await f.value('select gift_code r from naitea_live_payments_private.sales where id=$1',[buy.id]);
+  const booking=await f.hold(f.draft('appointment',{giftCode:code,giftMethod:'onsite',giftExpected:6000}));
+  const single=await get();
+  assert.deepEqual(single.map(x=>x.id),['live:gift:'+buy.id]);
+  assert.deepEqual(await get('b.b.b'),[]);
+  await f.rpc('refund',{owner:A,id:booking.id,amount:0});
+  await f.pay(buy,'refund');
+  const refunded=await get();assert.equal(refunded.length,1);
+  assert.deepEqual(Notifications.readIdentifiers([refunded[0].id]),['live:refund:gift:'+buy.id]);
+  assert.equal(refunded[0].refunded,true);
+ }finally{await f.db.close()}
 });
