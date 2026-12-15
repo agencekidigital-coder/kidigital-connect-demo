@@ -109,3 +109,14 @@ Après vérification de la plateforme, le Worker crée une session Stripe Checko
 - Si la réception manque, consulter les livraisons de la destination Connect de production et le diagnostic privé (`failed_stage`, `http_status`, `stripe_reference`) avant toute intervention. Ne pas relancer à l’aveugle.
 
 Ce contrôle ne valide aucun débit ni aucun remboursement. Les réglages d’encaissement restent inchangés.
+
+## Vérifier un lien Checkout existant
+
+Pour une commande bloquée avant l’ouverture de Stripe, vérifier d’abord que la session est déjà enregistrée. Un opérateur peut inscrire uniquement l’identifiant de la commande concernée dans `naitea_live_payments_private.checkout_checks`. Le site ne propose aucune action publique pour demander ce contrôle.
+
+Pendant les vingt premières minutes suivant la construction du Worker de production, le minuteur lit au plus une demande par minute. La demande doit dater de moins de dix minutes et la commande doit toujours être en attente, sans paiement identifié ni vérification manuelle. Le serveur interroge Stripe en lecture seule et contrôle la session, le compte, le montant et la destination. Il ne visite pas le lien, ne crée aucune session et ne modifie aucune vente.
+
+- Les résultats `ready` et `ready_opaque` indiquent un lien Stripe utilisable au moment de la lecture. Le second indique que son chemin ne commence pas par l’ancien préfixe suivi de l’identifiant de session. Le lien doit rester intact, y compris sa partie après le dièse.
+- Un résultat différent appelle une vérification avant toute nouvelle commande. Une demande en cours ou sans résultat ne prouve aucun débit. Les notifications signées restent indispensables pour confirmer les paiements.
+
+Le diagnostic conserve la référence interne de la commande, des horodatages et un résultat prédéfini. Ne pas copier de lien privé, d’adresse électronique ou de clé dans les journaux.

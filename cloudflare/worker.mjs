@@ -49,7 +49,7 @@ import {createFamilyBookingSettingsHandler,familyBookingSetupEnabled} from '../s
 import {createBookingConnectionCheckHandler} from '../server/booking-connection-check.mjs';
 import {createBookingEmailTestHandler} from '../server/booking-email-test.mjs';
 import {createFamilyNoticeHandler} from '../server/family-notice.mjs';
-import {recoverLiveCheckout,liveRequested,liveForKind} from '../server/live-checkout.mjs';
+import {recoverLiveCheckout,checkLiveCheckoutLink,liveRequested,liveForKind} from '../server/live-checkout.mjs';
 import {scheduledLiveGifts} from '../server/live-payment-documents.mjs';
 import {scheduledFamilyMail,dispatchFamilyMail} from '../server/family-mail.mjs';
 import fontHandler from '../api/font.js';
@@ -435,6 +435,7 @@ export default {
   },
   async scheduled(_event,env,ctx){ctx.waitUntil(scheduledFamilyMail(env));ctx.waitUntil(scheduledCalendarSync(env));ctx.waitUntil(scheduledPrivacy(env));
     if(liveRequested(env)){
+      ctx.waitUntil(checkLiveCheckoutLink(env,buildInfo,_event?.scheduledTime).catch(()=>console.error('Checkout link check unavailable')));
       ctx.waitUntil(recoverLiveCheckout(env).catch(()=>console.error('Live checkout reconciliation unavailable')));
       ctx.waitUntil(scheduledLiveGifts(env).catch(()=>console.error('Live gift mail unavailable')));
     }

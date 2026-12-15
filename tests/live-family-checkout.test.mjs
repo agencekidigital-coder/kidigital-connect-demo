@@ -87,7 +87,7 @@ import {scheduledLiveGifts} from '../server/live-payment-documents.mjs';
 import {scheduledFamilyMail} from '../server/family-mail.mjs';
 import {LIVE_ORDER_KIND} from '../server/live-payment-event.mjs';
 import {createRequire} from 'node:module';
-import {liveCheckoutConfig,liveContext,startLiveCheckout,recoverLiveCheckout} from '../server/live-checkout.mjs';
+import {liveCheckoutConfig,liveContext,startLiveCheckout,recoverLiveCheckout,checkLiveCheckoutLink} from '../server/live-checkout.mjs';
 
 // All third parties are intercepted. The test only talks to its private SQL fixture.
 function mock(f,{rejectCheckout=false}={}){
@@ -121,7 +121,7 @@ function mock(f,{rejectCheckout=false}={}){
     assert.equal(p.get('metadata[naitea_kind]'),LIVE_ORDER_KIND);
     const s={id,object:'checkout.session',status:'open',payment_status:'unpaid',payment_intent:null,mode:'payment',livemode:true,
      amount_total:Number(p.get('line_items[0][price_data][unit_amount]')),currency:'eur',client_reference_id:ref,
-     metadata:{naitea_order_id:ref,naitea_kind:LIVE_ORDER_KIND},url:'https://checkout.stripe.com/c/pay/'+id};
+     metadata:{naitea_order_id:ref,naitea_kind:LIVE_ORDER_KIND},url:'https://checkout.stripe.com/c/pay/opaque'+(sessions.length+1)+'?lang=fr#stripe%2Bdata'};
     sessions.push(s);return Response.json(s);
    }
    assert.equal(path,'/v1/refunds');
@@ -174,6 +174,8 @@ test('real gift routes with simulated Stripe, signed events, private receipt, PD
   const read=async()=> (await gift(null,token)).json();
   const pending=await read();
   assert.equal(pending.gift,null);assert.equal(pending.canManageCheckout,true);assert.equal(pending.missingSession,false);
+  assert.equal((await (await gift({action:'resume'},token)).json()).url,s.url);
+  assert.equal(posts.length,1);
   await send(s);await send(s);
   const receipt=await read();assert.match(receipt.gift.code,/^NTA-/);assert.equal(receipt.gift.recipient,body.recipient);
   assert.equal((await (await gift({action:'redemption',link:null,code:receipt.gift.code})).json()).balanceCents,6000);
@@ -205,6 +207,8 @@ for(const kind of ['appointment','workshop'])test('family form, direct checkout,
   assert.equal(r.headers.get('Location'),s.url);
   const tracking=async()=> (await createFamilyCheckoutReturnHandler({fetchImpl})(new Request(url),env)).text();
   assert.match(await tracking(),/Confirmation en attente/);
+  const resume=await createFamilyCheckoutReturnHandler({fetchImpl})(new Request(url,{method:'POST',headers:{Origin:origin},body:new URLSearchParams({operation:'resume'})}),env);
+  assert.equal(resume.status,303);assert.equal(resume.headers.get('Location'),s.url);assert.equal(posts.length,1);
   await send(s);assert.match(await tracking(),/Réservation confirmée/);
   const flush=()=>scheduledFamilyMail(env,{fetchImpl});
   await flush();assert.equal(mails.length,1,errors(f));assert.equal(mails[0].to[0].email,'parent@example.test');
@@ -297,6 +301,57 @@ test('live publication and family booking links do not require a Stripe test acc
    assert.deepEqual(permissions,{own:true,foreign:false});
    await db.query('update public.naitea_workshops set title=title where id=$1',[WORKSHOP]);
   });
+ }finally{await f.db.close()}
+});
+
+test('resume requires a trusted Stripe origin, the exact recorded session and an open unpaid order',async()=>{
+ const f=await setup();
+ try{
+  const {gift,sessions,posts}=mock(f);
+  const start=await (await gift(f.input({amount:6000,privacy:'gift-live-v1',billing:address,email:'parent@example.test',test:false}))).json();
+  const token=new URL(start.tracking,origin).searchParams.get('suivi');
+  const resume=async()=> (await gift({action:'resume'},token)).json();
+  const s=sessions[0],id=s.id;
+  for(const url of ['https://checkout.stripe.com.evil.example/pay','https://checkout.stripe.com@evil.example/pay',
+    'https://user@checkout.stripe.com/pay','http://checkout.stripe.com/pay','https://checkout.stripe.com:8080/pay',
+    'blob:https://checkout.stripe.com/fake','javascript:void(0)','/relative','',null]){
+   s.url=url;assert.equal((await resume()).url,undefined);
+  }
+  s.url='https://checkout.stripe.com/pay/'+id+'#fragment';
+  assert.equal((await resume()).url,s.url);
+  s.url='https://checkout.stripe.com/c/pay/'+id;
+  assert.equal((await resume()).url,s.url);
+  s.amount_total++;assert.equal((await resume()).url,undefined);s.amount_total--;
+  s.status='expired';assert.equal((await resume()).url,undefined);
+  s.status='open';s.payment_status='paid';assert.equal((await resume()).url,undefined);
+  s.payment_status='unpaid';s.id='cs_live_Elsewhere';assert.equal((await resume()).url,undefined);
+  assert.equal(posts.length,1);
+ }finally{await f.db.close()}
+});
+
+test('one operator check only reads the bound session and stores a verdict without a checkout URL',async()=>{
+ const f=await setup();
+ try{
+  const {env,fetchImpl,submit,sessions,posts}=mock(f);
+  await submit('appointment');const s=sessions[0],id=s.client_reference_id;
+  const reads=[],run=(age=0)=>checkLiveCheckoutLink(env,{builtAt:1000},1000+age,async(url,opts)=>{
+   if(new URL(url).hostname==='api.stripe.com')reads.push([opts.method,new URL(url).pathname]);
+   return fetchImpl(url,opts);
+  });
+  for(const role of ['anon','authenticated']){
+   assert.equal(await f.value("select has_function_privilege($1,'public.naitea_live_checkout_check(uuid,text)','execute') r",[role]),false);
+  }
+  assert.equal(await f.value("select has_table_privilege('service_role','naitea_live_payments_private.checkout_checks','insert') r"),false);
+  await run();assert.equal(reads.length,0);
+  await f.q('insert into naitea_live_payments_private.checkout_checks(order_id) values($1)',[id]);
+  await run(21*60_000);assert.equal(reads.length,0);
+  await run();await run();
+  assert.deepEqual(reads,[['GET','/v1/account'],['GET','/v1/checkout/sessions/'+s.id]]);
+  const record=await f.value('select to_jsonb(c) r from naitea_live_payments_private.checkout_checks c where order_id=$1',[id]);
+  assert.equal(record.outcome,'ready_opaque');assert.ok(record.checked_at);
+  assert.doesNotMatch(JSON.stringify(record),/stripe\.com|cs_live_|acct_|@/);
+  assert.equal(await f.value('select state r from naitea_live_payments_private.orders where id=$1',[id]),'pending');
+  assert.equal(posts.length,1);
  }finally{await f.db.close()}
 });
 

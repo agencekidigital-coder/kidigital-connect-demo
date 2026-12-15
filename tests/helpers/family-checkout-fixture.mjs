@@ -31,6 +31,7 @@ export async function fixture({database=null,email:testEmail='pro@example.test',
  const slot=(await q('select * from naitea_private.appointment_slots_for_owner($1,$2,$3)',[A,SERVICE,day]))[0];if(!slot)throw Error('No synthetic slot');
  const definitions={
   naitea_live_checkout:['p_action','p_input'],
+  naitea_live_checkout_check:['p_order','p_outcome'],
   naitea_live_connection_diagnostic:['p_owner','p_input'],
   naitea_live_payment_event:['p_account','p_order','p_session','p_intent','p_update'],
   naitea_stripe_environment_check:['p_request','p_verdict'],
