@@ -97,11 +97,16 @@
   document.getElementById('giftShareReceiptText').textContent=ready?'Stripe a confirmé le paiement de test. Votre bon est personnalisé avec les informations de la commande.':data.refund==='succeeded'?'Le remboursement de test est confirmé. Ce bon est annulé.':data.refund?'Le bon est suspendu pendant la vérification du remboursement.':'Utilisez les boutons ci-dessous pour vérifier ou reprendre ce même paiement. Ne créez pas une seconde commande.';
   document.getElementById('giftShareCodeLine').hidden=!ready;document.getElementById('giftShareCode').textContent=issued?.code||'';document.getElementById('giftShareBalance').textContent=ready?'Valeur du bon de test : '+B.formatCents(issued.valueCents):'';
   document.getElementById('giftShareDownload').hidden=document.getElementById('giftShareUseButton').hidden=!ready;
-  document.getElementById('giftSharePaymentActions').hidden=!['pending'].includes(data.state)&&!data.refund;for(const b of document.querySelectorAll('[data-payment-action]'))b.hidden=b.dataset.paymentAction!=='verify'&&data.state!=='pending';
+  document.getElementById('giftSharePaymentActions').hidden=data.state!=='pending'&&!data.refund;
+  const canManage=live?data.canManageCheckout===true:data.state==='pending';
+  for(const b of document.querySelectorAll('[data-payment-action]'))b.hidden=b.dataset.paymentAction!=='verify'&&!canManage;
   document.getElementById('giftShareMailState').textContent=data.state==='paid'?({accepted:'L’email a été accepté pour envoi. Vérifiez votre boîte de réception.',waiting:'L’email est en préparation.',sending:'L’envoi de l’email reste à vérifier.',uncertain:'L’envoi reste à vérifier ; aucun deuxième email automatique.',failed:'L’email n’a pas pu être envoyé.'}[data.emailState]||''):'';
   if(live){
-   document.getElementById('giftShareReceiptTitle').textContent=ready?'Votre bon est prêt':data.refund==='succeeded'?'Votre achat a été remboursé':data.refund?'Vérification en cours':data.state==='pending'?'En attente de confirmation':'Paiement non finalisé';
-   document.getElementById('giftShareReceiptText').textContent=ready?'Téléchargez la carte et transmettez-la à son bénéficiaire. Gardez le lien de suivi privé.':data.refund==='succeeded'?'Ce bon est annulé.':data.refund?'Le bon est suspendu pendant la vérification.':data.state==='pending'?'Vérifiez ou reprenez le même paiement pour éviter une deuxième commande.':'Aucun bon n’a été émis.';
+   document.getElementById('giftShareReceiptTitle').textContent=ready?'Votre bon est prêt':data.refund==='succeeded'?'Votre achat a été remboursé':data.refund?'Vérification en cours':data.missingSession?'Lien de paiement indisponible':data.state==='pending'?'En attente de confirmation':'Paiement non finalisé';
+   document.getElementById('giftShareReceiptText').textContent=ready?'Téléchargez la carte et transmettez-la à son bénéficiaire. Gardez le lien de suivi privé.':data.refund==='succeeded'?'Ce bon est annulé.':data.refund?'Le bon est suspendu pendant la vérification.':
+    data.missingSession?'Aucun paiement n’est confirmé. Nous vérifions si Stripe a ouvert une page de paiement. Cliquez sur « Vérifier le paiement » dans quelques minutes sans commander un autre bon.':
+    canManage?'Si vous avez déjà payé, cliquez sur « Vérifier le paiement ». Sinon, reprenez le paiement de ce bon.':
+    data.state==='pending'?'Le paiement est en cours de vérification. Ne payez pas une deuxième fois.':'Aucun bon n’a été émis.';
    document.getElementById('giftShareBalance').textContent=ready?'Solde disponible de '+B.formatCents(issued.balanceCents):'';
    document.getElementById('giftShareUseButton').disabled=!ready||issued.balanceCents===0;
   }

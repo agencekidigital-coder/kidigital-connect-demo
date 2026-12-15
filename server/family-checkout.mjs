@@ -1,4 +1,4 @@
-import {liveForKind,liveContext,startLiveCheckout,lookupLive,liveCheckoutConfig} from './live-checkout.mjs';
+import {liveForKind,liveContext,startLiveCheckout,lookupLive,liveCheckoutConfig,canManageCheckout} from './live-checkout.mjs';
 import {stripeSandboxConfig} from './stripe-sandbox-config.mjs';
 import {bookingConfig} from './booking-config.mjs';
 import {familyRPC,UUID,HEX} from './family-booking-tools.mjs';
@@ -153,14 +153,18 @@ async function liveReturn(request,env,fetchImpl){
   if(!result)return page(404,'Suivi introuvable','Vérifiez le lien reçu.');
   if(result.url)return new Response(null,{status:303,headers:{Location:result.url,'Cache-Control':'private, no-store','Referrer-Policy':'no-referrer'}});
   const o=result.order,review=o.review_required||o.refund_pending||o.refundRequested&&!o.cancelled;
-  const title=review?'Règlement à vérifier':o.cancelled?'Réservation annulée':o.fulfilled?'Réservation confirmée':'Confirmation en attente';
+  const missingSession=o.state==='pending'&&!o.session_id;
+  const title=review?'Règlement à vérifier':o.cancelled?'Réservation annulée':o.fulfilled?'Réservation confirmée':missingSession?'Lien de paiement indisponible':'Confirmation en attente';
   const date=new Intl.DateTimeFormat('fr-FR',{dateStyle:'long',timeStyle:'short',timeZone:'Europe/Paris'}).format(new Date(o.starts_at));
   const balance=o.total_cents-o.gift_cents-o.amount_cents;
   const info=review?'Contactez la professionnelle avant tout nouveau paiement.':o.cancelled?
    (o.refunded_cents?'Remboursement confirmé de '+money(o.refunded_cents)+'. ':'')+(o.gift_cents?'La somme réservée sur le bon a été libérée.':''):
-   o.fulfilled?'Un récapitulatif de votre réservation vous sera envoyé par e-mail.':'La réservation sera confirmée après vérification par Stripe. Si vous avez payé, actualisez ce suivi sans repayer.';
-  const buttons=!review&&!o.cancelled&&!o.fulfilled?'<p><a class="btn" href="'+esc(u.pathname+u.search)+'">Actualiser le suivi</a></p>'+(o.state==='pending'&&o.session_id?'<form method="post"><button class="btn" name="operation" value="resume">Reprendre le paiement</button> <button class="btn secondary" name="operation" value="abandon">Annuler cette demande</button></form>':''):'';
-  return page(200,title,info,'<h2>'+esc(o.title)+'</h2><p>'+esc(date)+' · '+esc(money(o.total_cents))+'</p>'+(!o.cancelled?'<p>'+(o.gift_cents?'Bon cadeau · '+money(o.gift_cents)+'<br>':'')+(o.amount_cents?'Carte bancaire · '+money(o.amount_cents)+'<br>':'')+'Solde sur place · '+money(balance)+'</p>':'')+buttons);
+   o.fulfilled?'Un récapitulatif de votre réservation vous sera envoyé par e-mail.':
+   missingSession?'Aucun paiement n’est confirmé. Nous vérifions si Stripe a ouvert une page de paiement. Actualisez ce suivi dans quelques minutes sans réserver à nouveau.':
+   'La réservation sera confirmée après vérification par Stripe. Si vous avez payé, actualisez ce suivi sans repayer.';
+  const buttons=!review&&!o.cancelled&&!o.fulfilled?'<p><a class="btn" href="'+esc(u.pathname+u.search)+'">Actualiser le suivi</a></p>'+(canManageCheckout(o)?'<form method="post"><button class="btn" name="operation" value="resume">Reprendre le paiement</button> <button class="btn secondary" name="operation" value="abandon">Annuler cette demande</button></form>':''):'';
+  const cardLabel=missingSession?'Montant prévu par carte':'Carte bancaire';
+  return page(200,title,info,'<h2>'+esc(o.title)+'</h2><p>'+esc(date)+' · '+esc(money(o.total_cents))+'</p>'+(!o.cancelled?'<p>'+(o.gift_cents?'Bon cadeau · '+money(o.gift_cents)+'<br>':'')+(o.amount_cents?cardLabel+' · '+money(o.amount_cents)+'<br>':'')+'Solde sur place · '+money(balance)+'</p>':'')+buttons);
  }catch{return page(503,'Vérification en cours','Actualisez cette page avant toute nouvelle tentative.');}
 }
 export function createFamilyCheckoutReturnHandler({fetchImpl=globalThis.fetch,now=Date.now}={}){return async(request,env)=>{

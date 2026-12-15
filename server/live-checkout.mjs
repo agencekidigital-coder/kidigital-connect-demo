@@ -53,7 +53,8 @@ function params(o,back){
  // No names of children, medical details, appointment titles or voucher codes in Stripe.
  const p=new URLSearchParams({mode:'payment',locale:'fr',success_url:back,cancel_url:back,
   customer_email:o.recipient,expires_at:String(Date.parse(o.expires_at)/1000),client_reference_id:o.id,
-  'payment_method_types[0]':'card','adaptive_pricing[enabled]':'false',
+  'allowed_payment_method_types[0]':'card','adaptive_pricing[enabled]':'false',
+  integration_identifier:'naitea-family-live-obvclgpu',
   'line_items[0][price_data][currency]':'eur','line_items[0][price_data][unit_amount]':String(o.amount_cents),
   'line_items[0][quantity]':'1','line_items[0][price_data][product_data][name]':o.kind==='gift'?'Bon cadeau':o.gift_cents?'Complément de réservation':o.amount_cents<o.total_cents?'Acompte de réservation':'Réservation'});
  for(const key of ['metadata','payment_intent_data[metadata]']){
@@ -92,6 +93,7 @@ export async function startLiveCheckout(env,fetchImpl,kind,ctx,input){
  ensure(o.professional_id===ctx.owner&&o.stripe_account===ctx.account&&o.return_hash===returnHash&&o.kind===kind&&o.offer_id===ctx.offer);
  if(o.state!=='pending'||o.review_required||o.cancelled)return {tracking};
  const account=o.stripe_account;
+ let stage=o.session_id?'retrieve':'create';
  try{
   let session;
   if(o.session_id){
@@ -102,11 +104,19 @@ export async function startLiveCheckout(env,fetchImpl,kind,ctx,input){
    // replacement once the minimum Checkout lifetime has elapsed.
    if(Date.parse(o.expires_at)-Date.now()<30*60000+5000)return {tracking};
    session=await stripeLive(c,fetchImpl,'/v1/checkout/sessions',{params:params(o,c.origin+tracking),account,idempotency:'naitea-live-session-'+o.id});
+   stage='bind';
    const saved=await bind(db,o,session);
    if(saved.state!=='pending')return {tracking};
   }
+  stage='redirect';
   return {tracking,url:target(session)};
- }catch{
+ }catch(error){
+  // Keep the Stripe request reference for support, never the body or private return URL.
+  console.warn('Live Checkout unavailable',{
+   stage,status:Number.isInteger(error?.status)?error.status:null,
+   reference:/^req_[A-Za-z0-9]{1,100}$/.test(error?.reference||'')?error.reference:null,
+   code:error?.safeCode||null
+  });
   // Lost responses are reconciled by idempotent retry or the timer, not a second order.
   return {tracking,uncertain:true};
  }
@@ -118,7 +128,7 @@ export async function lookupLive(env,fetchImpl,kind,token,action='view',max){
  let o=await db('lookup',where);
  if(!o)return null;
  valid(o);ensure(o.kind===kind&&o.return_hash===where.hash);
- if(o.state==='pending'&&o.session_id&&['resume','abandon'].includes(action)){
+ if(canManageCheckout(o)&&['resume','abandon'].includes(action)){
   await verifyLivePlatform(c,fetchImpl);
   const path='/v1/checkout/sessions/'+o.session_id,account=o.stripe_account;
   const s=await stripeLive(c,fetchImpl,path,{account});sessionMatches(s,o);
@@ -130,6 +140,10 @@ export async function lookupLive(env,fetchImpl,kind,token,action='view',max){
   o=valid(await db('lookup',where));
  }
  return {order:o};
+}
+
+export function canManageCheckout(o){
+ return o.state==='pending'&&!!o.session_id&&!o.cancelled&&!o.fulfilled&&!o.review_required&&!o.refund_pending&&!o.refundRequested;
 }
 
 export async function refundLive(env,fetchImpl,owner,id,amount){
