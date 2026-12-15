@@ -93,3 +93,17 @@ Une annulation de test ne prouve la livraison au webhook des familles que si Na�
 Avant l’ouverture des encaissements, un opérateur peut demander une comparaison ponctuelle en insérant la ligne unique dans `naitea_live_payments_private.environment_check`. Le site ne propose aucune commande pour déclencher ce contrôle. La demande expire au bout de deux heures. Pendant les quinze minutes suivant la construction du Worker de production, le minuteur existant vérifie toutes les trois minutes si une demande est en attente. Un traitement interrompu peut reprendre après deux minutes.
 
 Le Worker interroge uniquement `GET /v1/account` sur la plateforme réelle puis, si elle correspond à Naïtea, dans l’environnement de test. Il conserve le résultat de la comparaison ou la catégorie d’erreur et les horodatages. Il ne conserve ni les clés, ni les réponses, ni les identifiants Stripe. Ce diagnostic ne modifie aucun statut de livraison, de commande ou de paiement. Une correspondance des comptes laisse la signature du webhook à vérifier séparément.
+
+## Vérifier la réception des notifications de paiement avant l’ouverture
+
+La destination Connect de production doit écouter `checkout.session.expired` pour les comptes connectés, sur `https://naitea.fr/api/family-payment-webhook`. Le secret de cette destination est distinct de ceux des essais et des notifications de compte.
+
+Seul un opérateur de la base peut demander ce contrôle en insérant le `professional_id` du compte de contrôle autorisé dans la ligne unique de `naitea_live_payments_private.delivery_check`. Le déploiement ne crée aucune demande. Le minuteur du Worker de production consulte cette table toutes les deux minutes pendant les vingt premières minutes du déploiement. La demande expire au bout de dix minutes et ne peut être prise en charge qu’une fois. Les encaissements doivent être fermés partout, le compte actif, la notification de connexion déjà reçue et la première notification des paiements encore attendue.
+
+Après vérification de la plateforme, le Worker crée une session Stripe Checkout en mode `setup` sur ce compte, sans montant, client ou commande. Il conserve l’empreinte SHA-256 de son identifiant et demande aussitôt sa fermeture. Aucun lien n’est partagé. Stripe impose aussi une expiration automatique 45 minutes après la demande si la fermeture immédiate échoue.
+
+- `expired_at` indique que Stripe a confirmé la fermeture de la session.
+- `received_at` et `event_id` identifient la notification signée dont le compte, la référence et l’empreinte correspondent. Une fermeture seule ne suffit pas.
+- Si la réception manque, consulter les livraisons de la destination Connect de production et le diagnostic privé (`failed_stage`, `http_status`, `stripe_reference`) avant toute intervention. Ne pas relancer à l’aveugle.
+
+Ce contrôle ne valide aucun débit ni aucun remboursement. Les réglages d’encaissement restent inchangés.

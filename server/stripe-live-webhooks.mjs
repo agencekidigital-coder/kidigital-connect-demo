@@ -3,6 +3,7 @@ import {familyRPC,UUID} from './family-booking-tools.mjs';
 import {verifyStripeSignature} from './workshop-checkout.mjs';
 import {bytes} from './public-workshop.mjs';
 import {reconcilePayment} from './live-payment-event.mjs';
+import {recordDeliveryCheck} from './stripe-delivery-check.mjs';
 
 export const LIVE_CONNECT_EVENTS=Object.freeze(['v2.core.account.updated','v2.core.account.closed','v2.core.account[configuration.merchant].updated','v2.core.account[configuration.merchant].capability_status_updated','v2.core.account[requirements].updated','v2.core.account[defaults].updated']);
 export const LIVE_PAYMENT_EVENTS=Object.freeze(['checkout.session.completed','checkout.session.async_payment_succeeded','checkout.session.async_payment_failed','checkout.session.expired','refund.created','refund.updated','refund.failed','charge.refunded','charge.dispute.created','charge.dispute.updated','charge.dispute.closed']);
@@ -36,7 +37,9 @@ export function createStripeLiveWebhook({fetchImpl=globalThis.fetch,now=Date.now
    const mapped=await db('naitea_live_connection_event',{p_account:event.account,p_input:null});
    if(!mapped)return reply(200,{received:true,ignored:true});
    if(!UUID.test(mapped.professional_id||'')||mapped.account_id!==event.account||mapped.platform_account!==c.platform)throw Error('Wrong account');
-   return await acknowledge(await reconcilePayment(event,mapped,c,db,fetchImpl));
+   const response=await acknowledge(await reconcilePayment(event,mapped,c,db,fetchImpl));
+   await recordDeliveryCheck(db,event);
+   return response;
   }
   // Re-fetch the full thin event, then current account state. Replayed or late
   // notifications cannot restore stale capabilities or follow a supplied URL.

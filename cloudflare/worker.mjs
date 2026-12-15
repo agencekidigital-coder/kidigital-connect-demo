@@ -1,5 +1,6 @@
 import {createLivePaymentConnectHandler} from '../server/live-payment-connect.mjs';
 import {checkStripeEnvironment} from '../server/stripe-environment-check.mjs';
+import {checkStripeDelivery} from '../server/stripe-delivery-check.mjs';
 import {stripeLiveConfig} from '../server/stripe-live-config.mjs';
 import {createStripeLiveWebhook} from '../server/stripe-live-webhooks.mjs';
 import {createFamilyPaymentTestHandler,createFamilyPaymentTestWebhook} from '../server/family-payment-test.mjs';
@@ -438,6 +439,7 @@ export default {
       ctx.waitUntil(scheduledLiveGifts(env).catch(()=>console.error('Live gift mail unavailable')));
     }
     ctx.waitUntil(checkStripeEnvironment(env,buildInfo,_event?.scheduledTime));
+    ctx.waitUntil(checkStripeDelivery(env,buildInfo,_event?.scheduledTime));
     ctx.waitUntil(runIndexNow(env, buildInfo).then(result => {
       if (result?.verified || result?.deferred) console.info('IndexNow', result);
     }).catch(() => console.error('IndexNow : exécution indisponible')));
