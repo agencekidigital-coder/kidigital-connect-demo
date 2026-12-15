@@ -15,7 +15,7 @@ Les données réelles sont dans `naitea_live_payments_private`, avec RLS forcée
 Cloudflare → `naitea-beta` → Production → Variables et secrets :
 
 - `NAITEA_STRIPE_LIVE_CONNECT_ENABLED=true` est versionné dans Wrangler ; les aperçus le désactivent.
-- `NAITEA_STRIPE_LIVE_SECRET_KEY` est un secret `rk_live_` ou `sk_live_` donnant les droits nécessaires à Accounts v2, Account Links et à la lecture des événements. Il doit appartenir à la plateforme ci-dessus. L’autorisation du connecteur Stripe dans ChatGPT ne renseigne pas ce secret serveur.
+- `NAITEA_STRIPE_LIVE_SECRET_KEY` est un secret `rk_live_` ou `sk_live_` donnant les droits nécessaires à Accounts v2, Account Links et à la lecture des événements. Pour les ventes, il faut aussi pouvoir créer, relire, lister et expirer des sessions Checkout, lire les PaymentIntents et les paiements, consulter et créer des remboursements sur les comptes connectés. Il doit appartenir à la plateforme ci-dessus. L’autorisation du connecteur Stripe dans ChatGPT ne renseigne pas ce secret serveur.
 - `NAITEA_STRIPE_CONNECT_LIVE_WEBHOOK_SECRET` est le secret de signature de la destination allégée `https://naitea.fr/api/stripe-connect-events`.
 - `NAITEA_STRIPE_LIVE_WEBHOOK_SECRET` est distinct : il appartient à la destination instantanée `https://naitea.fr/api/family-payment-webhook`.
 
@@ -41,13 +41,30 @@ Le registre privé conserve pour chaque notification liée à une commande son i
 
 ## Facturation et ouverture
 
-La professionnelle choisit sa série, le prochain numéro encore disponible, sa politique de remise à zéro annuelle et les offres à proposer. Aucun prochain numéro n’est présélectionné. La série `TEST` est refusée ; les réglages utilisent une version pour détecter les modifications concurrentes. Le verrou de numérotation est prévu pour empêcher toute réinitialisation après émission d’un document réel.
+La professionnelle choisit sa série, le prochain numéro encore disponible, sa politique de remise à zéro annuelle et les offres à proposer. Aucun prochain numéro n’est présélectionné. La série `TEST` est refusée ; les réglages utilisent une version pour détecter les modifications concurrentes. Le premier document verrouille la série. L’attribution des numéros et la mise à jour de la réservation partagent une transaction.
 
-Les migrations initialisent `preferences.enabled=false` et `settings.enabled=false`. `NAITEA_FAMILY_PAYMENTS_LIVE_ENABLED` reste faux. La connexion et l’enregistrement des préférences ne disposent d’aucune commande qui active les paiements. L’espace professionnel indique séparément la préparation, la configuration des notifications et l’ouverture effective. Il reste à raccorder la création des commandes, les réservations, l’émission des bons et les documents réels avant l’ouverture. Les documents de test garderont leur statut de test.
+Les migrations initialisent `preferences.enabled=false` et `settings.enabled=false`. `NAITEA_FAMILY_PAYMENTS_LIVE_ENABLED` reste faux. La connexion et l’enregistrement des préférences ne disposent d’aucune commande qui active les paiements. L’espace professionnel indique séparément la préparation, la configuration des notifications et l’ouverture effective. Les documents de test gardent leur mention de test.
+
+## Parcours des familles
+
+La migration `20261214213457_family_live_orders.sql` ajoute les ventes, les documents et la file d’envoi des bons. Seul le serveur appelle `naitea_live_checkout`. Chaque commande vérifie l’offre sélectionnée, le tarif, la disponibilité, les conditions acceptées et le profil de facturation. L’acompte ou le prix intégral tient compte du nombre de places pour un atelier. Le retour privé permet de reprendre ou d’abandonner un paiement. Un abandon libère la réservation après confirmation de l’expiration.
+
+Les bons à montant libre donnent accès aux accompagnements éligibles de la professionnelle. Un bon spécifique donne accès à son accompagnement. Le solde est réservé sous verrou. Le parent peut régler la différence sur place ou en ligne. Quand il ne doit rien payer en ligne, la réservation et la consommation du bon sont validées dans la même transaction, sans session Stripe.
+
+Pour vendre des bons, vérifier la qualification fiscale configurée dans les paramètres de facturation des bons. Un bon à usages multiples donne lieu à un reçu à l’achat. Pour un bon à usage unique, le traitement fiscal doit être connu avant la vente. Les justificatifs prennent en compte le montant déjà facturé à l’achat. Les documents sont archivés et joints aux e-mails de confirmation ou de remboursement.
+
+Dans `/parametres-paiements`, la professionnelle peut consulter ses 100 dernières ventes, télécharger les justificatifs et demander un remboursement intégral. La demande reprend la même clé d’idempotence. Seule la vérification Stripe déclenche l’avoir et l’annulation du paiement par carte. L’annulation d’une réservation réglée exclusivement par bon recrédite le bon. Un bon utilisé ou réservé ne peut être remboursé depuis cette page. Les litiges et remboursements partiels nécessitent une vérification manuelle.
+
+## Exploitation
+
+- Avant toute ouverture, contrôler les deux réceptions signées sur les destinations de production, la capacité de paiement et de virement, la série de factures, les offres choisies et le profil vendeur. Ne jamais renseigner les dates de réception à la main. Le HTTP 200 de la destination de test ne valide pas celle de production.
+- Chaque nouvelle commande exige le réglage de production du Worker, l’ouverture globale dans la base et l’activation individuelle de la professionnelle. L’activation du parcours réel empêche tout repli automatique sur un paiement fictif.
+- Si la création de session reste incertaine, le minuteur recherche la commande sur le compte connecté sans initier de deuxième paiement. Contrôler les commandes encore en attente après les tentatives de rapprochement dans Stripe et dans le registre. Ne jamais relancer une vente pour résoudre une réponse perdue.
+- Pour suspendre les nouvelles ventes après ouverture, fermer `settings.enabled` en conservant le Worker, les clés, les webhooks et les envois opérationnels pour les commandes en cours. Ne pas supprimer les tables ou renuméroter les pièces.
 
 ## Vérification
 
-`tests/live-payment-connect.test.mjs` et `tests/live-family-payment-events.test.mjs` vérifient les RPC PostgreSQL sur une base jetable. Ils couvrent les sessions, l’isolation des comptes, la configuration, les notifications signées et la mise à jour de commandes fictives. Tous les appels Stripe et Brevo y sont interceptés. La vérification navigateur couvre l’enregistrement et l’affichage à 1440, 390 et 320 pixels. Les migrations n’effectuent aucune reprise historique.
+`tests/live-payment-connect.test.mjs`, `tests/live-family-payment-events.test.mjs` et `tests/live-family-checkout.test.mjs` vérifient les RPC PostgreSQL sur une base jetable. Ils couvrent les sessions, l’isolation des comptes, la configuration, les notifications signées et la mise à jour de commandes fictives. Tous les appels Stripe et Brevo y sont interceptés. La vérification navigateur couvre l’enregistrement et l’affichage à 1440, 390 et 320 pixels. Les migrations n’effectuent aucune reprise historique.
 
 ## Diagnostic du secret serveur
 

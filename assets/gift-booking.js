@@ -1,6 +1,6 @@
 /* The code remains in the URL fragment and the POST body, never query strings. */
 (async()=>{
- 'use strict';const codePattern=/^TEST-[A-F0-9]{32}$/,money=v=>new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}).format(v/100);
+ 'use strict';const codePattern=/^(?:NTA|TEST)-[A-F0-9]{32}$/,money=v=>new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}).format(v/100);
  const match=/^\/(?:accompagnement\/([a-f0-9-]{36})|(accompagnement-[a-z0-9-]+))$/.exec(location.pathname);if(!match)return;
  const link=match[1]||match[2],form=document.querySelector('.naitea-booking-form'),input=form?.elements.gift_code,apply=form?.querySelector('[data-gift-booking-apply]'),remove=form?.querySelector('[data-gift-booking-remove]'),status=form?.querySelector('[data-gift-booking-status]');
  const submit=form?.querySelector('button[type=submit]'),submitText=submit?.textContent,ackInput=form?.elements.payment_test_ack,ackText=ackInput?.closest('label').textContent;

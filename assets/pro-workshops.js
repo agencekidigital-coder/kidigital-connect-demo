@@ -69,7 +69,7 @@ async function compressCover(file,crop=null){
 }
 function create(d){
   const profileWorkspace=root.NaiteaProfileWorkspace?.create(d);
-  let manualEnabled=false,checkoutConfigured=false,receiptsConfigured=false,familyCheckoutConfigured=false,familyCheckoutAllowed=false;
+  let manualEnabled=false,checkoutConfigured=false,receiptsConfigured=false,liveFamilyCheckout=false,familyCheckoutConfigured=false,familyCheckoutAllowed=false;
   let privacyMode=false;
   let enabled=false, publication=false, profileEditable=false, familyBeta=false, preparationOnly=false, familyProfile=false, owner=null, client=null, revision=0, rows=[], ready=false, busy=false, truncated=false, message='', observed=false, uncertain=false, controller=null, timer=null;
   const bookingCounts=new Map();let countRequest=0,workshopFilter='upcoming',workshopQuery='',listPage=0;
@@ -131,7 +131,7 @@ function create(d){
       const {data,error}=await client.auth.getUser();if(version!==revision)return;
       if(error||!data?.user){message='Connecte-toi pour retrouver tes ateliers privés.';return;}
       owner=data.user.id;d.brand?.connect(client,owner);if(owner===previousOwner){workshopFilter=previousFilter;workshopQuery=previousQuery;}
-      const [result,payments]=await Promise.all([api('GET',null,version),familyCheckoutConfigured?Promise.resolve(client.rpc('naitea_family_checkout_workspace')).catch(()=>({error:true})):Promise.resolve(null)]);if(!result||version!==revision)return;familyCheckoutAllowed=!!payments&&!payments.error&&payments.data?.owner===owner&&payments.data.enabled===true;
+      const [result,payments]=await Promise.all([api('GET',null,version),familyCheckoutConfigured?Promise.resolve(client.rpc(liveFamilyCheckout?'naitea_live_payment_workspace':'naitea_family_checkout_workspace')).catch(()=>({error:true})):Promise.resolve(null)]);if(!result||version!==revision)return;familyCheckoutAllowed=!!payments&&!payments.error&&payments.data?.owner===owner&&(liveFamilyCheckout?payments.data.mayPublish===true:payments.data.enabled===true);
       rows=result.workshops;truncated=result.truncated;ready=true;await refreshBookingCounts();if(version!==revision)return;message=preparationOnly?'Tes ateliers sont enregistrés dans ton compte. Retrouve-les dans ton aperçu côté familles ; les réservations ne sont pas encore ouvertes.':'Tes ateliers sont enregistrés dans ton compte. Seuls les ateliers publiés sont accessibles aux familles.';
       try{await listCovers(version);}catch{if(version===revision)message+=' Photos indisponibles : actualise pour réessayer.';}
     }catch{if(version===revision)message='Impossible de charger les ateliers. Réessaie.';}
@@ -196,9 +196,9 @@ function create(d){
   const pendingOnline=w=>['online','choice','deposit'].includes(w.payment_mode)&&!checkoutConfigured&&!familyCheckoutAllowed;
   function paymentControls(w){
     const panel=document.createElement('fieldset');panel.className='naitea-workshop-payment';panel.append(text('legend','Modalités de paiement'));
-    const info=text('p','Choisis comment les familles régleront cet atelier. En bêta, les paiements en ligne sont réservés aux ateliers de test autorisés.');info.className='fine';panel.append(info);
+    const info=text('p',liveFamilyCheckout?'Choisis comment les familles régleront cet atelier.':'Choisis comment les familles régleront cet atelier. En bêta, les paiements en ligne sont réservés aux ateliers de test autorisés.');info.className='fine';panel.append(info);
     const grid=document.createElement('div');grid.className='naitea-workshop-payment-options';
-    for(const [mode,label] of Object.entries(PAYMENT_LABELS)){const line=document.createElement('label');line.className='naitea-workshop-payment-option';const input=document.createElement('input');input.type='radio';input.name='payment_mode';input.value=mode;input.required=true;if(mode===(w?.price_cents===0?'free':w?.payment_mode||'onsite'))input.setAttribute('checked','');const span=document.createElement('span');span.append(text('strong',label));if(['online','choice','deposit'].includes(mode))span.append(text('small',(checkoutConfigured||familyCheckoutAllowed)?'Test uniquement · atelier autorisé':'En préparation · brouillon uniquement'));line.append(input,span);grid.append(line);}
+    for(const [mode,label] of Object.entries(PAYMENT_LABELS)){const line=document.createElement('label');line.className='naitea-workshop-payment-option';const input=document.createElement('input');input.type='radio';input.name='payment_mode';input.value=mode;input.required=true;if(mode===(w?.price_cents===0?'free':w?.payment_mode||'onsite'))input.setAttribute('checked','');const span=document.createElement('span');span.append(text('strong',label));if(['online','choice','deposit'].includes(mode))span.append(text('small',liveFamilyCheckout&&familyCheckoutAllowed?'À sélectionner dans Mes paiements':(checkoutConfigured||familyCheckoutAllowed)?'Test uniquement · atelier autorisé':'En préparation · brouillon uniquement'));line.append(input,span);grid.append(line);}
     panel.append(grid);
     const deposit=document.createElement('label');deposit.className='field';deposit.dataset.paymentDeposit='1';deposit.append(text('span','Acompte par place (€)'));const amount=document.createElement('input');amount.name='deposit_amount';amount.type='number';amount.step='0.01';amount.min='0.50';amount.value=w?.deposit_cents!=null?String(w.deposit_cents/100):'';amount.setAttribute('value',amount.value);deposit.append(amount);panel.append(deposit);
     const help=text('p','');help.dataset.paymentHelp='1';help.className='fine';panel.append(help);return panel;
@@ -210,7 +210,7 @@ function create(d){
     for(const radio of radios)radio.disabled=radio.value==='free'?price>0:price===0&&e.price.value!=='';
     const mode=radios.find(x=>x.checked)?.value||'onsite',deposit=form.querySelector('[data-payment-deposit]'),amount=e.deposit_amount;
     deposit.hidden=mode!=='deposit';amount.disabled=mode!=='deposit';amount.required=mode==='deposit';if(Number.isFinite(price))amount.max=String(Math.max(0,Math.round(price*100-1)/100));
-    form.querySelector('[data-payment-help]').textContent=mode==='free'?'Les familles réservent sans paiement.':mode==='onsite'?'La famille réserve en ligne et règle directement auprès de toi.':(checkoutConfigured||familyCheckoutAllowed)?'Règlement en mode test : ton adresse de connexion et une carte Stripe de test uniquement.':'Le réglage est enregistré dans ton brouillon. La publication sera ouverte après validation du paiement en ligne.';
+    form.querySelector('[data-payment-help]').textContent=mode==='free'?'Les familles réservent sans paiement.':mode==='onsite'?'La famille réserve en ligne et règle directement auprès de toi.':liveFamilyCheckout?'Publie ton atelier puis sélectionne-le dans Mes paiements pour ouvrir les inscriptions en ligne.':(checkoutConfigured||familyCheckoutAllowed)?'Règlement en mode test : ton adresse de connexion et une carte Stripe de test uniquement.':'Le réglage est enregistré dans ton brouillon. La publication sera ouverte après validation du paiement en ligne.';
   }
   function fields(form){
     syncPayment(form);
@@ -399,7 +399,7 @@ function create(d){
     if(!publication||!ready||busy||uncertain||!owner||!d.isPage())return;
     if(status==='published'&&pendingOnline(w)){message='Les paiements en ligne sont en préparation. Ce brouillon est conservé ; choisis le paiement sur place pour le publier dès maintenant.';decorate();return;}
     if(status==='published'&&!complete(w)){message='Complète la date, la catégorie, le public et le lieu ou la visioconférence avant publication.';decorate();return;}
-    if(status==='published'&&['online','choice','deposit'].includes(w.payment_mode)&&!window.confirm('Ce paiement est un test. Aucun argent réel ne sera débité. Ne partage le lien qu’avec les testeurs autorisés. Continuer ?'))return;
+    if(status==='published'&&['online','choice','deposit'].includes(w.payment_mode)&&!window.confirm(liveFamilyCheckout?'Publier cet atelier ? Vérifie ensuite son ouverture dans Mes paiements.':'Ce paiement est un test. Aucun argent réel ne sera débité. Ne partage le lien qu’avec les testeurs autorisés. Continuer ?'))return;
     if(!window.confirm(status==='published'?(preparationOnly?'Afficher cet atelier sur ta fiche ? Les réservations restent fermées. Ne renseigne aucune donnée privée de famille.':'Publier cet atelier ? Son titre, description, adresse de l’atelier, nom professionnel et photo seront accessibles sans compte. N’utilise aucune donnée privée de famille.'):'Dépublier cet atelier ? Son lien ne sera plus accessible aux familles.'))return;
     const version=revision;busy=true;decorate();
     try{
@@ -441,7 +441,7 @@ function create(d){
     const embedLabel=text('label','Code iframe pour ton site internet');embedLabel.htmlFor='naiteaPublishedIframe';
     const embedField=document.createElement('textarea');embedField.id='naiteaPublishedIframe';embedField.readOnly=true;embedField.rows=4;embedField.textContent=iframe;
     const embedCopy=text('button','Copier le code iframe');embedCopy.id='naiteaPublishedIframeCopy';embedCopy.type='button';embedCopy.className='btn secondary';
-    box.append(label,field,actions,embedLabel,embedField,embedCopy,status,text('p',manualEnabled?'Bêta : réservation réservée aux tests autorisés. Les paiements en ligne restent en mode test.':'Les réservations ne sont pas encore ouvertes.'));
+    box.append(label,field,actions,embedLabel,embedField,embedCopy,status,text('p',liveFamilyCheckout?'Vérifie la disponibilité de cet atelier dans Mes paiements avant de partager son lien.':manualEnabled?'Bêta : réservation réservée aux tests autorisés. Les paiements en ligne restent en mode test.':'Les réservations ne sont pas encore ouvertes.'));
     d.showModal(collective?'Partager mes ateliers':'Partager cet atelier',collective?'Tous tes ateliers publiés sont mis à jour automatiquement sur ce lien et dans l’iframe.':'Copie le lien pour ton site, tes réseaux sociaux ou tes messages.',box.outerHTML);
     el('naiteaPublishedCopy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(url);el('naiteaPublishedStatus').textContent='Lien copié !';}catch{el('naiteaPublishedLink').select();el('naiteaPublishedStatus').textContent='Sélectionne et copie le lien.';}});
     el('naiteaPublishedIframeCopy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(iframe);el('naiteaPublishedStatus').textContent='Code iframe copié !';}catch{el('naiteaPublishedIframe').select();el('naiteaPublishedStatus').textContent='Sélectionne et copie le code.';}});
@@ -726,7 +726,7 @@ function create(d){
     const target=el('naiteaPrivateBookings');
     const loadList=async(notice='',paymentNotice=false,resumeTestUrl=null,expireTestId=null)=>{
       try{
-        const {data,error}=await client.from('naitea_bookings').select('id,workshop_id,parent_name,parent_email,seats,status,confirmed_at,parent_first_name,parent_last_name,parent_phone,coparent_present,coparent_first_name,coparent_last_name,child_present,child_first_name,child_age,newsletter_requested_at,confirmation_mode,cancellation_reason,cancelled_at,booking_source,cancellation_email_status,payment_status,amount_paid_cents,balance_due_cents'+(receiptsConfigured?',naitea_manual_payment_targets(id,professional_id,workshop_booking_id,quoted_total_cents,manual_paid_cents,is_test)':'')).eq('workshop_id',w.id).order('confirmed_at',{ascending:false}).limit(1001);
+        const {data,error}=await client.from('naitea_bookings').select('id,workshop_id,parent_name,parent_email,seats,status,confirmed_at,parent_first_name,parent_last_name,parent_phone,coparent_present,coparent_first_name,coparent_last_name,child_present,child_first_name,child_age,newsletter_requested_at,confirmation_mode,cancellation_reason,cancelled_at,booking_source,cancellation_email_status,payment_status,amount_paid_cents,balance_due_cents,is_test'+(receiptsConfigured?',naitea_manual_payment_targets(id,professional_id,workshop_booking_id,quoted_total_cents,manual_paid_cents,is_test)':'')).eq('workshop_id',w.id).order('confirmed_at',{ascending:false}).limit(1001);
         if(version!==revision||owner!==uid||!target.isConnected)return;
         if(error||!Array.isArray(data))throw Error('Chargement impossible');
         let waiting=[],closedWaiting=[],waitingError=false;
@@ -765,8 +765,10 @@ function create(d){
           if(settlement&&(settlement.professional_id!==uid||settlement.workshop_booking_id!==b.id||settlement.is_test!==true||!Number.isSafeInteger(settlement.manual_paid_cents)||!Number.isSafeInteger(settlement.quoted_total_cents)||settlement.manual_paid_cents<0||settlement.quoted_total_cents<settlement.manual_paid_cents+(b.amount_paid_cents||0)))throw Error('Solde indisponible');
           const manualPaid=settlement?.manual_paid_cents||0,quoted=settlement?.quoted_total_cents??(b.payment_status==='paid'?b.amount_paid_cents+b.balance_due_cents:w.price_cents*b.seats),remaining=quoted-(b.amount_paid_cents||0)-manualPaid;
           const card=document.createElement('div');card.className='card naitea-booking-entry'+(b.status==='cancelled'?' is-cancelled':'');card.append(text('strong',b.parent_name),text('p',b.parent_email),text('p',b.seats+' place(s) · '+(b.status==='confirmed'?'Confirmée':'Annulée')));
-          if(b.payment_status==='paid'){const euros=c=>(c/100).toLocaleString('fr-FR',{style:'currency',currency:'EUR'});card.append(text('p',(b.amount_paid_cents<quoted?'Acompte payé (test) · ':'Payé en ligne (test) · ')+euros(b.amount_paid_cents)));if(b.amount_paid_cents<quoted)card.append(text('p','Reste à régler sur place : '+euros(remaining)));}else if(b.status==='confirmed'&&w.price_cents>0&&manualPaid===0)card.append(text('p','Règlement sur place · Paiement non vérifié en ligne'));
-          if(familyCheckoutAllowed&&['pending','paid'].includes(b.payment_status)){const link=text('a','Suivre ou rembourser le paiement de test');link.href='/paiements-test#familyCheckoutSection';link.className='btn secondary';card.append(link);}
+          const livePaid=b.is_test===false&&['pending','paid'].includes(b.payment_status);
+          if(b.payment_status==='paid'&&!(livePaid&&b.status==='cancelled')){const euros=c=>(c/100).toLocaleString('fr-FR',{style:'currency',currency:'EUR'});card.append(text('p',(livePaid?(b.amount_paid_cents<quoted?'Acompte payé · ':'Payé en ligne · '):b.amount_paid_cents<quoted?'Acompte payé (test) · ':'Payé en ligne (test) · ')+euros(b.amount_paid_cents)));if(b.amount_paid_cents<quoted)card.append(text('p','Reste à régler sur place : '+euros(remaining)));}else if(b.status==='confirmed'&&w.price_cents>0&&manualPaid===0)card.append(text('p','Règlement sur place · Paiement non vérifié en ligne'));
+          if(livePaid){const link=text('a','Voir le règlement et les justificatifs');link.href='/parametres-paiements#liveSales';link.className='btn secondary';card.append(link);}
+          else if(familyCheckoutAllowed&&['pending','paid'].includes(b.payment_status)){const link=text('a','Suivre ou rembourser le paiement de test');link.href='/paiements-test#familyCheckoutSection';link.className='btn secondary';card.append(link);}
           if(manualPaid>0){const euros=c=>(c/100).toLocaleString('fr-FR',{style:'currency',currency:'EUR'});card.append(text('p','Déclaré sur place (test) : '+euros(manualPaid)),text('p','Reste à recevoir : '+euros(remaining)));}
           if(b.booking_source==='manual')card.append(text('p','Ajout manuel par la professionnelle'));
           if(b.parent_phone)card.append(text('p','Téléphone : '+b.parent_phone));
@@ -993,7 +995,7 @@ function create(d){
       const response=await fetch('/api/deployment',{cache:'no-store',credentials:'omit'});
       if(!response.ok)return;
       const flags=await response.json();if(!flags.workshopPersistence)return;
-      privacyMode=flags.privacyWorkspace===true;preparationOnly=flags.preparationOnly===true;familyBeta=flags.familyBeta===true;familyCheckoutConfigured=!preparationOnly&&flags.familyCheckoutTest===true;familyProfile=flags.familyProfile===true;profileEditable=flags.publicProfilePersistence===true;publication=flags.workshopPublication===true;manualEnabled=!preparationOnly&&flags.realBookings===true;checkoutConfigured=!preparationOnly&&flags.workshopCheckoutConfigured===true;receiptsConfigured=checkoutConfigured;
+      privacyMode=flags.privacyWorkspace===true;preparationOnly=flags.preparationOnly===true;familyBeta=flags.familyBeta===true;liveFamilyCheckout=!preparationOnly&&flags.liveFamilyCheckout===true;familyCheckoutConfigured=liveFamilyCheckout||!preparationOnly&&flags.familyCheckoutTest===true;familyProfile=flags.familyProfile===true;profileEditable=flags.publicProfilePersistence===true;publication=flags.workshopPublication===true;manualEnabled=!preparationOnly&&flags.realBookings===true;checkoutConfigured=!liveFamilyCheckout&&!preparationOnly&&flags.workshopCheckoutConfigured===true;receiptsConfigured=checkoutConfigured;
       enabled=true;if(d.isPage())decorate();
       let attempts=0;
       timer=setInterval(()=>{

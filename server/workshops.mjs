@@ -1,6 +1,7 @@
 import {refreshCalendarForOwner} from './google-calendar.mjs';
 import publicConfig from './public-config.cjs';
 import {checkoutEnabled} from './workshop-checkout.mjs';
+import {liveRequested,liveCheckoutConfig} from './live-checkout.mjs';
 import {familyCheckoutEnabled} from './family-checkout.mjs';
 import {preparationOnly} from './beta-preparation.mjs';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -142,10 +143,11 @@ export function createWorkshopsHandler({fetchImpl=globalThis.fetch}={}) {
         endpoint.searchParams.set('archived_at','is.null');
         endpoint.searchParams.set('status',transition?(input.status==='draft'?'eq.published':'eq.draft'):'in.(draft,published)');
         if(transition&&input.status==='published'){
-          let paidPublication=checkoutEnabled(env)&&env.NAITEA_BOOKING_ORIGIN===url.origin;
-          if(!paidPublication&&familyCheckoutEnabled(env)&&env.NAITEA_BOOKING_ORIGIN===url.origin){
-            const access=await requestProvider(config.url+'/rest/v1/rpc/naitea_family_checkout_workspace',{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:'{}'});
-            if(access.ok){const model=await bounded(access.body,262144);paidPublication=model?.owner===owner&&model.enabled===true;}
+          const live=liveRequested(env);
+          let paidPublication=!live&&checkoutEnabled(env)&&env.NAITEA_BOOKING_ORIGIN===url.origin;
+          if(!paidPublication&&(live?liveCheckoutConfig(env):familyCheckoutEnabled(env))&&env.NAITEA_BOOKING_ORIGIN===url.origin){
+            const access=await requestProvider(config.url+'/rest/v1/rpc/'+(live?'naitea_live_payment_workspace':'naitea_family_checkout_workspace'),{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:'{}'});
+            if(access.ok){const model=await bounded(access.body,262144);paidPublication=model?.owner===owner&&(live?model.mayPublish===true:model.enabled===true);}
             else access.body?.cancel().catch(()=>{});
           }
           endpoint.searchParams.set('payment_mode',paidPublication?'in.(onsite,free,online,choice,deposit)':'in.(onsite,free)');
