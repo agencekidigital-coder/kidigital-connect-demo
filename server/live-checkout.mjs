@@ -67,11 +67,24 @@ function sessionMatches(s,o){
   s.client_reference_id===o.id&&s.metadata?.naitea_kind===LIVE_ORDER_KIND&&s.metadata.naitea_order_id===o.id&&
   s.currency==='eur'&&s.mode==='payment'&&s.amount_total===o.amount_cents);
 }
+// sessionMatches verifies the order and Stripe session before we inspect its URL.
+// The hosted path and fragment belong to Stripe and need not contain the API id.
+function hostedLink(s){
+ if(s.status!=='open')return {outcome:'not_open'};
+ if(s.payment_status!=='unpaid')return {outcome:'not_unpaid'};
+ if(typeof s.url!=='string'||!s.url)return {outcome:'missing_url'};
+ let u;
+ try{u=new URL(s.url)}catch{return {outcome:'invalid_url'}}
+ if(u.protocol!=='https:'||u.origin!=='https://checkout.stripe.com'||u.username||u.password)
+  return {outcome:'unexpected_origin'};
+ if(u.pathname==='/'||/[\\\x00-\x20\x7f]/.test(s.url))return {outcome:'invalid_url'};
+ return {url:u.href,outcome:u.pathname.startsWith('/c/pay/'+s.id)?'ready':'ready_opaque'};
+}
 function target(s){
- if(s.status!=='open'||s.payment_status!=='unpaid')return null;
- const u=new URL(s.url);
- ensure(u.origin==='https://checkout.stripe.com'&&!u.password&&!u.username&&u.pathname.startsWith('/c/pay/'+s.id));
- return u.href;
+ const {url,outcome}=hostedLink(s);
+ if(outcome==='not_open'||outcome==='not_unpaid')return null;
+ ensure(url);
+ return url;
 }
 async function bind(db,o,s){
  sessionMatches(s,o);
@@ -144,6 +157,29 @@ export async function lookupLive(env,fetchImpl,kind,token,action='view',max){
 
 export function canManageCheckout(o){
  return o.state==='pending'&&!!o.session_id&&!o.cancelled&&!o.fulfilled&&!o.review_required&&!o.refund_pending&&!o.refundRequested;
+}
+
+// No public route. An operator can queue a one-time check of a pending order.
+// Only GETs to Stripe, never visit the payment page or record the returned URL.
+export async function checkLiveCheckoutLink(env,build,scheduledTime,fetchImpl=globalThis.fetch){
+ const c=liveCheckoutConfig(env);
+ if(!c||!Number.isSafeInteger(build?.builtAt)||!Number.isSafeInteger(scheduledTime)||
+    scheduledTime<build.builtAt||scheduledTime-build.builtAt>20*60_000)return;
+ const db=familyRPC(c,fetchImpl);
+ const check=(p_order,p_outcome)=>db('naitea_live_checkout_check',{p_order,p_outcome});
+ const o=await check(null,null);
+ if(!o||!UUID.test(o.id)||!LIVE_SESSION.test(o.session_id)||!ACCOUNT.test(o.stripe_account)||
+    o.stripe_account===c.platform||!Number.isSafeInteger(o.amount_cents)||o.amount_cents<50)return;
+ let outcome='platform_unavailable';
+ try{
+  await verifyLivePlatform(c,fetchImpl);
+  outcome='session_unavailable';
+  const session=await stripeLive(c,fetchImpl,'/v1/checkout/sessions/'+o.session_id,{account:o.stripe_account});
+  outcome='session_mismatch';
+  sessionMatches(session,o);
+  outcome=hostedLink(session).outcome;
+ }catch{ /* Return only the stage, never provider data. */ }
+ await check(o.id,outcome);
 }
 
 export async function refundLive(env,fetchImpl,owner,id,amount){
