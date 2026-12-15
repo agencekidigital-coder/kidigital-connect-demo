@@ -47,15 +47,22 @@
   const anchor=field.align==='center'?'middle':field.align==='right'?'end':'start';
   return{x,y,width,height:h,size,lines,overflow,textX:field.align==='center'?x+width/2:field.align==='right'?x+width-pad:x+pad,baseline:y+pad+size,lineHeight:size*1.2,anchor};
  }
- function footer(v){return'<div class="naitea-imported-gift-summary"><p><strong>Pour '+esc(v.recipient)+'</strong>'+(v.sender?' · De la part de '+esc(v.sender):'')+'</p><p>'+esc(v.service)+'</p><p><strong>'+esc(v.amount)+'</strong> · Code <span class="naitea-gift-code">'+esc(v.code)+'</span> · Valable jusqu’au '+esc(v.expires)+'</p><p class="fine">DÉMONSTRATION · Bon fictif sans valeur réelle.</p></div>';}
- function render(gift,input,label='',editable=false){
+ // Only the verified purchase view opts in to an issued gift. The studio
+ // and local examples keep their non-monetary notice by default.
+ function giftNotice(v,mode,imported=false){
+  if(mode==='preview')return 'Aperçu avant paiement';
+  if(mode==='issued'&&/^NTA-[A-F0-9]{32}$/.test(v.code))return 'À utiliser sur Naïtea auprès de la professionnelle.';
+  return imported?'DÉMONSTRATION · Bon fictif sans valeur réelle.':'Bon de démonstration sans valeur réelle.';
+ }
+ function footer(v,mode){return'<div class="naitea-imported-gift-summary"><p><strong>Pour '+esc(v.recipient)+'</strong>'+(v.sender?' · De la part de '+esc(v.sender):'')+'</p><p>'+esc(v.service)+'</p><p><strong>'+esc(v.amount)+'</strong> · Code <span class="naitea-gift-code">'+esc(v.code)+'</span> · Valable jusqu’au '+esc(v.expires)+'</p><p class="fine">'+esc(giftNotice(v,mode,true))+'</p></div>';}
+ function render(gift,input,label='',editable=false,mode='demo'){
   const d=normalize(input),v=values(gift,label);if(!d.image)return'<p class="fine">Importe le visuel de ton bon cadeau pour commencer.</p>';
   const h=1000*d.height/d.width,problems=[];
   const fields=d.fields.map(f=>{const box=layout(f,v[f.id],h,undefined,d.fonts);if(box.overflow)problems.push(LABELS[f.id]);
    const attrs=editable?' data-gift-field="'+f.id+'" tabindex="0" role="button" aria-label="Déplacer le champ '+LABELS[f.id]+'"':'';
    return'<g'+attrs+'>'+((f.opaque||editable)?'<rect class="naitea-gift-field-zone" x="'+box.x+'" y="'+box.y+'" width="'+box.width+'" height="'+box.height+'" rx="4" fill="'+(f.opaque?f.background:'transparent')+'"/>':'')+'<text x="'+box.textX+'" y="'+box.baseline+'" font-family="'+esc(Brand.fontFamily(f.font,d.fonts))+'" font-size="'+box.size+'" font-weight="'+(f.bold?'600':'400')+'" text-anchor="'+box.anchor+'" fill="'+f.color+'">'+box.lines.slice(0,Math.max(1,Math.floor(box.height/box.lineHeight))).map((line,i)=>'<tspan x="'+box.textX+'" dy="'+(i?box.lineHeight:0)+'">'+esc(line)+'</tspan>').join('')+'</text></g>';
   }).join('');
-  return'<article class="naitea-gift-art naitea-imported-gift"><svg class="naitea-imported-gift-canvas" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 '+h+'" role="img" aria-label="Aperçu du bon cadeau importé"><image href="'+esc(d.image)+'" width="1000" height="'+h+'" preserveAspectRatio="xMidYMid meet"/>'+fields+'</svg>'+footer(v)+(problems.length?'<p class="naitea-gift-template-warning" role="status">Agrandis la zone de ces champs avant de télécharger : '+esc(problems.join(', '))+'.</p>':'')+'</article>';
+  return'<article class="naitea-gift-art naitea-imported-gift"><svg class="naitea-imported-gift-canvas" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 '+h+'" role="img" aria-label="Aperçu du bon cadeau importé"><image href="'+esc(d.image)+'" width="1000" height="'+h+'" preserveAspectRatio="xMidYMid meet"/>'+fields+'</svg>'+footer(v,mode)+(problems.length?'<p class="naitea-gift-template-warning" role="status">Agrandis la zone de ces champs avant de télécharger : '+esc(problems.join(', '))+'.</p>':'')+'</article>';
  }
  async function imageFrom(src){const image=new Image();await new Promise((resolve,reject)=>{image.onload=resolve;image.onerror=()=>reject(Error('Visuel illisible.'));image.src=src;});return image;}
  async function importImage(file,{transparent=false,card=true}={}){
@@ -70,13 +77,13 @@
    throw Error('Ce visuel reste trop volumineux. Essaie une image plus légère.');
   }finally{URL.revokeObjectURL(src);}
  }
- async function exportGift(gift,input,label=''){
+ async function exportGift(gift,input,label='',mode='demo'){
   const d=normalize(input),v=values(gift,label);if(!d.image)throw Error('Importe le visuel du bon cadeau.');
   const image=await imageFrom(d.image),h=1000*d.height/d.width,boxes=d.fields.map(f=>({field:f,box:layout(f,v[f.id],h,undefined,d.fonts)}));
   if(boxes.some(x=>x.box.overflow))throw Error('Un champ manque de place. Agrandis sa zone avant de télécharger.');
   const canvas=document.createElement('canvas');canvas.width=1600;
   const temporary=canvas.getContext('2d');temporary.font='22px "Source Sans 3", Arial';
-  const summaries=['Pour '+v.recipient+(v.sender?' · De la part de '+v.sender:''),v.service,v.amount+' · Code '+v.code+' · Valable jusqu’au '+v.expires,'DÉMONSTRATION · Bon fictif sans valeur réelle.'];
+  const summaries=['Pour '+v.recipient+(v.sender?' · De la part de '+v.sender:''),v.service,v.amount+' · Code '+v.code+' · Valable jusqu’au '+v.expires,giftNotice(v,mode,true)];
   const lines=summaries.flatMap(t=>wrap(t,1520,s=>temporary.measureText(s).width));const imageHeight=Math.round(h*1.6);canvas.height=imageHeight+40+lines.length*30;
   const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(image,0,0,canvas.width,imageHeight);
   ctx.save();ctx.scale(1.6,1.6);
@@ -128,5 +135,5 @@
   preview.addEventListener('pointerdown',down);preview.addEventListener('pointermove',move);preview.addEventListener('pointerup',up);preview.addEventListener('pointercancel',up);document.addEventListener('keydown',key);sync();
   return{host,applyBrand(brand){snapshot();current.fonts=Brand.fonts(brand.fontAssets?.length?brand.fontAssets:Brand.assets(brand));const p=Brand.palette(brand);for(const f of current.fields){f.color=p.text;f.background=p.background;}publish();sync();},get pending(){return pending;},validate(){return pending?'Attends la préparation du visuel.':failed?'Réimporte un visuel valide avant d’enregistrer.':!current.image?'Importe le visuel de ton bon cadeau.':'';},mark,dispose(){disposed=true;direct?.dispose();preview.removeEventListener('dblclick',double);revision++;preview.removeEventListener('pointerdown',down);preview.removeEventListener('pointermove',move);preview.removeEventListener('pointerup',up);preview.removeEventListener('pointercancel',up);document.removeEventListener('keydown',key);toolbar.remove();host.replaceChildren();}};
  }
- return{LABELS,safeImage,defaultField,normalize,values,wrap,layout,render,importImage,exportGift,bind};
+ return{LABELS,safeImage,defaultField,normalize,values,wrap,layout,giftNotice,render,importImage,exportGift,bind};
 });

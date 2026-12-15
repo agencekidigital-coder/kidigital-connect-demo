@@ -8,14 +8,14 @@ import {stripeLiveConfig,stripeLiveKeyStatus,STRIPE_LIVE_PLATFORM} from '../serv
 const ORIGIN='https://naitea.fr';
 test('workspace separates saved setup, notification delivery and actual opening of family payments',()=>{
  const ready={connected:true,cardStatus:'active',payoutStatus:'active',requirementsDue:false,
-  billingReady:true,numberingConfirmed:true,familyReady:true,offers:[{selected:true}],
+  billingReady:true,numberingConfirmed:true,familyReady:true,offers:[{kind:'appointment',selected:true,approved:true,available:true}],
   platformVerified:true,snapshotReceived:true,connectReceived:true,paymentsReady:true,enabled:true};
  const config={key:'redacted',connectWebhook:'connect',webhook:'payment'};
  const model=(m={},c={},flag='true')=>paymentWorkspace({...ready,...m},{...config,...c},{NAITEA_FAMILY_PAYMENTS_LIVE_ENABLED:flag});
  for(const [changes,expected] of [
   [{connected:false},'account'],[{payoutStatus:'pending'},'account'],[{requirementsDue:true},'account'],
   [{numberingConfirmed:false},'billing'],[{billingReady:false},'billing'],[{familyReady:false},'family'],
-  [{offers:[{selected:false}]},'offers'],[{platformVerified:false},'notifications'],
+  [{offers:[{selected:false}]},'offers'],[{offers:[{selected:true,approved:false,available:true}]},'closed'],[{offers:[{selected:true,approved:true,available:false}]},'closed'],[{platformVerified:false},'notifications'],
   [{snapshotReceived:false},'verification'],[{connectReceived:false},'verification'],
   [{paymentsReady:false},'closed'],[{enabled:false},'closed'],[{},'open']
  ])assert.equal(model(changes).opening,expected);

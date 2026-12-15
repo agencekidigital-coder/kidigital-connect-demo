@@ -1,4 +1,4 @@
-import {liveRequested,liveContext,startLiveCheckout,lookupLive,liveCheckoutConfig} from './live-checkout.mjs';
+import {liveForKind,liveContext,startLiveCheckout,lookupLive,liveCheckoutConfig} from './live-checkout.mjs';
 import {stripeSandboxConfig} from './stripe-sandbox-config.mjs';
 import {bookingConfig} from './booking-config.mjs';
 import {familyRPC,UUID,HEX} from './family-booking-tools.mjs';
@@ -28,7 +28,7 @@ export async function accountReady(env,fetchImpl,account){
  if(a?.id!==account||a.livemode!==false||a.dashboard!=='full'||a.defaults?.responsibilities?.fees_collector!=='stripe'||a.defaults?.responsibilities?.losses_collector!=='stripe'||a.configuration?.merchant?.capabilities?.card_payments?.status!=='active')throw Error('Stripe account not ready');
 }
 export async function familyCheckoutContext(env,fetchImpl,kind,link){
- if(liveRequested(env))return liveContext(env,fetchImpl,kind,link);
+ if(liveForKind(env,kind))return liveContext(env,fetchImpl,kind,link);
  if(!familyCheckoutEnabled(env))return null;const c=configFor(env),value=await familyRPC(c,fetchImpl)('naitea_family_checkout_context',{p_kind:kind,p_link:link});
  if(value===null)return null;if(!UUID.test(value?.owner||'')||!UUID.test(value.offer||'')||!ACCOUNT.test(value.account||'')||typeof value.recipient!=='string'||!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(value.recipient))throw Error('Invalid checkout context');return value;
 }
@@ -93,7 +93,7 @@ async function recover(c,env,db,fetchImpl,row,{expire=false,now=Date.now()}={}){
  return{row,url:session.status==='open'&&session.payment_status==='unpaid'?safeCheckoutURL(session.url):null};
 }
 export async function startFamilyCheckout({env,fetchImpl=globalThis.fetch,kind,input,context}){
- if(liveRequested(env)){
+ if(liveForKind(env,kind)){
   if(!context?.live||input.testAck||!input.liveAck)return page(409,'Vérifiez votre réservation','Rouvrez la fiche et confirmez votre choix de règlement.');
   const {testAck,...order}=input;
   try{
@@ -105,7 +105,7 @@ export async function startFamilyCheckout({env,fetchImpl=globalThis.fetch,kind,i
    return new Response(null,{status:303,headers:{Location:result.url||result.tracking,'Cache-Control':'private, no-store','Referrer-Policy':'no-referrer'}});
   }catch{return page(503,'Vérification en cours','Vérifiez votre réservation avec la professionnelle avant de recommencer.');}
  }
- if(!familyCheckoutEnabled(env)||!context)return page(423,'Paiement non ouvert','Le paiement en ligne de test n’est pas ouvert pour cette offre.');
+ if(context?.live||input.liveAck||!familyCheckoutEnabled(env)||!context)return page(423,'Paiement non ouvert','Le paiement en ligne de test n’est pas ouvert pour cette offre.');
  if(input.testAck!==true||input.email!==context.recipient)return page(403,'Parcours de test','Utilisez l’adresse de connexion confirmée de la professionnelle et une carte Stripe de test. Aucune réservation n’a été créée.');
  const c=configFor(env),db=familyRPC(c,fetchImpl),token=await familyCheckoutToken(c.webhook,kind,input.offer,input.request);let row;
  try{
