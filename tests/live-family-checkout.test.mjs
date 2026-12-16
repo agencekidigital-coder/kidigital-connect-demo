@@ -582,7 +582,7 @@ test('only the configured workshop takes real deposits while the other workshop 
   const pilotHtml=await pilot.text();
   assert.match(pilotHtml,/payment_live_ack/);
   assert.match(pilotHtml,/data-unit="500" data-total="2500"/);
-  assert.doesNotMatch(pilotHtml,/payment_test_ack|aucun argent réel débité|version de test/i);
+  assert.doesNotMatch(pilotHtml,/payment_test_ack|aucun argent réel débité|version de test|réservations de test/i);
   const sandbox=await form(otherSlug);
   const sandboxHtml=await sandbox.text();
   assert.equal(sandbox.status,200,sandboxHtml.match(/<h1>.*?<\/h1>/)?.[0]||errors(f));
