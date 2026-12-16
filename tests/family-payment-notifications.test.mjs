@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {fixture} from './helpers/gift-checkout-fixture.mjs';
-import {fixture as familyFixture, A, B, ORIGIN} from './helpers/family-checkout-fixture.mjs';
+import {fixture as familyFixture, A, B, ORIGIN, SERVICE, WORKSHOP} from './helpers/family-checkout-fixture.mjs';
 import {createPaymentNotificationsHandler} from '../server/payment-notifications.mjs';
 import Notifications from '../assets/pro-notifications.js';
 
@@ -17,8 +17,8 @@ function reader(f){
     assert.equal(opts.headers.apikey,f.env.SUPABASE_PUBLISHABLE_KEY);
     assert.match(opts.headers.Authorization,/^Bearer (a.a.a|b.b.b)$/);
     if(u.pathname!=='/auth/v1/user') {
-      assert.equal(u.pathname,'/rest/v1/rpc/naitea_my_payment_notifications');
-      assert.deepEqual(Object.keys(JSON.parse(opts.body)).sort(),['p_bookings','p_gifts','p_live']);
+      assert.equal(u.pathname,'/rest/v1/rpc/naitea_my_family_notifications');
+      assert.deepEqual(Object.keys(JSON.parse(opts.body)).sort(),['p_bookings','p_gifts','p_live','p_payments','p_workshop_trials']);
     }
     return f.fetchImpl(input,opts);
   }});
@@ -58,6 +58,8 @@ test('family bell reads only the member’s settled payments and separates a con
     assert.equal(deposit.amountCents,2700);
     assert.equal(deposit.balanceDueCents,6300);
     assert.equal(deposit.isDeposit,true);
+    assert.equal(deposit.bookingConfirmed,true);
+    assert.equal(rows.find(r=>r.kind==='workshop').bookingConfirmed,true);
     assert.deepEqual(await feed(),rows);
     assert.deepEqual(await feed('b.b.b'),[]);
     assert.equal((await feed('a.a.a',{NAITEA_GIFT_CHECKOUT_TEST_ENABLED:'false'})).length,2);
@@ -83,10 +85,37 @@ test('the notification RPC verifies active sessions in a PostgREST transaction a
       select $1,gen_random_uuid(),'Essai',now(),60,9000,9000,'full','example@example.test','acct_Trial','cs_test_'||v,'pi_'||v,v from unnest(array['paid','expired','failed']) v`,[A]);
     const rows=await feed();assert.equal(rows.length,1);assert.equal(rows[0].kind,'trial');
     assert.deepEqual(await feed('b.b.b'),[]);
-    assert.equal(await f.value("select has_function_privilege('anon','public.naitea_my_payment_notifications(boolean,boolean,boolean)','execute') r"),false);
+    assert.equal(await f.value("select has_function_privilege('anon','public.naitea_my_family_notifications(boolean,boolean,boolean,boolean,boolean)','execute') r"),false);
     await f.q('delete from auth.sessions where user_id=$1',[A]);
     const r=await createPaymentNotificationsHandler({fetchImpl:f.fetchImpl})(request(),f.env);
     assert.ok([401,403].includes(r.status));
     assert.equal((await r.json()).notifications,undefined);
   }finally{await f.db.close()}
+});
+
+test('confirmed on-site appointments and workshops appear in the bell without Stripe credentials',async()=>{
+  const f=await familyFixture({postgrestTransactions:true});
+  try{
+    await f.q("update public.naitea_services set payment_mode='onsite',deposit_cents=null where id=$1",[SERVICE]);
+    await f.q("update public.naitea_workshops set payment_mode='onsite',deposit_cents=null where id=$1",[WORKSHOP]);
+    for(const kind of ['appointment','workshop']){
+      const response=await f.submit(kind,{payment_method:'onsite',payment_quote:'onsite:',payment_test_ack:'no'});
+      assert.equal(response.status,200,JSON.stringify(f.calls.filter(x=>x.sqlError)));
+    }
+    const feed=reader(f);
+    const disabled={NAITEA_FAMILY_STRIPE_TEST_ENABLED:'false',NAITEA_STRIPE_TEST_SECRET_KEY:''};
+    const rows=await feed('a.a.a',disabled);
+    assert.deepEqual(rows.map(row=>row.kind).sort(),['appointment','workshop']);
+    for(const row of rows){
+      assert.equal(row.type,'booking');
+      assert.equal(row.isTest,false);
+      assert.equal(row.id,'live:booking:'+row.kind+':'+row.bookingId);
+      assert.equal(row.amountCents,undefined);
+      assert.equal(Notifications.readIdentifiers([row.id]).length,1);
+    }
+    assert.deepEqual(await feed('b.b.b',disabled),[]);
+    await f.q("update public.naitea_bookings set status='cancelled' where id=$1",[rows.find(row=>row.kind==='workshop').bookingId]);
+    assert.deepEqual((await feed('a.a.a',disabled)).map(row=>row.kind),['appointment']);
+    assert.equal(f.sessions.size,0);
+  }finally{await f.db.close();}
 });

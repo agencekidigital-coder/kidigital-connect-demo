@@ -60,18 +60,40 @@ test('live holds, verified deposits, owner refunds and invoice sequence stay dis
 test('gift balance, expired hold release, on-site complement and cancellation without a charge',async()=>{
  const f=await setup();
  try{
+  const {env,fetchImpl}=mock(f);
+  const handler=createLivePaymentConnectHandler({fetchImpl});
+  const giftView=(authorization,method='GET')=>handler(new Request(origin+'/api/live-payment-connect?view=gifts',{
+   method,headers:authorization?{Authorization:authorization}:{}
+  }),env);
+  const dashboard=async(authorization='Bearer a.a.a')=>{
+   const response=await giftView(authorization);
+   assert.equal(response.status,200,errors(f));
+   const data=await response.json();
+   assert.doesNotMatch(JSON.stringify(data),/cs_live_|acct_|pi_|NTA-|example\.test|suivi=/i);
+   return data;
+  };
+  assert.equal((await giftView()).status,401);
+  assert.equal((await giftView('Bearer a.a.a','POST')).status,400);
   const buy=await f.hold(f.draft('gift'));await f.pay(buy);
   const code=await f.value('select gift_code r from naitea_live_payments_private.sales where id=$1',[buy.id]);
   assert.match(code,/^NTA-/);
   const balance=async()=>(await f.rpc('gift',{code})).balanceCents;
   const book=method=>f.hold(f.draft('appointment',{giftCode:code,giftMethod:method,giftExpected:6000}));
   const held=await book('online');assert.equal(held.amount_cents,3000);assert.equal(await balance(),0);
+  assert.equal((await dashboard()).metrics.usedCents,0);
   assert.equal(await f.rpc('refund',{id:buy.id,amount:6000,owner:A}),null);
   await f.pay(held,'expired');assert.equal(await balance(),6000);
   const reserved=await book('onsite');assert.equal(reserved.state,'paid');assert.equal(reserved.amount_cents,0);
   assert.equal(await f.value('select balance_due_cents r from public.naitea_appointments where id=$1',[reserved.id]),3000);
+  const confirmed=await dashboard();
+  assert.deepEqual(confirmed.metrics,{created:1,offeredCents:6000,refundedCents:0,usedCents:6000});
+  assert.equal(confirmed.purchases[0].allocated,true);
+  assert.deepEqual((await dashboard('Bearer b.b.b')).purchases,[]);
   assert.ok(await f.rpc('refund',{id:reserved.id,amount:0,owner:A}));assert.equal(await balance(),6000);
   await f.pay(buy,'refund');assert.equal(await f.rpc('gift',{code}),null);
+  const refunded=await dashboard();
+  assert.equal(refunded.purchases[0].refundedCents,6000);
+  assert.deepEqual(refunded.metrics,{created:1,offeredCents:6000,refundedCents:6000,usedCents:0});
  }finally{await f.db.close()}
 });
 
@@ -435,7 +457,7 @@ test('native PostgreSQL serializes competing redemptions of a live gift',async t
  }finally{await Promise.all(clients.map(c=>c.end()));await f.db.close()}
 });
 
-test('live bell never includes trial payments, unsettled orders or gift-only redemptions',async()=>{
+test('live bell includes gift-only bookings without depicting a card payment',async()=>{
  const f=await setup();
  try{
   const {env,fetchImpl}=mock(f);
@@ -452,7 +474,9 @@ test('live bell never includes trial payments, unsettled orders or gift-only red
   const code=await f.value('select gift_code r from naitea_live_payments_private.sales where id=$1',[buy.id]);
   const booking=await f.hold(f.draft('appointment',{giftCode:code,giftMethod:'onsite',giftExpected:6000}));
   const single=await get();
-  assert.deepEqual(single.map(x=>x.id),['live:gift:'+buy.id]);
+  assert.deepEqual(single.map(x=>x.id),['live:booking:appointment:'+booking.id,'live:gift:'+buy.id]);
+  assert.equal(single[0].type,'booking');
+  assert.equal(single[0].amountCents,undefined);
   assert.deepEqual(await get('b.b.b'),[]);
   await f.rpc('refund',{owner:A,id:booking.id,amount:0});
   await f.pay(buy,'refund');
@@ -512,5 +536,19 @@ test('the separate workshop trial never requests a live payment or changes the l
   assert.equal((await (await gift()).json()).live,true);
   assert.equal(posts.length,0);
   assert.equal(await f.value('select count(*)::int r from naitea_live_payments_private.orders'),0);
+  const trial=await f.submit('workshop');
+  assert.equal(trial.status,303,errors(f));
+  const checkout=[...f.sessions.values()][0];
+  assert.ok(checkout);
+  Object.assign(checkout,{status:'complete',payment_status:'paid',payment_intent:'pi_WorkshopTest'});
+  assert.equal((await f.event(checkout)).status,200);
+  const handler=createPaymentNotificationsHandler({fetchImpl});
+  const feed=await handler(new Request(origin+'/api/payment-notifications',{headers:{Authorization:'Bearer a.a.a'}}),env);
+  assert.equal(feed.status,200,errors(f));
+  const [reservation]=Notifications.validatePayload(await feed.json(),A).notifications;
+  assert.equal(reservation.kind,'workshop');
+  assert.equal(reservation.type,'booking');
+  assert.equal(reservation.isTest,true);
+  assert.equal(posts.length,0);
  }finally{await f.db.close()}
 });

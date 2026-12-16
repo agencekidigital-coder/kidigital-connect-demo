@@ -136,10 +136,21 @@ export function createClient(){
       gift.startsAt = null;
       const refund = notification('workshop', workshopA, 'Atelier remboursé', 2000, 0);
       refund.id = 'refund:' + refund.id; refund.refunded = true;
-      f.byOwner[B.id] = [gift, refund];
+      const appointment = {
+        id: 'live:booking:appointment:' + bookingA, bookingId: bookingA, kind: 'appointment',
+        type: 'booking', isTest: false, title: 'Rendez-vous réglé sur place',
+        startsAt: '2026-12-03T10:00:00Z', occurredAt: '2026-11-29T11:00:00Z'
+      };
+      const workshop = {
+        ...appointment, id: 'booking:workshop:' + workshopA, bookingId: workshopA,
+        kind: 'workshop', isTest: true, title: 'Inscription à un atelier de test'
+      };
+      f.byOwner[B.id] = [gift, refund, appointment, workshop];
       await page.locator('[data-private-notifications="refresh"]').click();
       await centre(page).getByText(/Bon cadeau acheté/).waitFor();
       await centre(page).getByText(/Remboursement confirmé/).waitFor();
+      await centre(page).getByText('Réservation d’accompagnement confirmée',{exact:true}).waitFor();
+      await centre(page).getByText('Réservation d’atelier confirmée (test)',{exact:true}).waitFor();
       assert.equal(await centre(page).locator('a[href="/paiements-test#giftCheckoutSection"]').count(), 1);
       assert.equal(await modal.evaluate(el => el.scrollWidth > el.clientWidth + 1), false);
       // An old account's response may finish after sign-out; it must remain hidden.
