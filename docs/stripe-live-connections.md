@@ -43,7 +43,7 @@ Le registre privé conserve pour chaque notification liée à une commande son i
 
 La professionnelle choisit sa série, le prochain numéro encore disponible, sa politique de remise à zéro annuelle et les offres à proposer. Aucun prochain numéro n’est présélectionné. La série `TEST` est refusée ; les réglages utilisent une version pour détecter les modifications concurrentes. Le premier document verrouille la série. L’attribution des numéros et la mise à jour de la réservation partagent une transaction.
 
-Les migrations initialisent `preferences.enabled=false` et `settings.enabled=false`. Le Worker de production utilise `NAITEA_FAMILY_PAYMENTS_LIVE_ENABLED=true` pour les accompagnements et les bons cadeaux. Les aperçus restent désactivés. `NAITEA_FAMILY_WORKSHOPS_TEST_ONLY=true` conserve le parcours de test des ateliers, avec sa propre confirmation et ses clés de test. L’espace professionnel indique séparément la préparation, la configuration des notifications et l’ouverture effective. Les documents de test gardent leur mention de test.
+Les migrations initialisent `preferences.enabled=false` et `settings.enabled=false`. Le Worker de production utilise `NAITEA_FAMILY_PAYMENTS_LIVE_ENABLED=true` pour les paiements des familles. Les aperçus restent désactivés. `NAITEA_FAMILY_LIVE_WORKSHOP_ID` limite le paiement réel des ateliers à l’identifiant du pilote. Celui-ci doit aussi être sélectionné et approuvé dans le registre des offres. Avec `NAITEA_FAMILY_WORKSHOPS_TEST_ONLY=true`, les autres ateliers autorisés proposent le parcours de test, avec sa propre confirmation et ses clés de test. L’espace professionnel indique la préparation du compte, la configuration des notifications et l’ouverture effective de chaque offre.
 
 ## Parcours des familles
 

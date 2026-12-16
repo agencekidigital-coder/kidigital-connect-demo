@@ -27,8 +27,8 @@ export async function accountReady(env,fetchImpl,account){
  const q=new URLSearchParams({'include[0]':'configuration.merchant','include[1]':'defaults'}),a=await stripe(env,fetchImpl,'/v2/core/accounts/'+account+'?'+q);
  if(a?.id!==account||a.livemode!==false||a.dashboard!=='full'||a.defaults?.responsibilities?.fees_collector!=='stripe'||a.defaults?.responsibilities?.losses_collector!=='stripe'||a.configuration?.merchant?.capabilities?.card_payments?.status!=='active')throw Error('Stripe account not ready');
 }
-export async function familyCheckoutContext(env,fetchImpl,kind,link){
- if(liveForKind(env,kind))return liveContext(env,fetchImpl,kind,link);
+export async function familyCheckoutContext(env,fetchImpl,kind,link,offerId){
+ if(liveForKind(env,kind,offerId))return liveContext(env,fetchImpl,kind,link,undefined,offerId);
  if(!familyCheckoutEnabled(env))return null;const c=configFor(env),value=await familyRPC(c,fetchImpl)('naitea_family_checkout_context',{p_kind:kind,p_link:link});
  if(value===null)return null;if(!UUID.test(value?.owner||'')||!UUID.test(value.offer||'')||!ACCOUNT.test(value.account||'')||typeof value.recipient!=='string'||!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(value.recipient))throw Error('Invalid checkout context');return value;
 }
@@ -93,7 +93,7 @@ async function recover(c,env,db,fetchImpl,row,{expire=false,now=Date.now()}={}){
  return{row,url:session.status==='open'&&session.payment_status==='unpaid'?safeCheckoutURL(session.url):null};
 }
 export async function startFamilyCheckout({env,fetchImpl=globalThis.fetch,kind,input,context}){
- if(liveForKind(env,kind)){
+ if(liveForKind(env,kind,context?.offer)){
   if(!context?.live||input.testAck||!input.liveAck)return page(409,'Vérifiez votre réservation','Rouvrez la fiche et confirmez votre choix de règlement.');
   const {testAck,...order}=input;
   try{
