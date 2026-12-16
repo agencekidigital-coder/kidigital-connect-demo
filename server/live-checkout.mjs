@@ -4,9 +4,15 @@ import {UUID,HEX,familyRPC} from './family-booking-tools.mjs';
 import {bookingConfig} from './booking-config.mjs';
 
 export const liveRequested=env=>env?.NAITEA_FAMILY_PAYMENTS_LIVE_ENABLED==='true';
-// The workshop pilot runs in its own explicit test mode. A missing or
-// unavailable live offer never falls back to test Checkout.
-export const liveForKind=(env,kind)=>liveRequested(env)&&!(kind==='workshop'&&env.NAITEA_FAMILY_WORKSHOPS_TEST_ONLY==='true');
+// A configured pilot restricts live workshop Checkout to its exact offer.
+// The database still verifies the owner, approval and availability.
+export function liveForKind(env,kind,offerId){
+ if(!liveRequested(env))return false;
+ if(kind!=='workshop')return true;
+ const pilot=env.NAITEA_FAMILY_LIVE_WORKSHOP_ID;
+ if(pilot!==undefined)return UUID.test(pilot||'')&&offerId===pilot;
+ return env.NAITEA_FAMILY_WORKSHOPS_TEST_ONLY!=='true';
+}
 export function liveCheckoutConfig(env){
  if(!liveRequested(env)||env.NAITEA_ENVIRONMENT!=='production')return null;
  const c=stripeLiveConfig(env),booking=bookingConfig(env);
@@ -25,11 +31,12 @@ export const liveRPC=(c,fetchImpl,max=262144)=>{
  const db=familyRPC(c,fetchImpl,max);
  return (action,input={})=>db('naitea_live_checkout',{p_action:action,p_input:input});
 };
-export async function liveContext(env,fetchImpl,kind,link,max){
- const c=liveCheckoutConfig(env);if(!c||!liveForKind(env,kind))return null;
+export async function liveContext(env,fetchImpl,kind,link,max,offerId){
+ const c=liveCheckoutConfig(env);if(!c||!liveForKind(env,kind,offerId))return null;
  const ctx=await liveRPC(c,fetchImpl,max)('context',{kind,link});
  if(!ctx)return null;
- ensure(ctx.live===true&&ctx.invoice===true&&UUID.test(ctx.owner)&&UUID.test(ctx.offer)&&ACCOUNT.test(ctx.account)&&ctx.account!==c.platform);
+ ensure(ctx.live===true&&ctx.invoice===true&&UUID.test(ctx.owner)&&UUID.test(ctx.offer)&&
+  (!offerId||ctx.offer===offerId)&&ACCOUNT.test(ctx.account)&&ctx.account!==c.platform);
  return ctx;
 }
 async function ready(c,fetchImpl,id){
@@ -95,7 +102,7 @@ async function bind(db,o,s){
 
 export async function startLiveCheckout(env,fetchImpl,kind,ctx,input){
  const c=liveCheckoutConfig(env);
- ensure(c&&liveForKind(env,kind)&&ctx?.live&&ctx.account!==c.platform&&ACCOUNT.test(ctx.account)&&input.liveAck===true&&UUID.test(input.request));
+ ensure(c&&ctx?.live&&liveForKind(env,kind,ctx.offer)&&ctx.account!==c.platform&&ACCOUNT.test(ctx.account)&&input.liveAck===true&&UUID.test(input.request));
  const token=await liveToken(c,kind,ctx.offer,input.request),tracking=follow(kind,ctx.offer,token);
  const db=liveRPC(c,fetchImpl);
  await ready(c,fetchImpl,ctx.account);

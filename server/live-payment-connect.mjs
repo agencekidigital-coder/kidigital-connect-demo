@@ -9,10 +9,11 @@ const reply=(status,data)=>Response.json(data,{status,headers:{'Cache-Control':'
 // state as an authorization for creating a charge.
 export function paymentWorkspace(m,c,env){
  const settings={platformConfigured:!!c.key,webhookConfigured:!!c.webhook,connectWebhookConfigured:!!c.connectWebhook};
- const offers=m.offers.map(o=>({...o,
-  available:o.selected===true&&o.approved===true&&o.available===true&&liveForKind(env,o.kind),
-  testOnly:o.kind==='workshop'&&env.NAITEA_FAMILY_WORKSHOPS_TEST_ONLY==='true'
- }));
+ const offers=m.offers.map(o=>{
+  const live=liveForKind(env,o.kind,o.id);
+  return {...o,available:o.selected===true&&o.approved===true&&o.available===true&&live,
+   testOnly:o.kind==='workshop'&&!live&&env.NAITEA_FAMILY_WORKSHOPS_TEST_ONLY==='true'};
+ });
  let opening='closed';
  if(!c.key)opening='platform';
  else if(!m.connected||m.cardStatus!=='active'||m.payoutStatus!=='active'||m.requirementsDue!==false)opening='account';

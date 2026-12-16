@@ -143,7 +143,7 @@ export function createWorkshopsHandler({fetchImpl=globalThis.fetch}={}) {
         endpoint.searchParams.set('archived_at','is.null');
         endpoint.searchParams.set('status',transition?(input.status==='draft'?'eq.published':'eq.draft'):'in.(draft,published)');
         if(transition&&input.status==='published'){
-          const live=liveForKind(env,'workshop');
+          const live=liveForKind(env,'workshop',input.id);
           let paidPublication=!live&&checkoutEnabled(env)&&env.NAITEA_BOOKING_ORIGIN===url.origin;
           if(!paidPublication&&(live?liveCheckoutConfig(env):familyCheckoutEnabled(env))&&env.NAITEA_BOOKING_ORIGIN===url.origin){
             const access=await requestProvider(config.url+'/rest/v1/rpc/'+(live?'naitea_live_payment_workspace':'naitea_family_checkout_workspace'),{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:'{}'});
