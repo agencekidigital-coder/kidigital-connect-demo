@@ -582,6 +582,9 @@ test('only the configured workshop takes real deposits while the other workshop 
   const pilotHtml=await pilot.text();
   assert.match(pilotHtml,/payment_live_ack/);
   assert.match(pilotHtml,/data-unit="500" data-total="2500"/);
+  assert.match(pilotHtml,/Acompte à régler maintenant<\/span>\s*<strong data-workshop-payment-amount>5,00\s€<\/strong>/);
+  assert.match(pilotHtml,/Tarif total de l’atelier<\/span><strong data-workshop-payment-total>25,00\s€<\/strong>/);
+  assert.match(pilotHtml,/Solde à régler le jour de l’atelier<\/span><strong data-workshop-payment-balance>20,00\s€<\/strong>/);
   assert.doesNotMatch(pilotHtml,/payment_test_ack|aucun argent réel débité|version de test|réservations de test/i);
   const sandbox=await form(otherSlug);
   const sandboxHtml=await sandbox.text();
