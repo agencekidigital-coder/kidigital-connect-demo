@@ -14,42 +14,122 @@
       const manualGift=()=>local().gifts?.find(g=>g.code===giftManualCode);
       const editableGiftDesign=()=>manualGift()?.design||local().giftDesign;
       let giftShare={form:null,available:false,loading:false,busy:false,model:null,error:'',catalogue:null},giftShareRevision=0,giftShareAuth;
-      let giftOrdersHost=null,giftOrdersEpoch=0,giftOrdersAuth,giftOrdersController=null,giftOrdersLast=0,giftOrdersFocus=null;
+      let giftOrdersHost=null,giftOrdersEpoch=0,giftOrdersAuth,giftOrdersController=null,giftOrdersLast=0,giftOrdersFocus=null,giftOrdersClear=null;
       function mountGiftOrders(){
         const list=document.querySelector('.berceau-gift-list'),metrics=document.querySelector('.berceau-gift-metrics');
         if(!list||!metrics||giftOrdersHost?.isConnected)return;
         const host=document.createElement('section');host.className='card';host.id='naiteaGiftPurchases';metrics.after(host);giftOrdersHost=host;
-        host.innerHTML='<h2>Les achats de bons cadeaux</h2><button class="btn secondary" type="button" data-gift-orders-refresh>Actualiser les achats</button><p role="status" data-gift-orders-status></p><div data-gift-orders-rows></div><div data-gift-orders-billing></div>';
-        const clear=()=>{giftOrdersEpoch++;giftOrdersController?.abort();metrics.replaceChildren();list.hidden=true;host.querySelector('[data-gift-orders-rows]').replaceChildren();host.querySelector('[data-gift-orders-billing]').replaceChildren();host.querySelector('[data-gift-orders-status]').textContent='Vérification des achats enregistrés…';};
+        host.innerHTML='<h2>Achats réels de bons cadeaux</h2><div class="berceau-toolbar"><button class="btn secondary" type="button" data-gift-orders-refresh>Actualiser les achats</button><a class="btn secondary" href="/parametres-paiements#liveSales">Gérer les remboursements</a></div><p role="status" data-gift-live-status></p><div data-gift-live-rows></div><details data-gift-test-history><summary>Historique des achats de test</summary><div class="grid3 berceau-gift-metrics" data-gift-test-metrics></div><p role="status" data-gift-orders-status></p><div data-gift-orders-rows></div><div data-gift-orders-billing></div></details>';
+        const notice=document.querySelector('.berceau-gift-page > .v8-demo');
+        if(notice)notice.remove();
+        const liveStatus=host.querySelector('[data-gift-live-status]');
+        const liveRows=host.querySelector('[data-gift-live-rows]');
+        const testHistory=host.querySelector('[data-gift-test-history]');
+        const testMetrics=host.querySelector('[data-gift-test-metrics]');
+        const testRows=host.querySelector('[data-gift-orders-rows]');
+        const testBilling=host.querySelector('[data-gift-orders-billing]');
+        const status=host.querySelector('[data-gift-orders-status]');
+        const clear=()=>{
+          giftOrdersEpoch++;
+          giftOrdersController?.abort();
+          for(const node of [metrics,liveRows,testMetrics,testRows,testBilling])node.replaceChildren();
+          list.hidden=true;
+          liveStatus.textContent=status.textContent='Vérification des achats enregistrés…';
+        };
+        giftOrdersClear=clear;
+        const nonNegativeInteger=value=>Number.isSafeInteger(value)&&value>=0;
+        const dateFormat=new Intl.DateTimeFormat('fr-FR',{dateStyle:'medium',timeStyle:'short',timeZone:'Europe/Paris'});
+        async function loadLive(token,owner,current,signal){
+          try{
+            const response=await fetch('/api/live-payment-connect?view=gifts',{
+              headers:{Authorization:'Bearer '+token},credentials:'omit',cache:'no-store',redirect:'error',signal
+            });
+            if(!current()||await deps.getAccessToken()!==token||!current())return;
+            if(response.status===423){
+              metrics.replaceChildren();
+              liveRows.replaceChildren();
+              liveStatus.textContent='Le suivi des achats réels est indisponible sur cet espace.';
+              testHistory.open=true;
+              return;
+            }
+            if(!response.ok)throw Error('Les achats réels sont momentanément indisponibles.');
+            const data=await response.json();
+            if(!current())return;
+            const m=data.metrics;
+            if(data.owner!==owner||!m||!['created','offeredCents','refundedCents','usedCents'].every(key=>nonNegativeInteger(m[key]))
+              ||!Array.isArray(data.purchases)||data.purchases.length>30)throw Error('Les achats réels ne peuvent pas être chargés.');
+
+            const rows=document.createDocumentFragment();
+            for(const r of data.purchases){
+              if(typeof r.title!=='string'||!nonNegativeInteger(r.amountCents)||!nonNegativeInteger(r.refundedCents)
+                ||!['pending','processing','paid'].includes(r.state)||!Number.isFinite(Date.parse(r.date)))throw Error('Le suivi des achats réels est incomplet.');
+              const article=document.createElement('article');
+              const title=document.createElement('h3');
+              const detail=document.createElement('p');
+              const dates=document.createElement('small');
+              title.textContent=r.title;
+              dates.textContent=dateFormat.format(new Date(r.date));
+              let payment='Paiement à confirmer';
+              if(r.review)payment='À vérifier dans Stripe';
+              else if(r.refundPending)payment='Remboursement en cours';
+              else if(r.refundedCents>0)payment=r.refundedCents===r.amountCents?'Remboursé':'Remboursé en partie';
+              else if(r.state==='paid')payment=r.fulfilled?'Payé':'Bon en préparation';
+              detail.textContent=B.formatCents(r.amountCents)+' · '+payment;
+              article.append(title,dates,detail);
+              if(r.allocated){
+                const hint=document.createElement('p');
+                hint.className='fine';
+                hint.textContent='Ce bon est lié à une réservation. Gère le rendez-vous dans Mes paiements avant le remboursement du bon.';
+                article.append(hint);
+              }
+              rows.append(article);
+            }
+            metrics.innerHTML='<div class="card"><p>Bons payés</p><strong data-gift-live-count></strong></div><div class="card"><p>Valeur achetée</p><strong data-gift-live-value></strong></div><div class="card"><p>Montant utilisé</p><strong data-gift-live-used></strong><p>Montants appliqués aux rendez-vous confirmés.</p></div>';
+            metrics.querySelector('[data-gift-live-count]').textContent=m.created;
+            metrics.querySelector('[data-gift-live-value]').textContent=B.formatCents(m.offeredCents);
+            metrics.querySelector('[data-gift-live-used]').textContent=B.formatCents(m.usedCents);
+            liveRows.replaceChildren(rows);
+            liveStatus.textContent=(data.purchases.length===30?'Les 30 commandes les plus récentes.':data.purchases.length?'':'Aucun achat réel enregistré.')
+              +(m.refundedCents?' '+B.formatCents(m.refundedCents)+' remboursés sur la valeur achetée.':'');
+          }catch{
+            if(current()){
+              metrics.replaceChildren();
+              liveRows.replaceChildren();
+              liveStatus.textContent='Impossible de charger les achats réels. Actualise pour réessayer.';
+            }
+          }
+        }
         async function load(command=null){
           if(!host.isConnected||deps.mode()!=='pro'||deps.page()!=='cadeaux')return;
           const epoch=++giftOrdersEpoch,identity=state();giftOrdersController?.abort();const controller=giftOrdersController=new AbortController();
           const current=()=>epoch===giftOrdersEpoch&&host.isConnected&&identity===state()&&!controller.signal.aborted;
-          const status=host.querySelector('[data-gift-orders-status]');
-          try{const token=await deps.getAccessToken(),owner=await deps.getAccountOwner?.();if(!current())return;if(!token||!owner){clear();status.textContent='Connecte-toi pour retrouver tes achats Stripe de test.';return;}
+          let liveLoad;
+          try{const token=await deps.getAccessToken(),owner=await deps.getAccountOwner?.();if(!current())return;if(!token||!owner){clear();liveStatus.textContent=status.textContent='Connecte-toi pour retrouver tes achats.';return;}
+            if(!command)liveLoad=loadLive(token,owner,current,controller.signal);
             const response=await fetch('/api/gift-booking-payments',{method:command?'POST':'GET',headers:{Authorization:'Bearer '+token,...(command?{'Content-Type':'application/json'}:{})},...(command?{body:JSON.stringify(command)}:{}),credentials:'same-origin',cache:'no-store',redirect:'error',signal:controller.signal});
-            const data=await response.json();if(!current()||await deps.getAccessToken()!==token)return;
+            const data=await response.json();if(!current()||await deps.getAccessToken()!==token||!current())return;
             if(!response.ok)throw Error(command?data.error:'Les achats ne peuvent pas être chargés. Actualise pour réessayer.');
             if(data.owner!==owner||!/[a-f0-9-]{36}/.test(owner))throw Error('Connexion à vérifier.');
             if(command){const f=host.querySelector('[data-gift-billing-form]');if(f)delete f.dataset.dirty;status.textContent='Envoi automatique enregistré pour les prochains achats de test.';return load();}
             const m=data.metrics;if(!m||!['created','offeredCents','refundedCents'].every(k=>Number.isSafeInteger(m[k])&&m[k]>=0)||!Array.isArray(data.purchases)||data.purchases.length>30||!data.billing)throw Error('Suivi incomplet. Actualise pour réessayer.');
-            metrics.innerHTML='<div class="card"><p>Bons payés en test</p><strong data-gift-paid-count></strong></div><div class="card"><p>Valeur achetée en test</p><strong data-gift-paid-value></strong></div><div class="card"><p>Montant utilisé en test</p><strong data-gift-used-value></strong><p>Montants appliqués aux rendez-vous confirmés.</p></div>';
-            const notice=document.querySelector('.berceau-gift-page>.v8-demo');if(notice)notice.textContent='Achats Stripe de test : aucun argent réel débité. Les essais d’utilisation restent simulés.';metrics.querySelector('[data-gift-paid-count]').textContent=m.created;metrics.querySelector('[data-gift-paid-value]').textContent=B.formatCents(m.offeredCents);metrics.querySelector('[data-gift-used-value]').textContent=B.formatCents(Number.isSafeInteger(m.usedCents)?m.usedCents:0);
-            const rows=host.querySelector('[data-gift-orders-rows]');rows.replaceChildren();
+            testMetrics.innerHTML='<div class="card"><p>Bons payés en test</p><strong data-gift-paid-count></strong></div><div class="card"><p>Valeur achetée en test</p><strong data-gift-paid-value></strong></div><div class="card"><p>Montant utilisé en test</p><strong data-gift-used-value></strong></div>';
+            testMetrics.querySelector('[data-gift-paid-count]').textContent=m.created;testMetrics.querySelector('[data-gift-paid-value]').textContent=B.formatCents(m.offeredCents);testMetrics.querySelector('[data-gift-used-value]').textContent=B.formatCents(Number.isSafeInteger(m.usedCents)?m.usedCents:0);
+            const rows=testRows;rows.replaceChildren();
             for(const r of data.purchases){if(!/^[a-f0-9-]{36}$/.test(r.id||'')||!Number.isSafeInteger(r.amount_cents)||!['pending','paid','expired','failed'].includes(r.state)||typeof r.title!=='string'||!/^\/bon-cadeau\.html\?suivi=[a-f0-9]{64}#modele=[a-f0-9-]{36}$/.test(r.path||''))throw Error('Suivi incomplet.');
               const article=document.createElement('article'),title=document.createElement('h3'),detail=document.createElement('p'),link=document.createElement('a');title.textContent=r.title;detail.textContent=B.formatCents(r.amount_cents)+' · '+(r.refund_status==='succeeded'?'Remboursé':r.refund_status&& !['failed','canceled'].includes(r.refund_status)?'Remboursement en cours':({paid:'Payé en test',pending:'Paiement à confirmer',expired:'Expiré',failed:'Non payé'})[r.state])+(r.document_number?' · PDF '+r.document_number:'')+(r.credit_number?' · Avoir '+r.credit_number:'');link.href=r.path;link.textContent='Voir le bon et son suivi';link.className='btn secondary small';article.append(title,detail,link);rows.append(article);}
-            status.textContent=(data.purchases.length?'Achats enregistrés dans ton compte. Les 30 plus récents sont affichés ; les compteurs couvrent tous les achats confirmés.':'Aucun achat Stripe de test enregistré pour ce compte.')+(m.refundedCents?' Dont '+B.formatCents(m.refundedCents)+' remboursés en test.':'');
-            const box=host.querySelector('[data-gift-orders-billing]');if(!box.querySelector('form')?.dataset.dirty){
+            status.textContent=(data.purchases.length?'Les 30 achats de test les plus récents.':'Aucun achat Stripe de test enregistré pour ce compte.')+(m.refundedCents?' Dont '+B.formatCents(m.refundedCents)+' remboursés en test.':'');
+            const box=testBilling;if(!box.querySelector('form')?.dataset.dirty){
               box.innerHTML='<h3>Le PDF avec la confirmation d’achat</h3><p data-gift-billing-status></p><p><a href="/parametres-facturation">Compléter mon identité de facturation</a></p><form data-gift-billing-form><label class="field"><span>Traitement de mes bons cadeaux</span><select name="mode" required><option value="">Choisir le traitement applicable</option><option value="single">Usage unique : lieu et TVA connus à l’achat</option><option value="multiple">Usages multiples : TVA déterminée à l’utilisation</option></select></label><label class="checkline" data-gift-tax-known hidden><input type="checkbox" name="known"> Je confirme que le lieu et la TVA des prestations couvertes sont connus dès l’achat.</label><label class="checkline"><input type="checkbox" name="enabled"> Joindre automatiquement le PDF aux confirmations d’achat de test</label><p class="fine">Facture pour un bon à usage unique ; reçu d’achat sans TVA à l’émission pour un bon à usages multiples. Les PDF sont numérotés et portent la mention de test. Un remboursement génère un avoir. Les achats précédents ne sont pas réexpédiés.</p><button class="btn secondary" type="submit">Enregistrer l’envoi automatique</button></form>';
               const b=data.billing,f=box.querySelector('form');f.elements.mode.value=b.mode||'';f.elements.known.checked=b.known===true;f.elements.enabled.checked=b.enabled===true;f.elements.enabled.disabled=!b.profileReady;
               box.querySelector('[data-gift-billing-status]').textContent=b.ready?'Le PDF sera joint aux confirmations des prochains achats de test.':b.profileReady?'Choisis le traitement de tes bons puis active l’envoi automatique.':'Complète ton identité légale et ton régime de TVA pour activer le PDF automatique.';
               const sync=()=>{const single=f.elements.mode.value==='single';box.querySelector('[data-gift-tax-known]').hidden=!single;f.elements.known.required=single;};sync();f.addEventListener('input',()=>{f.dataset.dirty='1';sync();});
               f.addEventListener('submit',async e=>{e.preventDefault();if(!f.reportValidity())return;const button=f.querySelector('button');button.disabled=true;await load({action:'billing',enabled:f.elements.enabled.checked,mode:f.elements.mode.value,known:f.elements.known.checked});if(f.isConnected){button.disabled=false;delete f.dataset.dirty;}});
             }
-          }catch(error){if(current()){metrics.replaceChildren();host.querySelector('[data-gift-orders-rows]').replaceChildren();if(!command)host.querySelector('[data-gift-orders-billing]').replaceChildren();status.textContent=error.message||'Le suivi est indisponible.';}}
+          }catch(error){if(current()){testMetrics.replaceChildren();testRows.replaceChildren();if(!command)testBilling.replaceChildren();status.textContent=error.message||'Le suivi de test est indisponible.';}}
+          finally{await liveLoad;}
         }
         host.querySelector('[data-gift-orders-refresh]').addEventListener('click',()=>load());
-        if(!giftOrdersAuth&&deps.onAuthChange)giftOrdersAuth=deps.onAuthChange(event=>{if(!['SIGNED_IN','SIGNED_OUT','USER_UPDATED'].includes(event))return;giftOrdersEpoch++;giftOrdersController?.abort();const h=giftOrdersHost;if(h?.isConnected){h.querySelector('[data-gift-orders-rows]').replaceChildren();h.querySelector('[data-gift-orders-billing]').replaceChildren();document.querySelector('.berceau-gift-metrics')?.replaceChildren();h.querySelector('[data-gift-orders-status]').textContent='Connexion à vérifier…';h.dispatchEvent(new Event('gift-orders-reload'));}});
+        if(!giftOrdersAuth&&deps.onAuthChange)giftOrdersAuth=deps.onAuthChange(event=>{if(!['SIGNED_IN','SIGNED_OUT','USER_UPDATED'].includes(event))return;giftOrdersClear?.();if(giftOrdersHost?.isConnected)giftOrdersHost.dispatchEvent(new Event('gift-orders-reload'));});
         host.addEventListener('gift-orders-reload',()=>setTimeout(()=>load(),0));
         const focus=()=>{if(host.isConnected&&document.visibilityState==='visible'&&Date.now()-giftOrdersLast>3000){giftOrdersLast=Date.now();load();}};if(giftOrdersFocus){window.removeEventListener('focus',giftOrdersFocus);document.removeEventListener('visibilitychange',giftOrdersFocus);}giftOrdersFocus=focus;window.addEventListener('focus',focus);document.addEventListener('visibilitychange',focus);
         clear();load();

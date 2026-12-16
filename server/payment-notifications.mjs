@@ -52,8 +52,14 @@ function notification(row,kind,owner){
 // Use the member's session for both identity checks. No service credentials,
 // Stripe calls, customer details or bearer links are needed to render the bell.
 async function familyFeed(c,env,fetchImpl,authorization,owner,live){
-  const flags={p_live:live,p_bookings:!live&&familyCheckoutEnabled(env),p_gifts:!live&&giftCheckoutEnabled(env)};
-  const response=await fetchImpl(c.url+'/rest/v1/rpc/naitea_my_payment_notifications',{
+  const flags={
+    p_live:live,
+    p_payments:live?!!liveCheckoutConfig(env):!!stripeSandboxConfig(env)?.webhook,
+    p_bookings:familyCheckoutEnabled(env),
+    p_gifts:!live&&giftCheckoutEnabled(env),
+    p_workshop_trials:env.NAITEA_FAMILY_WORKSHOPS_TEST_ONLY==='true'
+  };
+  const response=await fetchImpl(c.url+'/rest/v1/rpc/naitea_my_family_notifications',{
     method:'POST',redirect:'manual',signal:AbortSignal.timeout(10000),body:JSON.stringify(flags),
     headers:{apikey:c.publishableKey,Authorization:authorization,Accept:'application/json','Content-Type':'application/json'}
   });
@@ -71,16 +77,27 @@ async function familyFeed(c,env,fetchImpl,authorization,owner,live){
   const seen=new Set(),notifications=[];
   for(const row of data.notifications){
     const kind=row?.kind,bookingId=row?.bookingId;
+    if(row?.type==='booking'){
+      if(!['appointment','workshop'].includes(kind)||typeof bookingId!=='string'||!UUID.test(bookingId)
+        ||typeof row.isTest!=='boolean'||row.isTest&&(!flags.p_bookings||live&&(kind!=='workshop'||!flags.p_workshop_trials)))throw Error('Invalid booking');
+      const id=(row.isTest?'':'live:')+'booking:'+kind+':'+bookingId;
+      if(seen.has(id))throw Error('Conflicting booking');
+      seen.add(id);
+      notifications.push({id,kind,bookingId,type:'booking',isTest:row.isTest,title:title(row.title),
+        occurredAt:date(row.occurredAt),startsAt:date(row.startsAt)});
+      continue;
+    }
     if(!kinds.includes(kind)||typeof bookingId!=='string'||!UUID.test(bookingId)
       ||!cents(row.amountCents)||row.amountCents<50||!cents(row.balanceDueCents)
       ||typeof row.isDeposit!=='boolean'||typeof row.refunded!=='boolean'
+      ||typeof row.bookingConfirmed!=='boolean'
       ||((kind==='gift'||row.refunded)&&(row.balanceDueCents!==0||row.isDeposit)))throw Error('Invalid settlement');
     const key=kind+':'+bookingId;
     if(seen.has(key))throw Error('Conflicting payment');
     seen.add(key);
     const id=(live?'live:':'')+(row.refunded?'refund:':'')+key;
     notifications.push({id,kind,bookingId,title:title(row.title),amountCents:row.amountCents,
-      balanceDueCents:row.balanceDueCents,isDeposit:row.isDeposit,refunded:row.refunded,
+      balanceDueCents:row.balanceDueCents,isDeposit:row.isDeposit,refunded:row.refunded,bookingConfirmed:row.bookingConfirmed,
       occurredAt:date(row.occurredAt),startsAt:kind==='gift'?null:date(row.startsAt)});
   }
   return reply(200,{ownerId:owner,mode,notifications:notifications.slice(0,LIMIT),hasMore:notifications.length>LIMIT});
@@ -91,8 +108,8 @@ export function createPaymentNotificationsHandler({fetchImpl=globalThis.fetch}={
     if(request.method!=='GET')return reply(405,{error:'METHOD_NOT_ALLOWED'},{Allow:'GET'});
     const c=bookingConfig(env),url=new URL(request.url);
     const live=liveRequested(env);
-    const family=c?.mode==='family'&&(live||env.NAITEA_FAMILY_STRIPE_TEST_ENABLED==='true');
-    const enabled=live?!!liveCheckoutConfig(env):family?!!stripeSandboxConfig(env)?.webhook:checkoutEnabled(env);
+    const family=c?.mode==='family';
+    const enabled=family||checkoutEnabled(env);
     if(!c||!enabled||url.origin!==c.origin)return fail(423,'PAYMENT_NOTIFICATIONS_DISABLED');
     // No caller-supplied owner, payment ID, URL or database filter is accepted.
     if(url.search)return fail(400,'INVALID_REQUEST');

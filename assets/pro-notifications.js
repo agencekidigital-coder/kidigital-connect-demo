@@ -1,8 +1,8 @@
-/* Private payment notifications. Only read identifiers are stored on this device. */
+/* Private booking and payment notifications. Only read identifiers are stored on this device. */
 (function (root) {
   'use strict';
   const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-  const EVENT_ID = /^(?:live:)?(?:refund:)?(workshop|appointment|gift|trial):[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  const EVENT_ID = /^(?:live:)?(?:(?:refund|booking):)?(workshop|appointment|gift|trial):[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   const MAX_ITEMS = 100, MAX_READ = 5000;
   const STORAGE_PREFIX = 'naitea-payment-notifications-read-v1:';
   const money = cents => new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' }).format(cents / 100);
@@ -28,14 +28,24 @@
     const unique = new Map(), live = payload.mode === 'live';
     for (const row of payload.notifications) {
       if (!row || !['workshop', 'appointment', 'gift', 'trial'].includes(row.kind) || (live && row.kind === 'trial') || typeof row.bookingId !== 'string' || !UUID.test(row.bookingId)) throw Error('Invalid booking');
-      if (['refunded', 'isDeposit'].some(field => Object.hasOwn(row, field) && typeof row[field] !== 'boolean')) throw Error('Invalid payment type');
+      if (row.type === 'booking') {
+        const id = (row.isTest ? '' : 'live:') + 'booking:' + row.kind + ':' + row.bookingId.toLowerCase();
+        if (!['appointment', 'workshop'].includes(row.kind) || typeof row.isTest !== 'boolean' || row.id !== id ||
+            typeof row.title !== 'string' || !row.title.trim() || row.title.length > 250 ||
+            typeof row.occurredAt !== 'string' || !Number.isFinite(Date.parse(row.occurredAt)) ||
+            typeof row.startsAt !== 'string' || !Number.isFinite(Date.parse(row.startsAt))) throw Error('Invalid booking notification');
+        unique.set(id, { id, kind: row.kind, bookingId: row.bookingId.toLowerCase(), type: 'booking', isTest: row.isTest,
+          title: row.title, occurredAt: row.occurredAt, startsAt: row.startsAt });
+        continue;
+      }
+      if (['refunded', 'isDeposit', 'bookingConfirmed'].some(field => Object.hasOwn(row, field) && typeof row[field] !== 'boolean')) throw Error('Invalid payment type');
       const id = (live ? 'live:' : '') + (row.refunded ? 'refund:' : '') + row.kind + ':' + row.bookingId.toLowerCase();
       if (typeof row.id !== 'string' || row.id.toLowerCase() !== id || typeof row.title !== 'string' || !row.title.trim() || row.title.length > 250 ||
           !Number.isSafeInteger(row.amountCents) || row.amountCents < 50 || !Number.isSafeInteger(row.balanceDueCents) || row.balanceDueCents < 0 ||
           ((row.refunded || row.kind === 'gift') && (row.balanceDueCents || row.isDeposit)) ||
           typeof row.occurredAt !== 'string' || !Number.isFinite(Date.parse(row.occurredAt)) ||
           (row.kind === 'gift' ? row.startsAt !== null : typeof row.startsAt !== 'string' || !Number.isFinite(Date.parse(row.startsAt)))) throw Error('Invalid notification');
-      const item = { id, kind: row.kind, bookingId: row.bookingId.toLowerCase(), title: row.title, amountCents: row.amountCents, balanceDueCents: row.balanceDueCents, occurredAt: row.occurredAt, startsAt: row.startsAt, refunded: row.refunded === true, isDeposit: row.isDeposit ?? row.balanceDueCents > 0 };
+      const item = { id, kind: row.kind, bookingId: row.bookingId.toLowerCase(), title: row.title, amountCents: row.amountCents, balanceDueCents: row.balanceDueCents, occurredAt: row.occurredAt, startsAt: row.startsAt, refunded: row.refunded === true, isDeposit: row.isDeposit ?? row.balanceDueCents > 0, bookingConfirmed: row.bookingConfirmed === true };
       if (!unique.has(item.id)) unique.set(item.id, item);
     }
     return { notifications: [...unique.values()].sort((a, b) => Date.parse(b.occurredAt) - Date.parse(a.occurredAt) || a.id.localeCompare(b.id)), hasMore: payload.hasMore };
@@ -82,10 +92,12 @@
         status.setAttribute('role', 'status'); status.setAttribute('aria-live', 'polite'); doc.body.append(status);
       }
       status.hidden = false;
-      const suffix = mode === 'test' ? ' de test' : '';
-      status.textContent = count === 1
-        ? (additions[0].refunded ? 'Un remboursement' : 'Un nouveau paiement') + suffix + ' a été confirmé.'
-        : count + ' nouvelles opérations' + suffix + ' ont été confirmées.';
+      const first = additions[0];
+      const booking = first.type === 'booking' || first.bookingConfirmed && !first.refunded;
+      const suffix = (first.type === 'booking' ? first.isTest : mode === 'test') ? ' de test' : '';
+      status.textContent = count > 1 ? count + ' nouvelles notifications.' :
+        booking ? 'Une réservation' + suffix + ' a été confirmée.' :
+        (first.refunded ? 'Un remboursement' : 'Un nouveau paiement') + suffix + ' a été confirmé.';
       browser.clearTimeout(announcementTimer);
       announcementTimer = browser.setTimeout(() => {
         status.textContent = ''; status.hidden = true; announcementTimer = null;
@@ -111,7 +123,7 @@
       const count = unreadCount(rows, read);
       toolbar.append(refreshButton);
       if (loaded && rows.length) toolbar.append(all, text('span', count === 0 ? 'Tout est lu' : count + (count > 1 ? ' non lues' : ' non lue')));
-      const status = text('p', message || (loading && !loaded ? 'Chargement des paiements…' : !owner ? 'Connecte-toi pour retrouver tes notifications.' : ''), 'fine');
+      const status = text('p', message || (loading && !loaded ? 'Chargement des notifications…' : !owner ? 'Connecte-toi pour retrouver tes notifications.' : ''), 'fine');
       status.setAttribute('role', 'status'); status.hidden = !status.textContent;
       const list = text('div', '', 'v8-news');
       const identifiers = new Set(read);
@@ -119,12 +131,20 @@
         const item = text('article', '', identifiers.has(row.id) ? '' : 'unread');
         item.dataset.paymentNotificationId = row.id;
         const body = text('div', '');
+        const booking = row.type === 'booking' || row.bookingConfirmed && !row.refunded;
+        const test = row.type === 'booking' ? row.isTest : mode === 'test';
+        const suffix = test ? ' (test)' : '';
         const label = row.refunded ? 'Remboursement confirmé' : row.kind === 'gift' ? 'Bon cadeau acheté' : row.kind === 'trial' ? 'Essai de paiement' : row.isDeposit ? 'Acompte reçu' : 'Paiement reçu';
-        body.append(text('strong', label + (mode === 'test' ? ' (test)' : '') + ' · ' + money(row.amountCents)));
+        const bookingLabel = row.kind === 'workshop' ? 'Réservation d’atelier confirmée' : 'Réservation d’accompagnement confirmée';
+        if (booking) {
+          body.append(text('strong', bookingLabel + suffix));
+          if (row.type !== 'booking') body.append(text('p', label + ' · ' + money(row.amountCents)));
+        } else body.append(text('strong', label + suffix + ' · ' + money(row.amountCents)));
         body.append(text('p', row.title));
-        const date = text('time', new Date(row.occurredAt).toLocaleString('fr-FR', { dateStyle: 'medium', timeStyle: 'short' }));
-        date.dateTime = row.occurredAt; body.append(date);
-        if (row.balanceDueCents > 0) body.append(text('p', (mode === 'test' ? 'Solde simulé · ' : 'Reste à régler · ') + money(row.balanceDueCents)));
+        const eventDate = booking ? row.startsAt : row.occurredAt;
+        const date = text('time', new Date(eventDate).toLocaleString('fr-FR', { dateStyle: 'medium', timeStyle: 'short' }));
+        date.dateTime = eventDate; body.append(date);
+        if (row.balanceDueCents > 0) body.append(text('p', (test ? 'Solde simulé · ' : 'Reste à régler · ') + money(row.balanceDueCents)));
         const actions = text('div', '', 'v8-toolbar');
         const one = button(identifiers.has(row.id) ? 'Lu' : 'Marquer comme lu', 'read-one', row.id);
         one.disabled = identifiers.has(row.id);
@@ -137,9 +157,9 @@
         } else actions.append(button(row.kind === 'workshop' ? 'Voir mes ateliers' : 'Voir le rendez-vous', 'visit', row.id));
         item.append(body, actions); list.append(item);
       }
-      if (loaded && !message && !rows.length) list.append(text('p', 'Aucun paiement confirmé pour le moment.'));
+      if (loaded && !message && !rows.length) list.append(text('p', 'Aucune notification pour le moment.'));
       host.replaceChildren(toolbar, status);
-      if (loaded && mode === 'test') host.append(text('p', 'Mode test · Aucun débit réel.', 'fine'));
+      if (loaded && mode === 'test' && !rows.some(row => row.type === 'booking' && !row.isTest)) host.append(text('p', 'Mode test · Aucun débit réel.', 'fine'));
       host.append(list);
       if (hasMore) host.append(text('p', 'Les 100 opérations les plus récentes sont affichées.', 'fine'));
       if (focusAction) {
@@ -213,7 +233,7 @@
         }
         if (response.status === 423) {
           rows = []; loaded = false; mode = null; hasMore = false;
-          message = 'Les notifications de paiement ne sont pas activées pour le moment.'; return;
+          message = 'Les notifications ne sont pas activées pour le moment.'; return;
         }
         if (!response.ok) throw Error('Notifications unavailable');
         const payload = await response.json();
@@ -229,7 +249,7 @@
         rows = verified.notifications; hasMore = verified.hasMore; loaded = true; message = '';
         if (!initial) announce(rows.filter(row => !previous.has(row.id) && !read.includes(row.id)));
       } catch (error) {
-        if (current(task) && error?.name !== 'AbortError') message = 'Impossible de charger les paiements. Réessaie avec Actualiser.';
+        if (current(task) && error?.name !== 'AbortError') message = 'Impossible de charger les notifications. Réessaie avec Actualiser.';
       } finally {
         if (inFlight === task && generation === task.generation) { inFlight = null; loading = false; paint(); }
       }
@@ -256,7 +276,7 @@
     }
     function open() {
       if (!workspace()) return;
-      deps.showModal('Notifications', 'Paiements et remboursements confirmés.', '<section id="naiteaPaymentNotifications"></section>');
+      deps.showModal('Notifications', 'Réservations, paiements et remboursements confirmés.', '<section id="naiteaPaymentNotifications"></section>');
       paint(); ownModal()?.querySelector('button')?.focus(); refresh();
     }
     function click(event) {

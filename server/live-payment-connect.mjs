@@ -33,9 +33,10 @@ async function recordDiagnostic(c,fetchImpl,owner,stage,error){
 }
 export function createLivePaymentConnectHandler({fetchImpl=globalThis.fetch}={}){return async(request,env)=>{
  const c=stripeLiveConfig(env),url=new URL(request.url),bearer=request.headers.get('authorization')||'';
+ const giftView=url.search==='?view=gifts';
  if(!c)return reply(423,{code:'LIVE_CONNECTION_PREPARING',available:false});
- if(url.origin!==c.origin||url.search||request.headers.get('sec-fetch-site')==='cross-site'||!['GET','POST'].includes(request.method))return reply(400,{code:'INVALID_REQUEST'});
- if(request.method==='GET'&&!bearer)return reply(200,{available:true,configured:!!c.key});
+ if(url.origin!==c.origin||url.search&&!giftView||giftView&&request.method!=='GET'||request.headers.get('sec-fetch-site')==='cross-site'||!['GET','POST'].includes(request.method))return reply(400,{code:'INVALID_REQUEST'});
+ if(request.method==='GET'&&!giftView&&!bearer)return reply(200,{available:true,configured:!!c.key});
  if(!/^Bearer [A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(bearer)||bearer.length>8200)return reply(401,{code:'AUTH_REQUIRED'});
  if(request.method==='POST'&&(request.headers.get('origin')!==c.origin||(request.headers.get('content-type')||'').split(';')[0].trim()!=='application/json'))return reply(403,{code:'ORIGIN_FORBIDDEN'});
  const db=familyRPC(c,fetchImpl);let stage='AUTH',actor=null;
@@ -45,7 +46,8 @@ export function createLivePaymentConnectHandler({fetchImpl=globalThis.fetch}={})
   const user=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await bytes(auth,65536)));if(!UUID.test(user?.id||'')||user.is_anonymous===true)return reply(401,{code:'AUTH_REQUIRED'});
   stage='ACCESS';
   const readWorkspace=async()=>{
-   const r=await fetchImpl(c.url+'/rest/v1/rpc/naitea_live_payment_workspace',{method:'POST',redirect:'manual',signal:AbortSignal.timeout(12000),headers:{apikey:c.publishableKey,Authorization:bearer,'Content-Type':'application/json',Accept:'application/json'},body:'{}'});
+   const rpc=giftView?'naitea_live_gift_workspace':'naitea_live_payment_workspace';
+   const r=await fetchImpl(c.url+'/rest/v1/rpc/'+rpc,{method:'POST',redirect:'manual',signal:AbortSignal.timeout(12000),headers:{apikey:c.publishableKey,Authorization:bearer,'Content-Type':'application/json',Accept:'application/json'},body:'{}'});
    if(!r.ok){
     let failure;try{failure=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await bytes(r,16384)));}catch{}r.body?.cancel().catch(()=>{});
     const error=Error('Workspace unavailable');
@@ -55,10 +57,12 @@ export function createLivePaymentConnectHandler({fetchImpl=globalThis.fetch}={})
     }
     throw error;
    }
-   const m=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await bytes(r,262144)));if(m?.owner!==user.id||!Array.isArray(m.offers))throw Error('Owner mismatch');return m;
+   const m=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await bytes(r,262144)));
+   if(m?.owner!==user.id||!Array.isArray(giftView?m.purchases:m.offers))throw Error('Owner mismatch');
+   return m;
   };
   const model=await readWorkspace();actor=user.id;
-  if(request.method==='GET')return reply(200,paymentWorkspace(model,c,env));
+  if(request.method==='GET')return reply(200,giftView?model:paymentWorkspace(model,c,env));
   const input=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await bytes(request,32768)));
   if(input?.action==='document'){
    if(!exact(input,['action','id','event'])||!UUID.test(input.id)||!['confirmed','cancelled'].includes(input.event))return reply(400,{code:'INVALID_REQUEST'});
