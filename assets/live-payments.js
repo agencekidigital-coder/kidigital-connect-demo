@@ -19,7 +19,7 @@
    offers:'Sélectionne les offres à proposer et enregistre ta préparation.',
    notifications:'Ta préparation est enregistrée. Naïtea doit encore configurer les notifications Stripe.',
    verification:'Ta préparation est enregistrée. Naïtea attend une première notification signée de Stripe. Aucun achat à faire.',
-   closed:'Ta préparation est enregistrée. Les familles pourront payer en ligne dès que les encaissements seront ouverts.',
+   closed:'Ta préparation est enregistrée. Les offres sélectionnées seront disponibles au paiement après validation par Naïtea.',
    open:active===1?'Les familles peuvent régler une offre en ligne.':'Les familles peuvent régler '+active+' offres en ligne.'
   };
   $('liveSummaryTitle').textContent=m.opening==='open'?'Paiements en ligne ouverts':'Paiements en ligne fermés';

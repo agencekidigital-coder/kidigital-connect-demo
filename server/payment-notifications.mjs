@@ -52,12 +52,13 @@ function notification(row,kind,owner){
 // Use the member's session for both identity checks. No service credentials,
 // Stripe calls, customer details or bearer links are needed to render the bell.
 async function familyFeed(c,env,fetchImpl,authorization,owner,live){
+  const testBookings=familyCheckoutEnabled(env);
   const flags={
     p_live:live,
     p_payments:live?!!liveCheckoutConfig(env):!!stripeSandboxConfig(env)?.webhook,
-    p_bookings:familyCheckoutEnabled(env),
+    p_bookings:testBookings,
     p_gifts:!live&&giftCheckoutEnabled(env),
-    p_workshop_trials:env.NAITEA_FAMILY_WORKSHOPS_TEST_ONLY==='true'
+    p_workshop_trials:testBookings
   };
   const response=await fetchImpl(c.url+'/rest/v1/rpc/naitea_my_family_notifications',{
     method:'POST',redirect:'manual',signal:AbortSignal.timeout(10000),body:JSON.stringify(flags),

@@ -43,7 +43,9 @@ Le registre privé conserve pour chaque notification liée à une commande son i
 
 La professionnelle choisit sa série, le prochain numéro encore disponible, sa politique de remise à zéro annuelle et les offres à proposer. Aucun prochain numéro n’est présélectionné. La série `TEST` est refusée ; les réglages utilisent une version pour détecter les modifications concurrentes. Le premier document verrouille la série. L’attribution des numéros et la mise à jour de la réservation partagent une transaction.
 
-Les migrations initialisent `preferences.enabled=false` et `settings.enabled=false`. Le Worker de production utilise `NAITEA_FAMILY_PAYMENTS_LIVE_ENABLED=true` pour les paiements des familles. Les aperçus restent désactivés. `NAITEA_FAMILY_LIVE_WORKSHOP_ID` limite le paiement réel des ateliers à l’identifiant du pilote. Celui-ci doit aussi être sélectionné et approuvé dans le registre des offres. Avec `NAITEA_FAMILY_WORKSHOPS_TEST_ONLY=true`, les autres ateliers autorisés proposent le parcours de test, avec sa propre confirmation et ses clés de test. L’espace professionnel indique la préparation du compte, la configuration des notifications et l’ouverture effective de chaque offre.
+Les migrations initialisent `preferences.enabled=false` et `settings.enabled=false`. Le Worker de production utilise `NAITEA_FAMILY_PAYMENTS_LIVE_ENABLED=true` pour les paiements des familles. L’ouverture s’applique aux accompagnements, ateliers et boutiques de bons cadeaux sélectionnés par la professionnelle et autorisés dans le registre. L’espace professionnel indique la préparation du compte et l’ouverture effective de chaque offre. Les aperçus gardent les paiements réels désactivés.
+
+Pour une recette limitée, `NAITEA_FAMILY_LIVE_WORKSHOP_ID` cible un atelier précis en complément de l’autorisation en base. `NAITEA_FAMILY_WORKSHOPS_TEST_ONLY=true` permet alors aux autres ateliers éligibles de proposer le parcours Stripe de test. Les deux variables sont absentes de la configuration de production pour permettre l’ouverture des ateliers autorisés.
 
 ## Parcours des familles
 
