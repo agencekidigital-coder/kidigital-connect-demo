@@ -549,25 +549,33 @@ test('the separate workshop trial never requests a live payment or changes the l
   assert.equal(reservation.kind,'workshop');
   assert.equal(reservation.type,'booking');
   assert.equal(reservation.isTest,true);
+  delete env.NAITEA_FAMILY_WORKSHOPS_TEST_ONLY;
+  const liveFeed=await handler(new Request(origin+'/api/payment-notifications',{headers:{Authorization:'Bearer a.a.a'}}),env);
+  assert.equal(liveFeed.status,200,errors(f));
+  assert.deepEqual(Notifications.validatePayload(await liveFeed.json(),A).notifications,[reservation]);
   assert.equal(posts.length,0);
  }finally{await f.db.close()}
 });
 
-test('only the configured workshop takes real deposits while the other workshop keeps its test form',async()=>{
+test('workshop rollout moves a second approved professional from test to live without bypassing individual approval',async()=>{
  const f=await setup();
  try{
   const {env,pro,fetchImpl,submit,sessions,posts,send}=mock(f);
   env.NAITEA_FAMILY_WORKSHOPS_TEST_ONLY='true';
   env.NAITEA_FAMILY_LIVE_WORKSHOP_ID=WORKSHOP;
   const other=randomUUID();
+  const otherAccount='acct_SecondLiveSeller';
+  await f.q('insert into public.naitea_billing_profiles(professional_id,details) values($1,$2)',[B,seller]);
+  await f.q("insert into naitea_live_payments_private.connections(professional_id,platform_account,account_id,card_status,payout_status,requirements_due) values ($1,$2,$3,'active','active',false)",[B,platform,otherAccount]);
+  await f.q("insert into naitea_live_payments_private.preferences(professional_id,enabled,invoice_prefix,next_sequence,numbering_confirmed) values ($1,true,'FAC',1,true)",[B]);
   await f.q("update public.naitea_workshops set price_cents=2500,deposit_cents=500,capacity=6 where id=$1",[WORKSHOP]);
   await f.q(`insert into public.naitea_workshops(id,professional_id,title,description,starts_at,capacity,price_cents,
     payment_mode,deposit_cents,status,public_slug,category,timezone_name,target_audiences,modality,venue_name,venue_street,venue_postal_code,venue_city)
-    select $1,professional_id,'Autre atelier',description,starts_at+interval '7 days',capacity,price_cents,
+    select $1,$4,'Autre atelier',description,starts_at+interval '7 days',capacity,price_cents,
     payment_mode,deposit_cents,status,$2,category,timezone_name,target_audiences,modality,venue_name,venue_street,venue_postal_code,venue_city
-    from public.naitea_workshops where id=$3`,[other,'autre-atelier-pilote-synthetique',WORKSHOP]);
+    from public.naitea_workshops where id=$3`,[other,'autre-atelier-pilote-synthetique',WORKSHOP,B]);
   const otherSlug=await f.value('select public_slug r from public.naitea_workshops where id=$1',[other]);
-  await f.q("insert into naitea_live_payments_private.offers(professional_id,kind,offer_id,enabled,approved) values ($1,'workshop',$2,true,true)",[A,other]);
+  await f.q("insert into naitea_live_payments_private.offers(professional_id,kind,offer_id,enabled,approved) values ($1,'workshop',$2,true,true)",[B,other]);
 
   const handler=createBookingHandler({fetchImpl});
   const link=slug=>origin+'/atelier/'+slug+'/reserver';
@@ -575,8 +583,11 @@ test('only the configured workshop takes real deposits while the other workshop 
   const read=(await (await pro()).json()).offers;
   assert.equal(read.find(o=>o.id===WORKSHOP).available,true);
   assert.equal(read.find(o=>o.id===WORKSHOP).testOnly,false);
-  assert.equal(read.find(o=>o.id===other).available,false);
-  assert.equal(read.find(o=>o.id===other).testOnly,true);
+  assert.equal(read.some(o=>o.id===other),false);
+  const readOther=async()=>(await (await pro(null,true)).json()).offers.find(o=>o.id===other);
+  const otherTest=await readOther();
+  assert.equal(otherTest.available,false);
+  assert.equal(otherTest.testOnly,true);
   const pilot=await form(f.workshopSlug);
   assert.equal(pilot.status,200,errors(f));
   const pilotHtml=await pilot.text();
@@ -612,6 +623,21 @@ test('only the configured workshop takes real deposits while the other workshop 
   const closed=await form(f.workshopSlug);
   assert.equal(closed.status,423);
   assert.doesNotMatch(await closed.text(),/payment_test_ack/);
+
+  delete env.NAITEA_FAMILY_LIVE_WORKSHOP_ID;
+  delete env.NAITEA_FAMILY_WORKSHOPS_TEST_ONLY;
+  const liveOther=await form(otherSlug);
+  assert.equal(liveOther.status,200,errors(f));
+  const otherHtml=await liveOther.text();
+  assert.match(otherHtml,/payment_live_ack/);
+  assert.doesNotMatch(otherHtml,/payment_test_ack/);
+  assert.equal((await readOther()).available,true);
+  const context=await liveContext(env,fetchImpl,'workshop',otherSlug,undefined,other);
+  assert.equal(context.owner,B);
+  assert.equal(context.account,otherAccount);
+  await f.q("update naitea_live_payments_private.offers set approved=false where professional_id=$1 and offer_id=$2",[B,other]);
+  assert.equal((await readOther()).available,false);
+  assert.equal((await form(otherSlug)).status,423);
   assert.equal(posts.length,1);
  }finally{await f.db.close()}
 });

@@ -140,7 +140,8 @@ function create(d){
         familyCheckoutConfigured?readPayments('naitea_family_checkout_workspace'):null
       ]);
       if(!result||version!==revision)return;
-      const livePayments=result.workshops.some(livePaymentForWorkshop)?await readPayments('naitea_live_payment_workspace'):null;
+      const liveWorkshops=livePaymentForWorkshop()||result.workshops.some(livePaymentForWorkshop);
+      const livePayments=liveWorkshops?await readPayments('naitea_live_payment_workspace'):null;
       if(version!==revision)return;
       familyCheckoutAllowed=!testPayments?.error&&testPayments?.data?.owner===owner&&testPayments.data.enabled===true;
       liveWorkshopCheckoutAllowed=!livePayments?.error&&livePayments?.data?.owner===owner&&livePayments.data.mayPublish===true;
