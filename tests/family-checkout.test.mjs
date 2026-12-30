@@ -4,11 +4,42 @@ import {randomUUID} from 'node:crypto';
 import {fixture,A,B,SERVICE,LINK,WORKSHOP,ORIGIN} from './helpers/family-checkout-fixture.mjs';
 import {familyCheckoutEnabled,familyCheckoutParams} from '../server/family-checkout.mjs';
 import {createWorkshopsHandler} from '../server/workshops.mjs';
+import {createFamilyBookingSettingsHandler} from '../server/family-booking-settings.mjs';
 
 const ownerRequest=(action,id,token='a.a.a')=>new Request(ORIGIN+'/api/family-booking-payments',{method:'POST',headers:{Authorization:'Bearer '+token,Origin:ORIGIN,'Content-Type':'application/json'},body:JSON.stringify({action,id})});
 async function checkout(f,kind,changes={}){const r=await f.submit(kind,changes);assert.equal(r.status,303,await r.clone().text());const s=[...f.sessions.values()].find(s=>s.url===r.headers.get('location'));assert(s);return s;}
 async function paid(f,s){s.status='complete';s.payment_status='paid';s.payment_intent='pi_'+s.id.slice(8);const r=await f.event(s);assert.equal(r.status,200,await r.clone().text());}
 async function tracking(f,s,operation=null){return f.tracking(new Request(s._back,{method:operation?'POST':'GET',headers:operation?{Origin:ORIGIN,'Content-Type':'application/x-www-form-urlencoded'}:{},...(operation?{body:new URLSearchParams({operation})}:{})}),f.env);}
+
+test('the booking page preference persists per professional without changing existing booking settings or links',async()=>{
+ const f=await fixture({postgrestTransactions:true});
+ try{
+  const handler=createFamilyBookingSettingsHandler({fetchImpl:f.fetchImpl});
+  const settings=async(token,content)=>{
+   const write=content!==undefined;
+   const r=await handler(new Request(ORIGIN+'/api/family-booking-settings',{
+    method:write?'POST':'GET',headers:{Authorization:'Bearer '+token,Origin:ORIGIN,'Content-Type':'application/json'},
+    ...(write?{body:JSON.stringify({booking_page_content:content})}:{})
+   }),f.env);
+   assert.equal(r.status,200,JSON.stringify(f.calls.filter(call=>call.sqlError)));
+   return r.json();
+  };
+  await f.q('update public.naitea_services set booking_link=null where id=$1',[SERVICE]);
+  const links=()=>f.value("select public.naitea_family_booking_links('cabinet-a') r");
+  const before=await settings('a.a.a'),publicBefore=await links();
+  assert.equal(before.booking_page_content,'both');
+  assert.equal(publicBefore.booking_page_content,'both');
+  assert.equal(publicBefore.workshops[0].id,WORKSHOP);
+  assert.deepEqual(publicBefore.services,[]);
+  assert.deepEqual(await settings('a.a.a','workshops'),{booking_page_content:'workshops'});
+  assert.deepEqual(await settings('a.a.a'),{...before,booking_page_content:'workshops'});
+  assert.deepEqual(await links(),{...publicBefore,booking_page_content:'workshops'});
+  assert.equal(await f.value('select booking_link r from public.naitea_services where id=$1',[SERVICE]),null);
+  assert.equal((await settings('b.b.b')).booking_page_content,'both');
+  assert.equal(await f.value("select has_function_privilege('anon','public.naitea_set_booking_page_content(text)','execute') r"),false);
+  assert.equal(await f.value("select has_table_privilege('authenticated','naitea_family_private.booking_page_settings','update') r"),false);
+ }finally{await f.db.close();}
+});
 
 test('the normal appointment form holds its actual slot, verifies Stripe, sends one email and refunds before releasing it',async()=>{
  const f=await fixture();try{

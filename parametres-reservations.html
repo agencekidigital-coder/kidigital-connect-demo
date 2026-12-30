@@ -14,6 +14,20 @@
   </div>
   <p id="familyAppointmentStatus" role="status"></p>
 </section>
+<section class="billing-setup-section">
+  <h2>Contenu de ma page de réservation</h2>
+  <div class="billing-setup-grid">
+    <label class="billing-wide" for="familyBookingPageContent">Offres à afficher
+      <select id="familyBookingPageContent">
+        <option value="both">Accompagnements et ateliers</option>
+        <option value="appointments">Accompagnements uniquement</option>
+        <option value="workshops">Ateliers uniquement</option>
+      </select>
+    </label>
+  </div>
+  <div class="billing-setup-actions"><button class="tester-button secondary" id="familyBookingPageSave" type="button">Enregistrer l’affichage</button></div>
+  <p id="familyBookingPageStatus" role="status"></p>
+</section>
 <fieldset id="familySetupFields"><legend class="tester-visually-hidden">Ouverture des réservations</legend>
 <section class="billing-setup-section"><h2>Les coordonnées transmises aux familles</h2><p>Ces informations apparaîtront dans la notice de réservation. Les familles pourront te contacter pour leurs données et leur accompagnement.</p><div class="billing-setup-grid"><label for="familyPublicName">Ton nom ou la dénomination de ton entreprise<input id="familyPublicName" name="public_name" maxlength="160" autocomplete="organization"></label><label for="familyPublicEmail">Ton email de contact professionnel<input id="familyPublicEmail" name="public_email" type="email" maxlength="254" autocomplete="email"></label></div></section>
 <section class="billing-setup-section"><h2>Avant de partager ton lien</h2><ul id="familySetupReadiness"></ul><p><a href="/pro?section=personnaliser">Personnaliser ma fiche et mes conditions d’annulation</a></p><p><a id="familySetupPublicLink" href="/apercu-familles" target="_blank" rel="noopener">Vérifier ma fiche côté familles</a></p></section>

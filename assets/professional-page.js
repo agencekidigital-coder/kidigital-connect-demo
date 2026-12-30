@@ -26,6 +26,12 @@
  const chips=values=>Array.isArray(values)&&values.length?'<ul class="family-tags">'+values.map(v=>'<li>'+esc(v)+'</li>').join('')+'</ul>':'';
  const modes={practice:'En cabinet',home:'À domicile',video:'En visio',phone:'Par téléphone'};
  const money=cents=>Number.isSafeInteger(cents)&&cents>=0?new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR'}).format(cents/100):'';
+ function workshopDate(workshop){
+  try{
+   if(workshop.starts_at)return new Intl.DateTimeFormat('fr-FR',{dateStyle:'full',timeStyle:'short',timeZone:workshop.timezone_name||'Europe/Paris'}).format(new Date(workshop.starts_at));
+  }catch{}
+  return 'Date à préciser';
+ }
  function link(url,label,cls=''){const href=safeURL(url);return href?'<a class="'+cls+'" href="'+esc(href)+'" target="_blank" rel="noopener noreferrer">'+esc(label)+'</a>':'';}
  function render(model,{privatePreview=false,livePreview=false}={}){
   const p=model.profile||{},d=p.profile_details||{},name=p.business_name||'Ma fiche professionnelle';
@@ -41,7 +47,7 @@
     ?'<a href="'+esc(item.detail_path)+'">'+esc(item.title)+'</a>':esc(item.title);
   const serviceCards=services.map(s=>'<article class="family-offer">'+photo(s.photo_url,s.title,'family-cover')+'<div class="family-offer-content">'+(privatePreview?'<p class="family-state">'+(s.status==='draft'?'Brouillon privé':'Accompagnement actif')+'</p>':'')+'<h3>'+detailTitle(s)+'</h3><p class="family-offer-meta">'+esc(s.duration_minutes)+' min · '+esc(money(s.price_cents))+'</p>'+chips((s.modalities?.length?s.modalities:[s.modality]).map(m=>modes[m]||'').filter(Boolean))+(s.description?'<div class="naitea-formatted-description">'+(description?description.render(s.description):para(s.description))+'</div>':'')+(s.audience?'<p>Pour : '+esc(s.audience)+'</p>':'')+(s.booking_city||s.location?'<p>'+esc(s.booking_city||s.location)+'</p>':'')+bookingLink(s,'Prendre rendez-vous')+'</div></article>').join('');
   const workshopCards=workshops.map(w=>{
-   let date='Date à préciser';try{if(w.starts_at)date=new Intl.DateTimeFormat('fr-FR',{dateStyle:'full',timeStyle:'short',timeZone:w.timezone_name||'Europe/Paris'}).format(new Date(w.starts_at));}catch{}
+   const date=workshopDate(w);
    const location=w.modality==='video'?'En visio'+(w.video_platform?' · '+w.video_platform:''):[w.venue_name,w.venue_street,[w.venue_postal_code,w.venue_city].filter(Boolean).join(' ')].filter(Boolean).join(', ');
    return '<article class="family-offer">'+photo(w.photo_url,w.title,'family-cover')+'<div class="family-offer-content">'+(privatePreview?'<p class="family-state">'+(w.status==='draft'?'Brouillon privé':'Atelier publié')+'</p>':'')+'<h3>'+detailTitle(w)+'</h3><p class="family-offer-meta">'+esc(date)+'</p><p class="family-offer-meta">'+esc([w.duration_label,money(w.price_cents)+(w.pricing_unit==='duo'?' / duo':'')].filter(Boolean).join(' · '))+'</p>'+(location?'<p>'+esc(location)+'</p>':'')+(w.description?'<div class="naitea-formatted-description">'+(description?description.render(w.description):para(w.description))+'</div>':'')+chips(w.target_audiences)+bookingLink(w,'Réserver ma place')+'</div></article>';
   }).join('');
@@ -67,24 +73,37 @@
    ${portrait}
    <div><h1>Prendre rendez-vous</h1><p class="appointment-directory-name">${esc(name)}</p>${identity?`<p>${esc(identity)}</p>`:''}</div>
   </header>`;
-  const services=model.booking_open===true?(model.services||[]).filter(s=>s.status==='active'&&/^\/(?:accompagnement\/[a-f0-9-]{36}|accompagnement-[a-z0-9]+(?:-[a-z0-9]+)*)$/.test(s.booking_path||'')):[];
-  if(!services.length){
-   const message=model.booking_open===true?'Aucun rendez-vous à réserver pour le moment.':'Les rendez-vous en ligne ne sont pas ouverts pour le moment.';
-   return heading+`<p class="appointment-directory-empty">${message}</p>`;
+  if(model.booking_open!==true){
+   return heading+'<p class="appointment-directory-empty">Les rendez-vous en ligne ne sont pas ouverts pour le moment.</p>';
   }
-  const items=services.map((service,index)=>{
-   const summary=description.plain(service.description||'').replace(/\s+/g,' ').trim();
-   const duration=Number.isSafeInteger(service.duration_minutes)&&service.duration_minutes>0?service.duration_minutes+' min':'';
-   const price=service.price_cents===0?'Gratuit':money(service.price_cents);
-   const info=[duration,price].filter(Boolean).join(' · ');
-   return `<li><a class="appointment-directory-offer" href="${esc(service.booking_path)}#naitea-reservation" aria-labelledby="appointment-name-${index} appointment-action-${index}">
-    <div><h2 id="appointment-name-${index}">${esc(service.title)}</h2>
+  const content=model.booking_page_content;
+  const now=Date.now();
+  const services=content==='workshops'?[]:(model.services||[]).filter(service=>
+   service.status==='active'&&/^\/(?:accompagnement\/[a-f0-9-]{36}|accompagnement-[a-z0-9]+(?:-[a-z0-9]+)*)$/.test(service.booking_path||''));
+  const workshops=content==='appointments'?[]:(model.workshops||[]).filter(workshop=>
+   workshop.status==='published'&&Date.parse(workshop.starts_at)>now&&/^\/atelier\/[a-z0-9]+(?:-[a-z0-9]+)*\/reserver$/.test(workshop.booking_path||''));
+  function offerCard(offer,{nameId,actionId,href,action,duration,date}){
+   const summary=description.plain(offer.description||'').replace(/\s+/g,' ').trim();
+   const price=offer.price_cents===0?'Gratuit':money(offer.price_cents);
+   const unit=price&&offer.price_cents>0&&offer.pricing_unit==='duo'?' / duo':'';
+   const info=[duration,price+unit].filter(Boolean).join(' · ');
+   return `<li><a class="appointment-directory-offer" href="${esc(href)}" aria-labelledby="${nameId} ${actionId}">
+    <div><h3 id="${nameId}">${esc(offer.title)}</h3>
+    ${date?`<p class="appointment-directory-meta"><time datetime="${esc(offer.starts_at)}">${esc(date)}</time></p>`:''}
     ${summary?`<p class="appointment-directory-description">${esc(summary)}</p>`:''}
     ${info?`<p class="appointment-directory-meta">${esc(info)}</p>`:''}</div>
-    <span class="appointment-directory-action" id="appointment-action-${index}">Voir les créneaux <span aria-hidden="true">→</span></span>
+    <span class="appointment-directory-action" id="${actionId}">${action} <span aria-hidden="true">→</span></span>
    </a></li>`;
-  });
-  return heading+'<ul class="appointment-directory-list">'+items.join('')+'</ul>';
+  }
+  const section=(title,items)=>items.length?`<section class="appointment-directory-section"><h2>${title}</h2><ul class="appointment-directory-list">${items.join('')}</ul></section>`:'';
+  const appointmentsSection=section('Accompagnements',services.map((service,index)=>offerCard(service,{
+   nameId:`appointment-name-${index}`,actionId:`appointment-action-${index}`,href:service.booking_path+'#naitea-reservation',action:'Voir les créneaux',
+   duration:Number.isSafeInteger(service.duration_minutes)&&service.duration_minutes>0?service.duration_minutes+' min':''
+  })));
+  const workshopsSection=section('Ateliers à venir',workshops.map((workshop,index)=>offerCard(workshop,{
+   nameId:`workshop-name-${index}`,actionId:`workshop-action-${index}`,href:workshop.booking_path,action:'Réserver une place',duration:workshop.duration_label,date:workshopDate(workshop)
+  })));
+  return heading+((appointmentsSection+workshopsSection)||'<p class="appointment-directory-empty">Aucune réservation disponible pour le moment.</p>');
  }
  return{fields,lists,details,esc,safeURL,render,renderAppointmentDirectory};
 });
