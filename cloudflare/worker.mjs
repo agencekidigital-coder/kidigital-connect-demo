@@ -133,7 +133,7 @@ function guard(response, request, { embed = false, auth = false, account = false
   if(['/parametres-reservations','/parametres-reservations.html'].includes(new URL(request.url).pathname))headers.set('Content-Security-Policy',"default-src 'none'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' https://cdn.jsdelivr.net https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self' https://*.supabase.co https://challenges.cloudflare.com");
   if (/^\/(?:confidentialite(?:-landing)?|informations-legales|conditions-beta-familles)(?:\/|\.html)?$/.test(new URL(request.url).pathname)) headers.set('Content-Security-Policy', "default-src 'none'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'none'; style-src 'self'; font-src 'self'; img-src 'self'");
   if(['/apercu-familles','/apercu-familles.html'].includes(new URL(request.url).pathname))headers.set('Content-Security-Policy',"default-src 'none'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'none'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self'; font-src 'self'; img-src 'self' blob:; connect-src 'self' https://*.supabase.co");
-  if(new URL(request.url).pathname.startsWith('/professionnelle/')){headers.set('Content-Security-Policy',"default-src 'none'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'none'; style-src 'self'; font-src 'self'; img-src 'self'");headers.set('Referrer-Policy','no-referrer');}
+  if(/^\/(?:professionnelle|rendez-vous)\//.test(new URL(request.url).pathname)){headers.set('Content-Security-Policy',"default-src 'none'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'none'; style-src 'self'; font-src 'self'; img-src 'self'");headers.set('Referrer-Policy','no-referrer');}
   if (/^\/ateliers?\//.test(new URL(request.url).pathname)) {
     const u=new URL(request.url);
     const publicEmbed=u.searchParams.get('embed')==='1'&&/^\/ateliers?\/[a-zA-Z0-9-]{1,180}$/.test(u.pathname);
@@ -273,7 +273,7 @@ async function font(request, env, ctx) {
 async function route(request, env, ctx, pathname, setSchema) {
   const url = new URL(request.url);
   if (!pathname) return json({ error: 'Adresse invalide.' }, 400);
-  if (env.SUPABASE_URL==='https://eedbpqawsrkopoonqpbx.supabase.co' && !['naitea.fr','www.naitea.fr','naitea-beta.agence-kidigital.workers.dev'].includes(url.hostname) && (pathname.startsWith('/api/')&&!['/api/font','/api/deployment'].includes(pathname)||/^\/(professionnelle|accompagnement|atelier|reservation)(?:[/-]|$)/.test(pathname))) return json({code:'PREVIEW_DATA_ISOLATED',error:'Cet aperçu ne peut pas accéder aux données réelles.'},423);
+  if (env.SUPABASE_URL==='https://eedbpqawsrkopoonqpbx.supabase.co' && !['naitea.fr','www.naitea.fr','naitea-beta.agence-kidigital.workers.dev'].includes(url.hostname) && (pathname.startsWith('/api/')&&!['/api/font','/api/deployment'].includes(pathname)||/^\/(professionnelle|accompagnement|atelier|reservation|rendez-vous)(?:[/-]|$)/.test(pathname))) return json({code:'PREVIEW_DATA_ISOLATED',error:'Cet aperçu ne peut pas accéder aux données réelles.'},423);
   if(pathname==='/api/privacy-config')return privacyEnabled(env)&&/^[A-Za-z0-9_-]{10,100}$/.test(env.NAITEA_TURNSTILE_SITE_KEY||'')?json({siteKey:env.NAITEA_TURNSTILE_SITE_KEY}):unavailable();
   if(env.NAITEA_PRIVACY_ENABLED==='true'&&['/confidentialite','/informations-legales'].includes(pathname))return privacyDocumentHandler(request,env);
   if(pathname.startsWith('/documents/'))return privacyDocumentHandler(request,env);
@@ -298,7 +298,7 @@ async function route(request, env, ctx, pathname, setSchema) {
   if (pathname === '/api/account') return accountHandler(request, env);
   if(pathname==='/api/professional-profile')return professionalProfileHandler(request,env);
   if (pathname === '/api/account/export') return accountExportHandler(request, env);
-  if(pathname==='/api/family-preview'||pathname.startsWith('/professionnelle/'))return professionalFamilyHandler(request,env,setSchema);
+  if(pathname==='/api/family-preview'||/^\/(?:professionnelle|rendez-vous)\//.test(pathname))return professionalFamilyHandler(request,env,setSchema);
   if (['/api/access','/api/admin','/api/admin/support'].includes(pathname)) return accessHandler(request,env);
   if(pathname==='/api/family-payment-test')return familyPaymentTestHandler(request,env);
   if(pathname==='/api/family-booking-payments')return familyCheckoutOwnerHandler(request,env);

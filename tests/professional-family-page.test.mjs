@@ -2,13 +2,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createProfessionalFamilyHandler,familyProfileEnabled,publicFamilyProfileConfigured} from '../server/professional-family-page.mjs';
 import core from '../assets/professional-page.js';
+import {env as familyEnv,policy} from './helpers/family-booking-fixture.mjs';
 const A='aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa',B='bbbbbbbb-bbbb-4bbb-bbbb-bbbbbbbbbbbb';
 const env={NAITEA_AUTH_ENABLED:'true',NAITEA_WORKSHOPS_ENABLED:'true',NAITEA_FAMILY_PROFILE_ENABLED:'true',SUPABASE_URL:'https://fixtureproject.supabase.co',SUPABASE_PUBLISHABLE_KEY:'sb_publishable_'+'p'.repeat(30),NAITEA_BOOKING_SUPABASE_SECRET:'sb_secret_'+'s'.repeat(30)};
-function fixture(configuration=env){const calls=[],data={owner_id:A,has_portrait:true,profile:{business_name:'Cabinet A',public_details_enabled:true,workshop_catalog_slug:'cabinet-a',profile_details:{job:'Accompagnante',hours:'Lundi : 9 h à 17 h'}},services:[{id:A,title:'Accompagnement A',status:'active',has_cover:true,price_cents:4500,duration_minutes:60}],workshops:[]};let authOwner=A;
+function fixture(configuration=env){const calls=[],data={owner_id:A,has_portrait:true,profile:{business_name:'Cabinet A',public_details_enabled:true,workshop_catalog_slug:'cabinet-a',profile_details:{job:'Accompagnante',hours:'Lundi : 9 h à 17 h'}},services:[{id:A,title:'Accompagnement A',status:'active',has_cover:true,price_cents:4500,duration_minutes:60}],workshops:[]};let authOwner=A,bookingLinks=null;
  const handler=createProfessionalFamilyHandler({fetchImpl:async(input,options={})=>{
   const u=new URL(input);calls.push({u,options});
   if(u.pathname==='/auth/v1/user')return Response.json(authOwner?{id:authOwner}:null,{status:authOwner?200:401});
   if(u.pathname.endsWith('/rpc/naitea_professional_family_page'))return Response.json(data);
+  if(u.pathname.endsWith('/rpc/naitea_family_booking_links'))return Response.json(bookingLinks);
   if(u.pathname.startsWith('/storage/v1/object/authenticated/'))return new Response(new Uint8Array([255,216,255,1,255,217]),{headers:{'Content-Type':'image/jpeg'}});
   if(u.pathname.startsWith('/storage/v1/object/list/'))return Response.json([{name:'profile.jpg'},{name:A+'.jpg'}]);
   if(u.pathname.endsWith('/naitea_profiles'))return Response.json([{id:A,...data.profile,profile_revision:A}]);
@@ -16,9 +18,44 @@ function fixture(configuration=env){const calls=[],data={owner_id:A,has_portrait
   return Response.json(rows.map(x=>({...x,professional_id:A})));
  }});
  const req=(path,options={})=>handler(new Request('https://beta.example'+path,options),configuration);
- return{req,calls,data,setAuth:x=>{authOwner=x;}};
+ return{req,calls,data,setAuth:x=>{authOwner=x;},setBookingLinks:x=>{bookingLinks=x;}};
 }
 const headers={Authorization:'Bearer a.a.a'};
+test('the appointment link stays on the dedicated page and lists only bookable appointments',async()=>{
+ const origin='https://beta.example';
+ const config={...familyEnv,NAITEA_BOOKING_ORIGIN:origin,NAITEA_FAMILY_PAYMENTS_LIVE_ENABLED:'true'};
+ const f=fixture(config),path='/rendez-vous/cabinet-doula-lille';
+ f.data.profile.public_profile_path='/professionnelle/cabinet-doula-lille';
+ f.data.resolved_route='cabinet-doula-lille';
+ f.data.services[0].description='Accompagnement **personnalisé**';
+ f.data.services.push({...f.data.services[0],id:B,title:'Offre en attente'});
+ f.data.workshops.push({id:B,title:'Atelier collectif',status:'published'});
+ f.setBookingLinks({policy,services:[
+  {id:A,path:'/accompagnement-cabinet-a'},
+  {id:B,path:'/accompagnement-en-attente',test_payment:true,live_payment:false}
+ ],workshops:[{id:B,path:'/atelier/collectif/reserver'}]});
+ const redirect=await f.req('/rendez-vous/cabinet-a');
+ assert.equal(redirect.status,308);
+ assert.equal(redirect.headers.get('Location'),path);
+ const response=await f.req(path);
+ assert.equal(response.status,200);
+ assert.equal(response.headers.get('Cache-Control'),'no-store');
+ assert.equal(response.headers.get('X-Robots-Tag'),'noindex, nofollow');
+ const html=await response.text();
+ assert.match(html,/<h1>Prendre rendez-vous<\/h1>/);
+ assert.match(html,/href="\/accompagnement-cabinet-a#naitea-reservation"/);
+ assert.match(html,/Accompagnement personnalisé/);
+ assert.match(html,/60 min · 45,00\s€/);
+ assert.doesNotMatch(html,/Offre en attente|Atelier collectif|Mon approche|Lundi|owner_id|sb_secret_/);
+ assert.equal(await (await f.req(path,{method:'HEAD'})).text(),'');
+ assert.equal((await f.req(path+'/photo/portrait')).status,404);
+ f.setBookingLinks(null);
+ const paused=await f.req(path);
+ assert.match(await paused.text(),/Les rendez-vous en ligne ne sont pas ouverts/);
+ f.data.profile.public_details_enabled=false;
+ assert.equal((await f.req(path)).status,404);
+});
+
 test('canonical profile routes redirect legacy and renamed addresses while keeping photos on the same canonical route',async()=>{
  const f=fixture();f.data.profile.public_profile_path='/professionnelle/cabinet-doula-lille';f.data.resolved_route='cabinet-doula-lille';
  const old=await f.req('/professionnelle/cabinet-a');assert.equal(old.status,308);assert.equal(old.headers.get('Location'),f.data.profile.public_profile_path);
