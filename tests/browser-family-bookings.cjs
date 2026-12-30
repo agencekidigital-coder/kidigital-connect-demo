@@ -5,15 +5,16 @@ const OUT='/workspace/artifacts/naitea-family-bookings';
 (async()=>{
  build();fs.mkdirSync(OUT,{recursive:true});
  const fixtureModule=await import('./helpers/family-booking-fixture.mjs'),{env:baseEnv,origin,A,B,ID,policy,service,workshop,day,start,end,RULE}=fixtureModule;
- const settings=new Map(),reports=[],errors=[],external=[];let current=A,bookingCount=0,emailUncertainOnce=false;
+ const settings=new Map(),pagePreferences=new Map(),reports=[],errors=[],external=[];let current=A,bookingCount=0,emailUncertainOnce=false;
  const user=options=>options.headers?.Authorization==='Bearer b.b.b'?B:A;
  const f=fixtureModule.fixture({responses:{
   user:({options})=>Response.json({id:user(options),email:user(options)===A?'pro-a@example.test':'pro-b@example.test',email_confirmed_at:'2026-12-01T10:00:00Z'}),
   naitea_access_state:({options})=>Response.json({ownerId:user(options),status:'active',isFounder:user(options)===A}),
-  naitea_family_booking_settings:({options})=>{const owner=user(options),s=settings.get(owner);return Response.json({ownerId:owner,enabled:s?.enabled||false,public_name:s?.public_name||'',public_email:s?.public_email||'',revision:s?.revision||null,profile_public:true,cancellation_ready:true,profile_path:policy.profile_path,mail_jobs:[{id:ID,entity_kind:'appointment',event_kind:'video_ready',state:'accepted',created_at:'2026-12-04T10:00:00Z'}]});},
+  naitea_family_booking_settings:({options})=>{const owner=user(options),s=settings.get(owner);return Response.json({ownerId:owner,enabled:s?.enabled||false,public_name:s?.public_name||'',public_email:s?.public_email||'',revision:s?.revision||null,profile_public:true,cancellation_ready:true,profile_path:policy.profile_path,booking_page_content:pagePreferences.get(owner)||'both',mail_jobs:[{id:ID,entity_kind:'appointment',event_kind:'video_ready',state:'accepted',created_at:'2026-12-04T10:00:00Z'}]});},
+  naitea_set_booking_page_content:({options,args})=>{pagePreferences.set(user(options),args.p_content);return Response.json(args.p_content);},
   naitea_save_family_booking_settings:({options,args})=>{const owner=user(options),old=settings.get(owner);if((old?.revision||null)!==args.p_expected_revision)return Response.json({message:'FAMILY_SETTINGS_CHANGED'},{status:400});const revision=require('node:crypto').randomUUID();settings.set(owner,{...args.p_details,revision});return Response.json({code:'SAVED',revision});},
   naitea_professional_family_page:({args})=>Response.json({resolved_route:args.p_slug,owner_id:A,profile:{public_profile_path:'/professionnelle/cabinet-a-doula-lille',business_name:'Camille Accompagnement',public_details_enabled:true,workshop_catalog_slug:'cabinet-a',profile_details:{job:'Accompagnante parentale',approach:'Des rencontres pour accompagner votre quotidien.',cancellation:policy.cancellation}},services:[{...service,status:'active',modalities:['home']}],workshops:[{...workshop,status:'published'}]}),
-  naitea_family_booking_links:()=>Response.json(settings.get(A)?.enabled?{policy,services:[{id:ID,path:'/accompagnement-parentalite-lille'}],workshops:[{id:ID,path:'/atelier/atelier-parentalite/reserver'}]}:null),
+  naitea_family_booking_links:()=>Response.json(settings.get(A)?.enabled?{policy,booking_page_content:pagePreferences.get(A)||'both',services:[{id:ID,path:'/accompagnement-parentalite-lille'}],workshops:[{id:ID,path:'/atelier/atelier-parentalite/reserver'}]}:null),
   naitea_public_appointment_month:({args})=>Response.json(args.p_month.slice(0,7)===day.slice(0,7)?[{date:day,modalities:['home']}]:[]),
   naitea_book_family_workshop_with_privacy:({args})=>{assert.equal(args.p_details.newsletter,false);assert.equal(args.p_parent_email,'parent@example.test');bookingCount++;return Response.json({id:ID,code:'CONFIRMED',send:true});},
   siteverify:({options})=>Response.json({success:true,hostname:new URL(origin).hostname,action:({'fixture-connection-check':'family_setup_check','fixture-email-test':'family_email_test'})[new URLSearchParams(options.body).get('response')]||'workshop_booking'}),
@@ -28,7 +29,7 @@ const OUT='/workspace/artifacts/naitea-family-bookings';
  const browser=await chromium.launch({executablePath:'/usr/bin/chromium',args:['--no-sandbox']});
  try{
   for(const viewport of [{width:1440,height:1000},{width:390,height:844},{width:320,height:812}]){
-   settings.clear();current=A;env.NAITEA_BETA_SETUP_ONLY='true';const context=await browser.newContext({viewport,locale:'fr-FR'});
+   settings.clear();pagePreferences.clear();current=A;env.NAITEA_BETA_SETUP_ONLY='true';const context=await browser.newContext({viewport,locale:'fr-FR'});
    await context.addInitScript(A=>{window.__fixtureOwner=A;},A);
    await context.route('**/*',async route=>{const request=route.request(),u=new URL(request.url());
     if(u.hostname==='cdn.jsdelivr.net')return route.fulfill({contentType:'text/javascript',body:sdk});
@@ -64,12 +65,39 @@ const OUT='/workspace/artifacts/naitea-family-bookings';
    const appointmentRedirect=await worker.fetch(new Request(appointmentLink),env,{waitUntil(){}});
    assert.equal(appointmentRedirect.status,308);
    assert.equal(appointmentRedirect.headers.get('Location'),'/rendez-vous/cabinet-a-doula-lille');
-   await page.goto(origin+appointmentRedirect.headers.get('Location'));
+   const directory=origin+appointmentRedirect.headers.get('Location');
+   const appointmentChoice=page.getByRole('link',{name:'Soutien parental Voir les créneaux',exact:true});
+   const workshopChoice=page.getByRole('link',{name:'Atelier parentalité Réserver une place',exact:true});
+   await page.goto(directory);
    await page.getByRole('heading',{name:'Prendre rendez-vous',exact:true}).waitFor();
-   assert.equal(await page.getByText('Atelier parentalité',{exact:true}).count(),0);
+   assert.equal(await workshopChoice.count(),1);
    assert(!await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1));
    await page.screenshot({path:OUT+'/lien-rendez-vous-'+viewport.width+'.png',fullPage:true});
-   await page.getByRole('link',{name:'Soutien parental Voir les créneaux',exact:true}).click();
+   if(viewport.width===1440){
+    const savedSettings=settings.get(A);
+    const choice=page.getByLabel('Offres à afficher');
+    for(const mode of ['appointments','workshops','both']){
+     await page.goto(origin+'/parametres-reservations');
+     await choice.waitFor();
+     await choice.selectOption(mode);
+     await page.getByLabel('Ton nom ou la dénomination de ton entreprise').fill('Modification en cours');
+     await page.getByRole('button',{name:'Enregistrer l’affichage',exact:true}).click();
+     await page.getByText('Affichage enregistré.',{exact:true}).waitFor();
+     assert.equal(await page.locator('#familyPublicName').inputValue(),'Modification en cours');
+     assert.equal(settings.get(A),savedSettings);
+     await page.reload();
+     await choice.waitFor();
+     assert.equal(await choice.inputValue(),mode);
+     await page.goto(directory);
+     assert.equal(await appointmentChoice.count(),mode==='workshops'?0:1);
+     assert.equal(await workshopChoice.count(),mode==='appointments'?0:1);
+    }
+   }
+   await workshopChoice.click();
+   await page.getByRole('heading',{name:'Réserver votre atelier',exact:true}).waitFor();
+   assert.equal(new URL(page.url()).pathname,'/atelier/atelier-parentalite/reserver');
+   await page.goto(directory);
+   await appointmentChoice.click();
    await page.locator('#naitea-reservation').waitFor();
    assert.equal(new URL(page.url()).hash,'#naitea-reservation');
    const availableDate=page.locator('a.naitea-cal-day').first();

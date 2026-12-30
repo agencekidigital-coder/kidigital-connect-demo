@@ -30,6 +30,7 @@ export async function fixture({database=null,email:testEmail='pro@example.test',
  const workshopSlug=await value('select public_slug r from public.naitea_workshops where id=$1',[WORKSHOP]),originalPolicy=await value('select naitea_family_private.policy($1) r',[A]);
  const slot=(await q('select * from naitea_private.appointment_slots_for_owner($1,$2,$3)',[A,SERVICE,day]))[0];if(!slot)throw Error('No synthetic slot');
  const definitions={
+  naitea_access_state:[],naitea_family_booking_settings:[],naitea_set_booking_page_content:['p_content'],
   naitea_live_checkout:['p_action','p_input'],
   naitea_live_checkout_check:['p_order','p_outcome'],
   naitea_live_connection_diagnostic:['p_owner','p_input'],

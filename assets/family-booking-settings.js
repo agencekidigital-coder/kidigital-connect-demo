@@ -1,6 +1,7 @@
 (function(){
  'use strict';if(document.body?.dataset.page!=='family-booking-settings')return;
  const $=id=>document.getElementById(id),form=$('familySetupForm'),UUID=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
+ const pageContent=$('familyBookingPageContent'),pageSave=$('familyBookingPageSave'),pageStatus=$('familyBookingPageStatus');
  const errors={FAMILY_NOT_OPEN:'L’ouverture générale est encore en préparation. Tu peux enregistrer tes coordonnées sans activer les réservations.',FAMILY_SETTINGS_INVALID:'Vérifie ton nom et ton email professionnel.',FAMILY_SETTINGS_CHANGED:'Ces réglages ont changé dans un autre onglet. Recharge les informations enregistrées.',FAMILY_PROFILE_REQUIRED:'Publie ta fiche et renseigne tes conditions d’annulation avant d’ouvrir les réservations.',FAMILY_CONTRACT_REQUIRED:'Renseigne ton nom, ton email et accepte les conditions de cette phase non médicale.',AUTH_REQUIRED:'Reconnecte-toi à ton compte professionnel.',ACCESS_REQUIRED:'Ton accès à la bêta doit être actif.'};
  const states={pending:'En attente d’envoi',claimed:'En cours d’envoi',accepted:'Accepté par le service d’envoi',uncertain:'Envoi à vérifier avec Laureen',failed:'Échec de l’envoi : contacte Laureen',skipped:'Envoi devenu inutile'};
  let client,owner='',generation=0,profile=null,payload=null,busy=false,connection=null,delivery=null,deliveryAttempt=null,deliveryComplete=false,connectionSeq=0,connectionBusy=false,widgetId=null,challengeLoader=null;const controllers=new Set();
@@ -8,9 +9,9 @@
  Object.assign(errors,{EMAIL_TEST_FORBIDDEN:'Ce test est réservé au compte fondatrice et à son adresse de connexion confirmée.',EMAIL_TEST_EXPIRED:'Ce test a expiré. Vérifie d’abord ta boîte email, puis recharge les informations avant un nouveau test.',EMAIL_TEST_REJECTED:'Le service d’envoi a refusé cet email. Vérifie la configuration de l’expéditeur dans Brevo.',EMAIL_TEST_LIMITED:'Le service d’envoi demande de patienter. Vérifie ta boîte email avant de réessayer.',EMAIL_TEST_UNCERTAIN:'La réponse du service d’envoi n’est pas confirmée. Vérifie ta boîte email et les indésirables avant de réessayer ce même test.',EMAIL_TEST_UNAVAILABLE:'Le test n’a pas pu être préparé. Réessaie.'});
  const status=(text,error=false)=>{$('familySetupStatus').textContent=text;$('familySetupStatus').dataset.error=String(error);};
  function notice(title,text,login=false,retry=false){$('familySetupNotice').hidden=false;$('familySetupTitle').textContent=title;$('familySetupMessage').textContent=text;$('familySetupLogin').hidden=!login;$('familySetupRetry').hidden=!retry;}
- function diagnosticButtons(){ $('familyConnectionButton').disabled=connectionBusy||busy||!connection?.ready;$('familyEmailTestButton').disabled=connectionBusy||busy||!connection?.ready||!delivery||deliveryComplete;$('familySetupSave').disabled=$('familySetupReload').disabled=busy||connectionBusy;}
+ function diagnosticButtons(){ $('familyConnectionButton').disabled=connectionBusy||busy||!connection?.ready;$('familyEmailTestButton').disabled=connectionBusy||busy||!connection?.ready||!delivery||deliveryComplete;$('familySetupSave').disabled=$('familySetupReload').disabled=busy||connectionBusy;if(pageSave)pageSave.disabled=pageContent.disabled=busy||connectionBusy;}
  function clearConnection(){connectionSeq++;connectionBusy=false;if(widgetId!==null){try{globalThis.turnstile?.remove(widgetId);}catch{}widgetId=null;}for(const prefix of ['familyConnection','familyEmailTest']){$(prefix+'Challenge').replaceChildren();$(prefix+'Status').textContent='';}diagnosticButtons();}
- function reset(){generation++;controllers.forEach(c=>c.abort());controllers.clear();connection=delivery=deliveryAttempt=null;deliveryComplete=false;clearConnection();$('familyEmailTest').hidden=true;$('familyEmailTestRecipient').textContent='';owner='';profile=payload=null;busy=false;form.reset();form.hidden=true;$('familySetupOwner').textContent='';$('familySetupMail').replaceChildren();$('familySetupReadiness').replaceChildren();$('familySetupFields').disabled=false;diagnosticButtons();status('');}
+ function reset(){generation++;controllers.forEach(c=>c.abort());controllers.clear();connection=delivery=deliveryAttempt=null;deliveryComplete=false;clearConnection();$('familyEmailTest').hidden=true;$('familyEmailTestRecipient').textContent='';owner='';profile=payload=null;busy=false;form.reset();form.hidden=true;$('familySetupOwner').textContent='';$('familySetupMail').replaceChildren();$('familySetupReadiness').replaceChildren();$('familySetupFields').disabled=false;diagnosticButtons();status('');if(pageStatus)pageStatus.textContent='';}
  async function request(snapshot,body=null,path='/api/family-booking-settings'){
   const user=owner,session=await client.auth.getSession();if(snapshot!==generation||session.error||session.data?.session?.user?.id!==user||!session.data.session.access_token)throw Error('Connexion à vérifier.');
   const controller=new AbortController();controllers.add(controller);const timer=setTimeout(()=>controller.abort(),['/api/family-booking-check','/api/family-booking-email-test'].includes(path)?40000:18000);
@@ -23,6 +24,10 @@
   const data=await request(snapshot);if(snapshot!==generation)return;
   if(data.ownerId!==owner||typeof data.enabled!=='boolean'||typeof data.public_name!=='string'||typeof data.public_email!=='string'||data.revision!==null&&!UUID.test(data.revision||'')||!Array.isArray(data.mail_jobs)||data.mail_jobs.length>20)throw Error('Informations reçues incomplètes.');
   profile=data;payload=null;form.elements.public_name.value=data.public_name;form.elements.public_email.value=data.public_email;$('familySetupEnabled').checked=data.enabled;$('familySetupEnabled').disabled=!data.global_open&&!data.enabled;$('familySetupContract').checked=false;conditional();
+  if(pageContent){
+   pageContent.value=['appointments','workshops'].includes(data.booking_page_content)?data.booking_page_content:'both';
+   pageStatus.textContent='';
+  }
   connection=data.connection?.ready===true&&typeof data.connection.siteKey==='string'&&/^(?:0x4[A-Za-z0-9_-]{10,97}|[123]x[A-Za-z0-9_-]{10,97})$/.test(data.connection.siteKey)?data.connection:null;
   delivery=typeof data.delivery?.recipient==='string'&&data.delivery.recipient.length<=254&&/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(data.delivery.recipient)&&Number.isSafeInteger(data.delivery.window)&&data.delivery.window>=0&&Number.isFinite(Date.parse(data.delivery.expiresAt))?data.delivery:null;
   $('familyEmailTest').hidden=!delivery;$('familyEmailTestRecipient').textContent=delivery?.recipient||'';clearConnection();if(!connection)$('familyConnectionStatus').textContent='Le raccordement des emails et de l’anti-spam est encore en préparation.';
@@ -60,6 +65,21 @@
    input.focus();
    input.select();
    $('familyAppointmentStatus').textContent='Copie l’adresse sélectionnée.';
+  }
+ });
+ pageContent?.addEventListener('change',()=>{pageStatus.textContent='';});
+ pageSave?.addEventListener('click',async()=>{
+  if(!profile||!owner||busy||connectionBusy)return;
+  const snapshot=generation,value=pageContent.value;
+  busy=true;diagnosticButtons();pageStatus.textContent='Enregistrement de l’affichage…';
+  try{
+   const result=await request(snapshot,{booking_page_content:value});
+   if(result.booking_page_content!==value)throw Error();
+   pageStatus.textContent='Affichage enregistré.';
+  }catch(error){
+   if(snapshot===generation)pageStatus.textContent=['AUTH_REQUIRED','ACCESS_REQUIRED'].includes(error.code)?error.message:'L’enregistrement de l’affichage n’a pas pu être confirmé. Réessaie.';
+  }finally{
+   if(snapshot===generation){busy=false;diagnosticButtons();}
   }
  });
  function loadChallenge(){

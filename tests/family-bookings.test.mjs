@@ -54,6 +54,23 @@ test('settings can be prepared while global opening is closed, but cannot activa
  const config={...env,NAITEA_BETA_SETUP_ONLY:'true'},f=fixture(),h=createFamilyBookingSettingsHandler(f),body={details:{enabled:false,public_name:'Camille',public_email:'pro@example.test'},expected_revision:null,accept_contract:false};assert.equal((await h(settingsRequest(body),config)).status,200);assert.equal((await h(settingsRequest({...body,details:{...body.details,enabled:true}}),config)).status,423);assert.equal((await h(settingsRequest({...body,ownerId:B}),env)).status,400);
  const cross=settingsRequest(body);assert.equal((await h(new Request(cross,{headers:{...Object.fromEntries(cross.headers),Origin:'https://other.example.test'}}),env)).status,403);
 });
+test('saving the page display choice uses only the authenticated display preference command',async()=>{
+ const f=fixture({responses:{naitea_set_booking_page_content:({args})=>Response.json(args.p_content)}});
+ const h=createFamilyBookingSettingsHandler(f),config={...env,NAITEA_BETA_SETUP_ONLY:'true'};
+ for(const value of ['appointments','workshops','both']){
+  const body={booking_page_content:value};
+  const response=await h(settingsRequest(body),config);
+  assert.equal(response.status,200);
+  assert.deepEqual(await response.json(),body);
+  assert.deepEqual(f.calls.at(-1).args,{p_content:value});
+  assert.equal(f.calls.at(-1).options.headers.Authorization,'Bearer a.a.a');
+ }
+ for(const body of [{booking_page_content:null},{booking_page_content:'all'},{booking_page_content:'both',ownerId:B}])assert.equal((await h(settingsRequest(body),config)).status,400);
+ const other=fixture({responses:{naitea_access_state:{ownerId:B,status:'active'}}});
+ assert.equal((await createFamilyBookingSettingsHandler(other)(settingsRequest({booking_page_content:'workshops'}),config)).status,403);
+ assert.equal(other.calls.some(c=>c.name==='naitea_set_booking_page_content'),false);
+ assert.equal(f.calls.some(c=>c.name==='naitea_save_family_booking_settings'),false);
+});
 test('family privacy information remains explicit and escaped; terms exclude health consultations',async()=>{
  const f=fixture(),r=await createFamilyNoticeHandler(f)(new Request(origin+policy.notice_path),env);assert.equal(r.status,200);const html=await r.text();assert(html.includes('pro@example.test'));assert(html.includes('aucune information de santé'));assert(html.includes('CNIL'));assert.match(familyTermsPage(),/consultations de santé/);assert.match(familyTermsPage(),/sous-traitant/);
  const unsafe=fixture({responses:{naitea_family_booking_notice:{controller_name:'<script>bad</script>',contact_email:'pro@example.test',profile_path:policy.profile_path}}});assert((await (await createFamilyNoticeHandler(unsafe)(new Request(origin+policy.notice_path),env)).text()).includes('&lt;script&gt;'));

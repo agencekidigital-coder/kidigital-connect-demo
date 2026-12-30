@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createProfessionalFamilyHandler,familyProfileEnabled,publicFamilyProfileConfigured} from '../server/professional-family-page.mjs';
 import core from '../assets/professional-page.js';
-import {env as familyEnv,policy} from './helpers/family-booking-fixture.mjs';
+import {env as familyEnv,policy,start} from './helpers/family-booking-fixture.mjs';
 const A='aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa',B='bbbbbbbb-bbbb-4bbb-bbbb-bbbbbbbbbbbb';
 const env={NAITEA_AUTH_ENABLED:'true',NAITEA_WORKSHOPS_ENABLED:'true',NAITEA_FAMILY_PROFILE_ENABLED:'true',SUPABASE_URL:'https://fixtureproject.supabase.co',SUPABASE_PUBLISHABLE_KEY:'sb_publishable_'+'p'.repeat(30),NAITEA_BOOKING_SUPABASE_SECRET:'sb_secret_'+'s'.repeat(30)};
 function fixture(configuration=env){const calls=[],data={owner_id:A,has_portrait:true,profile:{business_name:'Cabinet A',public_details_enabled:true,workshop_catalog_slug:'cabinet-a',profile_details:{job:'Accompagnante',hours:'Lundi : 9 h à 17 h'}},services:[{id:A,title:'Accompagnement A',status:'active',has_cover:true,price_cents:4500,duration_minutes:60}],workshops:[]};let authOwner=A,bookingLinks=null;
@@ -21,7 +21,7 @@ function fixture(configuration=env){const calls=[],data={owner_id:A,has_portrait
  return{req,calls,data,setAuth:x=>{authOwner=x;},setBookingLinks:x=>{bookingLinks=x;}};
 }
 const headers={Authorization:'Bearer a.a.a'};
-test('the appointment link stays on the dedicated page and lists only bookable appointments',async()=>{
+test('the dedicated booking page lists eligible offers according to the professional’s display choice',async()=>{
  const origin='https://beta.example';
  const config={...familyEnv,NAITEA_BOOKING_ORIGIN:origin,NAITEA_FAMILY_PAYMENTS_LIVE_ENABLED:'true'};
  const f=fixture(config),path='/rendez-vous/cabinet-doula-lille';
@@ -29,11 +29,14 @@ test('the appointment link stays on the dedicated page and lists only bookable a
  f.data.resolved_route='cabinet-doula-lille';
  f.data.services[0].description='Accompagnement **personnalisé**';
  f.data.services.push({...f.data.services[0],id:B,title:'Offre en attente'});
- f.data.workshops.push({id:B,title:'Atelier collectif',status:'published'});
- f.setBookingLinks({policy,services:[
+ const workshop={id:A,title:'Atelier collectif',status:'published',starts_at:start,price_cents:5000,pricing_unit:'duo',duration_label:'1 h'};
+ const expiredId='cccccccc-cccc-4ccc-cccc-cccccccccccc';
+ f.data.workshops.push(workshop,{...workshop,id:B,title:'Atelier non réservable'},{...workshop,id:expiredId,title:'Atelier passé',starts_at:'2020-01-01T10:00:00Z'});
+ const links={policy,services:[
   {id:A,path:'/accompagnement-cabinet-a'},
   {id:B,path:'/accompagnement-en-attente',test_payment:true,live_payment:false}
- ],workshops:[{id:B,path:'/atelier/collectif/reserver'}]});
+ ],workshops:[{id:A,path:'/atelier/collectif/reserver'},{id:B,path:'/atelier/non-reservable/reserver',test_payment:true,live_payment:false},{id:expiredId,path:'/atelier/passe/reserver'}]};
+ f.setBookingLinks(links);
  const redirect=await f.req('/rendez-vous/cabinet-a');
  assert.equal(redirect.status,308);
  assert.equal(redirect.headers.get('Location'),path);
@@ -46,7 +49,22 @@ test('the appointment link stays on the dedicated page and lists only bookable a
  assert.match(html,/href="\/accompagnement-cabinet-a#naitea-reservation"/);
  assert.match(html,/Accompagnement personnalisé/);
  assert.match(html,/60 min · 45,00\s€/);
- assert.doesNotMatch(html,/Offre en attente|Atelier collectif|Mon approche|Lundi|owner_id|sb_secret_/);
+ assert.match(html,/href="\/atelier\/collectif\/reserver"/);
+ assert.match(html,/<time datetime="[^"]+">[^<]+<\/time>/);
+ assert.match(html,/1 h · 50,00\s€ \/ duo/);
+ assert.match(html,/Réserver une place/);
+ assert.doesNotMatch(html,/Offre en attente|Atelier non réservable|Atelier passé|Mon approche|Lundi|owner_id|sb_secret_/);
+ for(const [content,present,absent] of [['appointments',/Accompagnement personnalisé/,/Ateliers à venir|Atelier collectif/],['workshops',/Atelier collectif/,/Accompagnements|Accompagnement personnalisé/]]){
+  f.setBookingLinks({...links,booking_page_content:content});
+  const filtered=await (await f.req(path)).text();
+  assert.match(filtered,present);
+  assert.doesNotMatch(filtered,absent);
+ }
+ const profile=await (await f.req(f.data.profile.public_profile_path)).text();
+ assert.match(profile,/href="\/accompagnement-cabinet-a"/);
+ assert.match(profile,/href="\/atelier\/collectif\/reserver"/);
+ f.setBookingLinks({...links,booking_page_content:'workshops',workshops:[]});
+ assert.match(await (await f.req(path)).text(),/Aucune réservation disponible/);
  assert.equal(await (await f.req(path,{method:'HEAD'})).text(),'');
  assert.equal((await f.req(path+'/photo/portrait')).status,404);
  f.setBookingLinks(null);
