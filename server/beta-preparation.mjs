@@ -7,7 +7,7 @@ const SETUP_APIS = new Set(['/api/account', '/api/professional-profile', '/api/a
 export const legacyFamilyEntryBlocked=(pathname,searchParams)=>['/familles','/familles/'].includes(pathname)||['vue','atelier','embed','boutique-cadeaux','gift-preview'].some(key=>searchParams.has(key));
 export function preparationBlocked(pathname, searchParams) {
   if (pathname === '/api' || pathname.startsWith('/api/')) return !SETUP_APIS.has(pathname);
-  if (/^\/(?:reservation|atelier|ateliers|accompagnement)(?:\/|$)/.test(pathname) || /^\/accompagnement-/.test(pathname)) return true;
+  if (/^\/(?:reservation|atelier|ateliers|accompagnement|rendez-vous)(?:\/|$)/.test(pathname) || /^\/accompagnement-/.test(pathname)) return true;
   return legacyFamilyEntryBlocked(pathname,searchParams);
 }
 export function preparationResponse(pathname) {

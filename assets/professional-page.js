@@ -57,5 +57,34 @@
    giftSection+'<section id="pratique" class="family-section"><h2>Horaires et lieux</h2>'+(d.hours?'<p>'+para(d.hours)+'</p>':'')+(d.areas?'<p>'+para(d.areas)+'</p>':'')+chips(d.languages)+(d.accessibility?'<p>'+para(d.accessibility)+'</p>':'')+(!d.hours&&!d.areas?'<p>Les informations pratiques sont en cours de préparation.</p>':'')+'</section>'+section('Formations et spécialisations',d.qualifications)+section('Annulation et report',d.cancellation)+link(d.cancellationURL,'Consulter la politique d’annulation')+
    (livePreview?'<aside class="family-opening"><div><h2>Ta fiche côté familles</h2><p>Les réservations suivent tes réglages dans « Mes réservations familles ». Ouvre ton lien public pour tester le parcours.</p></div></aside>':model.booking_open===true&&!privatePreview?'<aside class="family-opening"><div><h2>Réservez auprès de votre professionnelle.</h2><p>Choisissez un accompagnement ou un atelier ci-dessus. Le règlement s’effectue directement auprès de la professionnelle.</p></div></aside>':'<aside class="family-opening"><img src="/assets/berceau/transparent/creneaux-disponibles.png" alt="" width="64" height="64"><div><h2>Les réservations ouvrent bientôt.</h2><p>Cette fiche présente les offres. La prise de rendez-vous, les inscriptions et les paiements seront ouverts à une prochaine étape.</p></div></aside>')+'<footer class="family-section"><a href="/confidentialite">Confidentialité</a> · <a href="/informations-legales">Informations légales</a></footer>';
  }
- return{fields,lists,details,esc,safeURL,render};
+ function renderAppointmentDirectory(model){
+  const profile=model.profile||{};
+  const details=profile.profile_details||{};
+  const name=profile.business_name||'Professionnelle Naïtea';
+  const identity=[details.job,details.city].filter(Boolean).join(' · ');
+  const portrait=model.portrait_url?`<img class="appointment-directory-portrait" src="${esc(model.portrait_url)}" alt="" width="64" height="64">`:'';
+  const heading=`<header class="appointment-directory-header">
+   ${portrait}
+   <div><h1>Prendre rendez-vous</h1><p class="appointment-directory-name">${esc(name)}</p>${identity?`<p>${esc(identity)}</p>`:''}</div>
+  </header>`;
+  const services=model.booking_open===true?(model.services||[]).filter(s=>s.status==='active'&&/^\/(?:accompagnement\/[a-f0-9-]{36}|accompagnement-[a-z0-9]+(?:-[a-z0-9]+)*)$/.test(s.booking_path||'')):[];
+  if(!services.length){
+   const message=model.booking_open===true?'Aucun rendez-vous à réserver pour le moment.':'Les rendez-vous en ligne ne sont pas ouverts pour le moment.';
+   return heading+`<p class="appointment-directory-empty">${message}</p>`;
+  }
+  const items=services.map((service,index)=>{
+   const summary=description.plain(service.description||'').replace(/\s+/g,' ').trim();
+   const duration=Number.isSafeInteger(service.duration_minutes)&&service.duration_minutes>0?service.duration_minutes+' min':'';
+   const price=service.price_cents===0?'Gratuit':money(service.price_cents);
+   const info=[duration,price].filter(Boolean).join(' · ');
+   return `<li><a class="appointment-directory-offer" href="${esc(service.booking_path)}#naitea-reservation" aria-labelledby="appointment-name-${index} appointment-action-${index}">
+    <div><h2 id="appointment-name-${index}">${esc(service.title)}</h2>
+    ${summary?`<p class="appointment-directory-description">${esc(summary)}</p>`:''}
+    ${info?`<p class="appointment-directory-meta">${esc(info)}</p>`:''}</div>
+    <span class="appointment-directory-action" id="appointment-action-${index}">Voir les créneaux <span aria-hidden="true">→</span></span>
+   </a></li>`;
+  });
+  return heading+'<ul class="appointment-directory-list">'+items.join('')+'</ul>';
+ }
+ return{fields,lists,details,esc,safeURL,render,renderAppointmentDirectory};
 });

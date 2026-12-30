@@ -19,9 +19,10 @@ export const familyProfileEnabled=env=>env.NAITEA_FAMILY_PROFILE_ENABLED==='true
 export const publicFamilyProfileConfigured=env=>familyProfileEnabled(env)&&typeof env.NAITEA_BOOKING_SUPABASE_SECRET==='string'&&/^sb_secret_[A-Za-z0-9_-]{20,200}$/.test(env.NAITEA_BOOKING_SUPABASE_SECRET);
 export function createProfessionalFamilyHandler({fetchImpl=globalThis.fetch}={}){return async(request,env={}, setSchema)=>{
  const url=new URL(request.url),own=url.pathname==='/api/family-preview';
+ const appointments=url.pathname.startsWith('/rendez-vous/');
  const headers={'Cache-Control':own?'private, no-store':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Robots-Tag':'noindex, nofollow',...(own?{Vary:'Authorization'}:{})};
  const json=(status,value)=>new Response(request.method==='HEAD'?null:JSON.stringify(value),{status,headers:{...headers,'Content-Type':'application/json; charset=utf-8'}});
- const fail=(status)=>own?json(status,{error:status===401?'Reconnecte-toi pour ouvrir ton aperçu.':status===403?'Ton accès à la bêta doit être actif.':'Cette fiche n’est pas disponible pour le moment.'}):new Response(request.method==='HEAD'?null:'Cette fiche n’est pas disponible pour le moment.',{status,headers:{...headers,'Content-Type':'text/plain; charset=utf-8'}});
+ const fail=(status)=>own?json(status,{error:status===401?'Reconnecte-toi pour ouvrir ton aperçu.':status===403?'Ton accès à la bêta doit être actif.':'Cette fiche n’est pas disponible pour le moment.'}):new Response(request.method==='HEAD'?null:appointments?'Cette page de rendez-vous n’est pas disponible pour le moment.':'Cette fiche n’est pas disponible pour le moment.',{status,headers:{...headers,'Content-Type':'text/plain; charset=utf-8'}});
  if(!familyProfileEnabled(env))return fail(423);
  if(!['GET','HEAD'].includes(request.method))return new Response(null,{status:405,headers:{...headers,Allow:'GET, HEAD'}});
  if(request.headers.get('sec-fetch-site')==='cross-site'&&own||request.headers.get('origin')&&request.headers.get('origin')!==url.origin&&own)return fail(403);
@@ -67,8 +68,8 @@ export function createProfessionalFamilyHandler({fetchImpl=globalThis.fetch}={})
     model.truncated=services.length>100||workshops.length>100;
    }
   }else{
-   const match=/^\/professionnelle\/([a-z0-9-]{1,260}(?:\/[a-z0-9-]{1,80}\/[a-z0-9-]{1,80})??)(?:\/photo\/(portrait|services|workshops)(?:\/([a-f0-9-]{36}))?)?$/.exec(url.pathname);
-   if(!match||match[1].length>260||match[1].split('/').some(s=>!SLUG.test(s))||url.search||match[2]&&((match[2]==='portrait')===!!match[3])||match[3]&&!UUID.test(match[3]))return fail(404);
+   const match=/^\/(?:professionnelle|rendez-vous)\/([a-z0-9-]{1,260}(?:\/[a-z0-9-]{1,80}\/[a-z0-9-]{1,80})??)(?:\/photo\/(portrait|services|workshops)(?:\/([a-f0-9-]{36}))?)?$/.exec(url.pathname);
+   if(!match||match[1].length>260||match[1].split('/').some(s=>!SLUG.test(s))||url.search||match[2]&&(appointments||(match[2]==='portrait')===!!match[3])||match[3]&&!UUID.test(match[3]))return fail(404);
    const service=env.NAITEA_BOOKING_SUPABASE_SECRET;
    if(!publicFamilyProfileConfigured(env))return fail(503);
    providerHeaders={apikey:service,Accept:'application/json'};
@@ -78,11 +79,15 @@ export function createProfessionalFamilyHandler({fetchImpl=globalThis.fetch}={})
    const canonical=model.profile.public_profile_path||'/professionnelle/'+model.profile.workshop_catalog_slug;
    if(!/^\/professionnelle\/[a-z0-9]+(?:-[a-z0-9]+)*(?:\/[a-z0-9]+(?:-[a-z0-9]+)*\/[a-z0-9]+(?:-[a-z0-9]+)*)?$/.test(canonical)||canonical.length>280)return fail(404);
    const suffix=match[2]?'/photo/'+match[2]+(match[3]?'/'+match[3]:''):'';
-   if('/professionnelle/'+match[1]!==canonical)return new Response(null,{status:308,headers:{...headers,Location:canonical+suffix}});
+   const destination=(appointments?canonical.replace('/professionnelle/','/rendez-vous/'):canonical)+suffix;
+   if(url.pathname!==destination)return new Response(null,{status:308,headers:{...headers,Location:destination}});
    photoKind=match[2];photoId=match[3];
    if(photoKind&&(photoKind==='portrait'?!model.has_portrait:!model[photoKind]?.some(x=>x.id===photoId&&x.has_cover)))return fail(404);
    const base=canonical+'/photo/';
-   if(!photoKind){model.portrait_url=model.has_portrait?base+'portrait':'';for(const kind of ['services','workshops'])model[kind]=model[kind].map(x=>({...x,photo_url:x.has_cover?base+kind+'/'+x.id:''}));}
+   if(!photoKind){
+    model.portrait_url=model.has_portrait?base+'portrait':'';
+    if(!appointments)for(const kind of ['services','workshops'])model[kind]=model[kind].map(x=>({...x,photo_url:x.has_cover?base+kind+'/'+x.id:''}));
+   }
   }
   if(photoKind){
    const response=await call('/storage/v1/object/authenticated/'+buckets[photoKind]+'/'+model.owner_id+'/'+(photoKind==='portrait'?'profile':photoId)+'.jpg',{headers:providerHeaders});
@@ -101,7 +106,7 @@ export function createProfessionalFamilyHandler({fetchImpl=globalThis.fetch}={})
    if(giftModelsConfigured(env)&&UUID.test(model.gift_model_slug||''))model.gift_path='/bon-cadeau.html#modele='+model.gift_model_slug;
    delete model.owner_id;delete model.gift_model_slug;return json(200,model);
   }
-  if(giftModelsConfigured(env)&&UUID.test(model.gift_model_slug||''))model.gift_path='/bon-cadeau.html#modele='+model.gift_model_slug;
+  if(!appointments&&giftModelsConfigured(env)&&UUID.test(model.gift_model_slug||''))model.gift_path='/bon-cadeau.html#modele='+model.gift_model_slug;
   delete model.gift_model_slug;
   const booking=bookingConfig(env);
   if(booking?.mode==='family'&&booking.origin===url.origin){
@@ -109,8 +114,14 @@ export function createProfessionalFamilyHandler({fetchImpl=globalThis.fetch}={})
    if(links&&validFamilyPolicy(links.policy)&&links.policy.profile_path==='/professionnelle/'+model.profile.workshop_catalog_slug&&Array.isArray(links.services)&&Array.isArray(links.workshops)){
     const allowed=(kind,item)=>links[kind].find(x=>x.id===item.id&&(!x.test_payment||(liveForKind(env,kind==='workshops'?'workshop':'appointment',item.id)?x.live_payment===true:env.NAITEA_FAMILY_CHECKOUT_TEST_ENABLED==='true'))&&typeof x.path==='string'&&(kind==='services'?/^(?:\/accompagnement\/[a-f0-9-]{36}|\/accompagnement-[a-z0-9]+(?:-[a-z0-9]+)*)$/:/^\/atelier\/[a-z0-9]+(?:-[a-z0-9]+)*\/reserver$/).test(x.path));
     model.booking_open=true;model.booking_notice_path=links.policy.notice_path;
-    for(const kind of ['services','workshops'])model[kind]=model[kind].map(item=>({...item,booking_path:allowed(kind,item)?.path||''}));
+    for(const kind of appointments?['services']:['services','workshops'])model[kind]=model[kind].map(item=>({...item,booking_path:allowed(kind,item)?.path||''}));
    }
+  }
+
+  if(appointments){
+   const title=page.esc(model.profile.business_name||'Naïtea');
+   const html=`<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Prendre rendez-vous · ${title}</title><link rel="icon" href="/assets/landing/favicon-transparent.png"><link rel="stylesheet" href="/assets/professional-page.css"></head><body><main class="appointment-directory">${page.renderAppointmentDirectory(model)}</main><footer class="appointment-directory-footer"><img src="/assets/berceau/transparent/naitea-logo.png" alt="Naïtea" width="100" height="34"></footer></body></html>`;
+   return new Response(request.method==='HEAD'?null:html,{headers:{...headers,'Content-Type':'text/html; charset=utf-8'}});
   }
 
   if (request.method === 'GET') {

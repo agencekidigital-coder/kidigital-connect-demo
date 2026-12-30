@@ -14,6 +14,7 @@ const OUT='/workspace/artifacts/naitea-family-bookings';
   naitea_save_family_booking_settings:({options,args})=>{const owner=user(options),old=settings.get(owner);if((old?.revision||null)!==args.p_expected_revision)return Response.json({message:'FAMILY_SETTINGS_CHANGED'},{status:400});const revision=require('node:crypto').randomUUID();settings.set(owner,{...args.p_details,revision});return Response.json({code:'SAVED',revision});},
   naitea_professional_family_page:({args})=>Response.json({resolved_route:args.p_slug,owner_id:A,profile:{public_profile_path:'/professionnelle/cabinet-a-doula-lille',business_name:'Camille Accompagnement',public_details_enabled:true,workshop_catalog_slug:'cabinet-a',profile_details:{job:'Accompagnante parentale',approach:'Des rencontres pour accompagner votre quotidien.',cancellation:policy.cancellation}},services:[{...service,status:'active',modalities:['home']}],workshops:[{...workshop,status:'published'}]}),
   naitea_family_booking_links:()=>Response.json(settings.get(A)?.enabled?{policy,services:[{id:ID,path:'/accompagnement-parentalite-lille'}],workshops:[{id:ID,path:'/atelier/atelier-parentalite/reserver'}]}:null),
+  naitea_public_appointment_month:({args})=>Response.json(args.p_month.slice(0,7)===day.slice(0,7)?[{date:day,modalities:['home']}]:[]),
   naitea_book_family_workshop_with_privacy:({args})=>{assert.equal(args.p_details.newsletter,false);assert.equal(args.p_parent_email,'parent@example.test');bookingCount++;return Response.json({id:ID,code:'CONFIRMED',send:true});},
   siteverify:({options})=>Response.json({success:true,hostname:new URL(origin).hostname,action:({'fixture-connection-check':'family_setup_check','fixture-email-test':'family_email_test'})[new URLSearchParams(options.body).get('response')]||'workshop_booking'}),
   email:()=>{if(emailUncertainOnce){emailUncertainOnce=false;throw Error('Synthetic network uncertainty');}return Response.json({messageId:'synthetic-message'},{status:201});}
@@ -54,6 +55,26 @@ const OUT='/workspace/artifacts/naitea-family-bookings';
    env.NAITEA_BETA_SETUP_ONLY='false';await page.reload();await page.locator('#familySetupForm').waitFor({state:'visible'});await page.locator('#familySetupEnabled').check();await page.locator('#familySetupContract').check();await page.getByRole('button',{name:'Enregistrer',exact:true}).click();await page.getByText('Tes réservations sont ouvertes.',{exact:false}).waitFor();
    await page.reload();await page.locator('#familySetupForm').waitFor({state:'visible'});assert.equal(await page.locator('#familySetupEnabled').isChecked(),true);assert.equal(await page.locator('#familyPublicEmail').inputValue(),'pro@example.test');assert(!await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1));await page.screenshot({path:OUT+'/reglages-'+viewport.width+'.png',fullPage:true});
    if(viewport.width===1440){await page.evaluate(B=>window.__switchAccount(B),B);await page.waitForFunction(()=>document.querySelector('#familySetupForm:not([hidden]) #familyPublicEmail')?.value==='');assert.equal(await page.locator('#familySetupEnabled').isChecked(),false);await page.evaluate(A=>window.__switchAccount(A),A);await page.waitForFunction(()=>document.querySelector('#familySetupForm:not([hidden]) #familyPublicEmail')?.value==='pro@example.test');}
+   const appointmentLink=origin+'/rendez-vous/cabinet-a';
+   assert.equal(await page.locator('#familyAppointmentURL').inputValue(),appointmentLink);
+   await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{value:{writeText:async text=>{window.__copiedAppointmentLink=text;}}}));
+   await page.getByRole('button',{name:'Copier le lien',exact:true}).click();
+   await page.getByText('Lien copié.',{exact:true}).waitFor();
+   assert.equal(await page.evaluate(()=>window.__copiedAppointmentLink),appointmentLink);
+   const appointmentRedirect=await worker.fetch(new Request(appointmentLink),env,{waitUntil(){}});
+   assert.equal(appointmentRedirect.status,308);
+   assert.equal(appointmentRedirect.headers.get('Location'),'/rendez-vous/cabinet-a-doula-lille');
+   await page.goto(origin+appointmentRedirect.headers.get('Location'));
+   await page.getByRole('heading',{name:'Prendre rendez-vous',exact:true}).waitFor();
+   assert.equal(await page.getByText('Atelier parentalité',{exact:true}).count(),0);
+   assert(!await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1));
+   await page.screenshot({path:OUT+'/lien-rendez-vous-'+viewport.width+'.png',fullPage:true});
+   await page.getByRole('link',{name:'Soutien parental Voir les créneaux',exact:true}).click();
+   await page.locator('#naitea-reservation').waitFor();
+   assert.equal(new URL(page.url()).hash,'#naitea-reservation');
+   const availableDate=page.locator('a.naitea-cal-day').first();
+   if(!await availableDate.count())await page.getByRole('link',{name:'Mois suivant',exact:true}).click();
+   await availableDate.waitFor();
    await openProfile(page);await page.getByRole('link',{name:'Prendre rendez-vous',exact:true}).waitFor();await page.getByRole('link',{name:'Réserver ma place',exact:true}).waitFor();assert(!await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1));await page.screenshot({path:OUT+'/fiche-'+viewport.width+'.png',fullPage:true});
    await page.getByRole('link',{name:'Réserver ma place',exact:true}).click();await page.getByRole('heading',{name:'Réserver votre atelier',exact:true}).waitFor();
    await page.locator('[name=first_name]').fill('Parent');await page.locator('[name=last_name]').fill('Exemple');await page.locator('[name=parent_email]').fill('parent@example.test');await page.locator('[name=phone]').fill('06 12 34 56 78');const privacyLink=page.locator('.naitea-booking-consent').getByRole('link',{name:'politique de confidentialité',exact:true});const popupPromise=page.waitForEvent('popup');await privacyLink.click();const privacyPage=await popupPromise;await privacyPage.waitForLoadState();assert.match(await privacyPage.locator('h1').innerText(),/données de réservation/);assert.equal(await page.locator('[name=privacy_ack]').isChecked(),false);await privacyPage.close();await page.locator('[name=privacy_ack]').check();await page.locator('[name=policy_ack]').check();await page.locator('[name=ack]').check();assert.equal(await page.locator('[name=newsletter]').count(),0);assert(!await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1));await page.screenshot({path:OUT+'/reservation-atelier-'+viewport.width+'.png',fullPage:true});

@@ -6,4 +6,88 @@ h1,h2,h3{font-family:NaiteaTitles,system-ui,sans-serif}
 
 .family-booking-button{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:12px 24px;border-radius:14px;background:#590425;color:#fef8ed;text-decoration:none;font-weight:700}.family-booking-button:hover{background:#762440}.family-booking-button:focus-visible{outline:3px solid #bf5b45;outline-offset:4px}
 
+.appointment-directory {
+ max-width:790px;
+ padding:clamp(28px,6vw,64px) 20px 36px;
+ margin:0 auto;
+}
+.appointment-directory-header {
+ display:flex;
+ align-items:center;
+ gap:18px;
+ padding-bottom:22px;
+ margin-bottom:22px;
+ border-bottom:1px solid #e8d8c8;
+ overflow-wrap:anywhere;
+}
+.appointment-directory-portrait {
+ width:64px;
+ height:64px;
+ flex:none;
+ border-radius:50%;
+ object-fit:cover;
+}
+.appointment-directory-header h1 {
+ margin:0 0 8px;
+ font-size:clamp(28px,5vw,44px);
+ line-height:1.16;
+}
+.appointment-directory-header p {margin:0;color:#69464f}
+.appointment-directory-header .appointment-directory-name {font-size:18px;font-weight:700;color:#590425}
+.appointment-directory-list {
+ display:grid;
+ gap:12px;
+ padding:0;
+ margin:0;
+ list-style:none;
+}
+.appointment-directory-offer {
+ display:grid;
+ grid-template-columns:minmax(0,1fr) auto;
+ align-items:center;
+ gap:12px 22px;
+ padding:20px;
+ border:1px solid #e8d8c8;
+ border-radius:14px;
+ background:#fffdf9;
+ text-decoration:none;
+ overflow-wrap:anywhere;
+}
+.appointment-directory-offer:hover {border-color:#b28689;background:#fff9f3}
+.appointment-directory-offer:focus-visible {outline:3px solid #bf5b45;outline-offset:3px}
+.appointment-directory-offer h2 {margin:0;font-size:21px;line-height:1.25}
+.appointment-directory-description {
+ display:-webkit-box;
+ -webkit-box-orient:vertical;
+ -webkit-line-clamp:2;
+ overflow:hidden;
+ margin:6px 0 0;
+ color:#69464f;
+ line-height:1.45;
+}
+.appointment-directory-meta {margin:8px 0 0;font-size:15px;font-weight:700}
+.appointment-directory-action {
+ display:inline-flex;
+ align-items:center;
+ justify-content:center;
+ gap:8px;
+ min-height:42px;
+ padding:8px 13px;
+ border-radius:9px;
+ background:#590425;
+ color:#fff9f3;
+ font-weight:700;
+}
+.appointment-directory-offer:hover .appointment-directory-action {background:#762440}
+.appointment-directory-empty {margin:0;padding:20px;border-radius:14px;background:#fffdf9}
+.appointment-directory-footer {display:flex;justify-content:center;padding:0 20px 28px}
+.appointment-directory-footer img {object-fit:contain}
+@media(max-width:540px){
+ .appointment-directory {padding-inline:16px}
+ .appointment-directory-header {align-items:flex-start;gap:12px}
+ .appointment-directory-portrait {width:48px;height:48px}
+ .appointment-directory-offer {grid-template-columns:1fr;padding:16px}
+ .appointment-directory-action {justify-self:start}
+}
+
 .family-gifts{display:flex;align-items:flex-start;gap:24px;padding:28px;background:#fff7ec;border:1px solid #e8d2bd;border-radius:20px}.family-gifts h2{margin-top:0}.family-gift-actions{display:flex;gap:12px;flex-wrap:wrap}.family-gift-actions .secondary{background:transparent;color:#590425;border:1px solid #590425}@media(max-width:600px){.family-gifts{padding:20px;gap:14px}.family-gifts>img{width:48px;height:48px}.family-gift-actions a{width:100%;text-align:center}}

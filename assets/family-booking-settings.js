@@ -28,7 +28,16 @@
   $('familyEmailTest').hidden=!delivery;$('familyEmailTestRecipient').textContent=delivery?.recipient||'';clearConnection();if(!connection)$('familyConnectionStatus').textContent='Le raccordement des emails et de l’anti-spam est encore en préparation.';
   $('familySetupAvailability').textContent=data.global_open?'L’ouverture générale est prête. Tu gardes le choix de recevoir ou de suspendre de nouvelles réservations.':'L’ouverture générale est en préparation. Tu peux enregistrer tes coordonnées ; tes réservations resteront fermées.';
   list('familySetupReadiness',[data.profile_public?'Fiche publique autorisée.':'À faire : autoriser la publication de ta fiche.',data.cancellation_ready?'Conditions d’annulation renseignées.':'À faire : renseigner tes conditions ou le lien vers ta politique d’annulation.']);
-  $('familySetupPublicLink').href=/^\/professionnelle\/[a-z0-9]+(?:-[a-z0-9]+)*$/.test(data.profile_path||'')?data.profile_path:'/apercu-familles';
+  const profilePath=/^\/professionnelle\/[a-z0-9]+(?:-[a-z0-9]+)*$/.test(data.profile_path||'')?data.profile_path:'';
+  $('familySetupPublicLink').href=profilePath||'/apercu-familles';
+  const appointmentShare=$('familyAppointmentShare');
+  if(appointmentShare){
+   const appointmentPath=data.global_open===true&&data.profile_public===true?profilePath.replace('/professionnelle/','/rendez-vous/'):'';
+   appointmentShare.hidden=!appointmentPath;
+   $('familyAppointmentOpen').href=appointmentPath||'#';
+   $('familyAppointmentURL').value=appointmentPath?new URL(appointmentPath,location.origin).href:'';
+   $('familyAppointmentStatus').textContent='';
+  }
   list('familySetupMail',data.mail_jobs.length?data.mail_jobs.map(j=>{if(!UUID.test(j.id||'')||!Object.hasOwn(states,j.state)||!['appointment','workshop'].includes(j.entity_kind)||!['confirmed','cancelled','video_ready'].includes(j.event_kind)||!Number.isFinite(Date.parse(j.created_at)))throw Error('Journal incomplet.');return new Intl.DateTimeFormat('fr-FR',{dateStyle:'short',timeStyle:'short',timeZone:'Europe/Paris'}).format(new Date(j.created_at))+' · '+(j.entity_kind==='appointment'?'Rendez-vous':'Atelier')+' · '+({confirmed:'Confirmation',cancelled:'Annulation',video_ready:'Lien Google Meet'}[j.event_kind])+' · '+states[j.state];}):['Aucun envoi enregistré.']);
   $('familySetupNotice').hidden=true;form.hidden=false;$('familySetupFields').disabled=false;$('familySetupSave').textContent='Enregistrer';status(saved?'Réglages enregistrés. '+(data.enabled?'Tes réservations sont ouvertes.':'Tes nouvelles réservations restent fermées.'):'');
  }
@@ -40,6 +49,19 @@
   try{const result=await request(snapshot,payload);if(snapshot!==generation)return;if(!['SAVED','ALREADY_SAVED'].includes(result.code)||!UUID.test(result.revision||''))throw Error();await refresh(snapshot,true);}catch(error){if(snapshot!==generation)return;if(error.known){payload=null;$('familySetupFields').disabled=false;status(error.message,true);}else{$('familySetupSave').textContent='Vérifier cet enregistrement';status('La réponse n’est pas confirmée. Reprends la même demande avec « Vérifier cet enregistrement », ou recharge les informations enregistrées.',true);}}finally{if(snapshot===generation){busy=false;diagnosticButtons();}}
  });
  $('familySetupReload').addEventListener('click',()=>{if(!busy&&!connectionBusy)schedule();});$('familySetupRetry').addEventListener('click',()=>client?schedule():start());
+ $('familyAppointmentCopy')?.addEventListener('click',async()=>{
+  const input=$('familyAppointmentURL'),snapshot=generation;
+  if(!input.value)return;
+  try{
+   await navigator.clipboard.writeText(input.value);
+   if(snapshot===generation)$('familyAppointmentStatus').textContent='Lien copié.';
+  }catch{
+   if(snapshot!==generation)return;
+   input.focus();
+   input.select();
+   $('familyAppointmentStatus').textContent='Copie l’adresse sélectionnée.';
+  }
+ });
  function loadChallenge(){
   if(globalThis.turnstile?.render)return Promise.resolve(globalThis.turnstile);
   if(challengeLoader)return challengeLoader;
